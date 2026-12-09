@@ -9,6 +9,7 @@ local TextService = game:GetService("TextService")
 local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local Radio = require(ReplicatedStorage.Shared.Radio)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
 local radioSend = remotes.RadioSend :: RemoteEvent
@@ -17,11 +18,7 @@ local notify = remotes.Notify :: RemoteEvent
 
 local RadioService = {}
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
 local function filter(text: string, player: Player): string?
 	local ok, result = pcall(function()

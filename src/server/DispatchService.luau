@@ -9,6 +9,7 @@ local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local CALLER_COOLDOWN = 30
 
@@ -40,11 +41,7 @@ local function receives(teamId: string?, kind: Kind): boolean
 	end
 end
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
 -- What the board shows. Same fields the client always read, plus ref / level / status / units.
 local function view(incident: IncidentService.Incident)

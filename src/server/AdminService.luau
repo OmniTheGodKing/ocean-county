@@ -24,6 +24,7 @@ local JailService = require(script.Parent.JailService)
 local MedicalService = require(script.Parent.MedicalService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local WeatherService = require(script.Parent.WeatherService)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local ADMINS: { number } = {
 	-- Add Roblox user ids here, e.g. 12345678,
@@ -129,10 +130,7 @@ local function find(name: string?): Player?
 	return nil
 end
 
-local function rootOf(player: Player): BasePart?
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
+local rootOf = Util.rootOf
 
 local function run(admin: Player, message: string)
 	local args = string.split(message, " ")

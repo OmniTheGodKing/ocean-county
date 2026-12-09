@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local TOOL_NAME = "Handcuffs"
 local CUFF_RANGE = 10 -- studs between officer and suspect
@@ -42,22 +43,7 @@ local remotes = ReplicatedStorage.Remotes
 local cuffAction = remotes.CuffAction :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
 
-local function teamConfigOf(player: Player): TeamConfig.TeamConfig?
-	local team = player.Team
-	if not team then
-		return nil
-	end
-	local id = team:GetAttribute("TeamId")
-	if typeof(id) ~= "string" then
-		return nil
-	end
-	return TeamConfig.byId[id]
-end
-
-local function isLaw(player: Player): boolean
-	local config = teamConfigOf(player)
-	return config ~= nil and config.isLaw
-end
+local isLaw = Util.isLaw
 
 -- Returns the living character's humanoid and root part, or nil.
 local function getBody(player: Player): (Humanoid?, BasePart?)

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
 local jobAction = remotes.JobAction :: RemoteEvent
@@ -20,11 +21,7 @@ local lastWork: { [Player]: { [Instance]: number } } = {}
 local routeTarget: { [Player]: BasePart } = {}
 local routeIndex: { [Player]: number } = {}
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
 local function jobOf(player: Player): Jobs.Job?
 	local id = player:GetAttribute("Job")

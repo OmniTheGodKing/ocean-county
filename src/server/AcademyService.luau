@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 type Question = { text: string, choices: { string }, answer: number }
 
@@ -74,11 +75,7 @@ end
 -- Active test per player: which questions they got, in order
 local active: { [Player]: { teamId: string, questions: { Question } } } = {}
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
 local function start(player: Player): any
 	local teamId = teamIdOf(player)

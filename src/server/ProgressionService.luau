@@ -14,16 +14,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local ProgressionService = {}
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
 -- The saved progress for one agency, created on first use
 local function progressFor(player: Player, teamId: string): DataService.AgencyProgress?

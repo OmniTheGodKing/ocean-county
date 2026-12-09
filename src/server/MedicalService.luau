@@ -17,6 +17,7 @@ local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local IncidentService = require(script.Parent.IncidentService)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local INTERVAL = 300
 local UNATTENDED_LIMIT = 480 -- patient leaves (call cancelled) if nobody treats them
@@ -60,11 +61,7 @@ local function medicsOnDuty(): number
 	return n
 end
 
-local function isMedic(player: Player): boolean
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return id == "OCEMS" or id == "OCFD"
-end
+local isMedic = Util.isMedic
 
 local function spawnSpots(): { BasePart }
 	for _, tagName in { "MedicalSpot", "DropPoint", "BusStop", "FireSpot" } do

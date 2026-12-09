@@ -10,8 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
-local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
 local vehicleAction = remotes.VehicleAction :: RemoteEvent
@@ -49,22 +49,11 @@ local usedPlates: { [string]: boolean } = {}
 
 -- Helpers ------------------------------------------------------------------
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
-local function isLaw(player: Player): boolean
-	local id = teamIdOf(player)
-	return id ~= nil and TeamConfig.byId[id] ~= nil and TeamConfig.byId[id].isLaw
-end
+local isLaw = Util.isLaw
 
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
+local rootOf = Util.rootOf
 
 local function newPlate(): string
 	local letters = "ABCDEFGHJKLMNPRSTUVWXYZ"

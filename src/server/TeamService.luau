@@ -9,6 +9,7 @@ local Teams = game:GetService("Teams")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local RateLimit = require(script.Parent.RateLimit)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local RESPAWN_DELAY = 5 -- seconds after death
 local SWITCH_COOLDOWN = 10 -- seconds between team changes
@@ -68,13 +69,7 @@ local function ensureSpawns()
 	end
 end
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	if team then
-		return team:GetAttribute("TeamId") :: string?
-	end
-	return nil
-end
+local teamIdOf = Util.teamIdOf
 
 local function giveLoadout(player: Player)
 	local teamId = teamIdOf(player)

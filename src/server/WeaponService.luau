@@ -15,6 +15,7 @@ local Crime = require(ReplicatedStorage.Shared.Crime)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local DAMAGE = 22
 local RANGE = 250
@@ -30,21 +31,11 @@ local notify = remotes.Notify :: RemoteEvent
 local WeaponService = {}
 local lastShot: { [Player]: number } = {}
 
-local function teamIdOf(player: Player): string?
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	return if typeof(id) == "string" then id else nil
-end
+local teamIdOf = Util.teamIdOf
 
-local function isLaw(player: Player): boolean
-	local id = teamIdOf(player)
-	return id ~= nil and TeamConfig.byId[id] ~= nil and TeamConfig.byId[id].isLaw
-end
+local isLaw = Util.isLaw
 
-local function isMedic(player: Player): boolean
-	local id = teamIdOf(player)
-	return id == "OCEMS" or id == "OCFD"
-end
+local isMedic = Util.isMedic
 
 local function makePistol(): Tool
 	local tool = Instance.new("Tool")

@@ -10,6 +10,7 @@
 --   IncidentService.claimReward(id, player) -> bool   -- true once per player per incident
 
 local Players = game:GetService("Players")
+local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
 export type Audience = "police" | "fire" | "medical"
 export type Priority = number -- 1 emergency, 2 urgent, 3 routine
@@ -58,9 +59,7 @@ local resolvedCallbacks: { (Incident) -> () } = {}
 local createdCallbacks: { (Incident) -> () } = {}
 local rewarded: { [number]: { [number]: boolean } } = {} -- incident id -> user ids already paid
 
-local function now(): number
-	return workspace:GetServerTimeNow()
-end
+local now = Util.now
 
 local function changed()
 	for _, fn in changedCallbacks do

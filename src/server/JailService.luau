@@ -19,6 +19,7 @@ local Ranks = require(ReplicatedStorage.Shared.Ranks)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local BOOKING_RANGE = 12 -- studs between officer and suspect when booking
 local ESCAPE_RADIUS = 50 -- farther than this from every cell = escaped, gets sent back
@@ -40,9 +41,7 @@ local hooks: Hooks? = nil
 local jailUntil: { [Player]: number } = {} -- server time when they get out
 local leftCuffed: { [Player]: boolean } = {} -- set by CuffService as a cuffed player leaves
 
-local function now(): number
-	return workspace:GetServerTimeNow()
-end
+local now = Util.now
 
 -- Map --------------------------------------------------------------------
 
@@ -117,11 +116,7 @@ local function inBookingZone(position: Vector3): boolean
 	return false
 end
 
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
+local rootOf = Util.rootOf
 
 local function sendTo(player: Player, part: BasePart?)
 	local character = player.Character

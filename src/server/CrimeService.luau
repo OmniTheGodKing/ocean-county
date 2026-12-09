@@ -14,6 +14,7 @@ local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local CITATION_RANGE = 14
 local CITATION_TARGET_COOLDOWN = 60 -- one ticket per person per minute, from any officer
@@ -29,22 +30,11 @@ local CrimeService = {}
 
 local lastTase: { [Player]: number } = {}
 
-local function now(): number
-	return workspace:GetServerTimeNow()
-end
+local now = Util.now
 
-local function isLaw(player: Player): boolean
-	local team = player.Team
-	local id = team and team:GetAttribute("TeamId")
-	local config = if typeof(id) == "string" then TeamConfig.byId[id] else nil
-	return config ~= nil and config.isLaw
-end
+local isLaw = Util.isLaw
 
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
+local rootOf = Util.rootOf
 
 local function policeOnline(): number
 	local count = 0
