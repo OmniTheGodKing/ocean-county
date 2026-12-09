@@ -274,19 +274,18 @@ local function buildLocations()
 	vehiclePad("Civilian", Vector3.new(250, 0.4, -25), math.pi)
 
 	-- Robbable businesses -------------------------------------------------------
-	local function store(bx: number, bz: number, label: string, payout: number, hold: number, color: Color3)
+	local function store(bx: number, bz: number, label: string, tier: string, color: Color3)
 		reserve(bx, bz)
 		building(Vector3.new(bx, 0.4, bz - 12), Vector3.new(50, 16, 40), color, label)
 		prompt("Register", Vector3.new(4, 4, 2), Vector3.new(bx, 0.4, bz + 12), Color3.fromRGB(60, 60, 60), "Robbable", {
 			DisplayName = label,
-			Payout = payout,
-			HoldTime = hold,
+			Tier = tier,
 		})
 	end
-	store(50, 150, "Quik Mart", 600, 8, Color3.fromRGB(200, 60, 50))
-	store(-250, 250, "Coastal Fuel", 500, 8, Color3.fromRGB(230, 180, 40))
-	store(150, -150, "Greenville Savings Bank", 2500, 20, Color3.fromRGB(190, 185, 170))
-	store(-50, -250, "Carolina Jewelers", 1800, 15, Color3.fromRGB(120, 60, 120))
+	store(50, 150, "Quik Mart", "store", Color3.fromRGB(200, 60, 50))
+	store(-250, 250, "Coastal Fuel", "store", Color3.fromRGB(230, 180, 40))
+	store(150, -150, "Greenville Savings Bank", "bank", Color3.fromRGB(190, 185, 170))
+	store(-50, -250, "Carolina Jewelers", "commercial", Color3.fromRGB(120, 60, 120))
 
 	-- Gun store
 	reserve(-150, 250)
@@ -405,8 +404,7 @@ local function buildLocations()
 	building(Vector3.new(800, 0.4, -300), Vector3.new(30, 12, 24), Color3.fromRGB(70, 140, 160), "Pelican Cove Bait & Tackle")
 	prompt("Register", Vector3.new(4, 4, 2), Vector3.new(818, 0.4, -300), Color3.fromRGB(60, 60, 60), "Robbable", {
 		DisplayName = "Pelican Cove Bait & Tackle",
-		Payout = 450,
-		HoldTime = 8,
+		Tier = "store",
 	})
 
 	-- Extra delivery stops in town

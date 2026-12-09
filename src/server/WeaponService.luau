@@ -11,6 +11,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
+local Crime = require(ReplicatedStorage.Shared.Crime)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -149,7 +150,10 @@ function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	end
 	-- Shooting people makes civilians wanted
 	if attacker and not isLaw(attacker) then
-		attacker:SetAttribute("WantedUntil", workspace:GetServerTimeNow() + Economy.WANTED_TIME)
+		local level = attacker:GetAttribute("WantedLevel")
+		local newLevel = math.max(Crime.ASSAULT_LEVEL, if typeof(level) == "number" then level else 0)
+		attacker:SetAttribute("WantedLevel", newLevel)
+		attacker:SetAttribute("WantedUntil", workspace:GetServerTimeNow() + Crime.wantedSeconds(newLevel))
 		attacker:SetAttribute("WantedReason", "Assault with a deadly weapon")
 	end
 end

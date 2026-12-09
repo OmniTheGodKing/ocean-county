@@ -141,7 +141,9 @@ while true do
 	local wantedUntil = player:GetAttribute("WantedUntil")
 	if typeof(wantedUntil) == "number" and wantedUntil > now then
 		local left = math.ceil(wantedUntil - now)
-		wantedLabel.Text = `WANTED  {left // 60}:{string.format("%02d", left % 60)}`
+		local level = player:GetAttribute("WantedLevel")
+		local stars = string.rep("★", if typeof(level) == "number" then level else 1)
+		wantedLabel.Text = `WANTED {stars}  {left // 60}:{string.format("%02d", left % 60)}`
 		wantedLabel.Visible = true
 	else
 		wantedLabel.Visible = false

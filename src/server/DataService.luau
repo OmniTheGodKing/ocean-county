@@ -34,9 +34,12 @@ export type Profile = {
 	agencies: { [string]: AgencyProgress }, -- per team id: XP, rank, certifications
 	jobs: { [string]: number }, -- per civilian job id: completed tasks (proficiency)
 	settings: { [string]: any },
+	-- v3
+	wantedLevel: number, -- 1-4, goes with wanted
+	rep: number, -- criminal reputation (cosmetic titles only)
 }
 
-local SCHEMA_VERSION = 2
+local SCHEMA_VERSION = 3
 
 local DataService = {}
 
@@ -54,6 +57,8 @@ local TEMPLATE: Profile = {
 	agencies = {},
 	jobs = {},
 	settings = {},
+	wantedLevel = 0,
+	rep = 0,
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -69,7 +74,10 @@ local function migrate(data: any)
 	local from = if typeof(data.version) == "number" then data.version else 1
 	-- v1 -> v2: new fields only, Reconcile adds them. Jail time is pulled from the old
 	-- store by JailService on first load (legacyJailChecked).
-	-- Future steps go here, e.g. `if from < 3 then ... end`
+	-- v2 -> v3: wantedLevel and rep, new fields only. Old saves with wanted time get level 1.
+	if from < 3 and typeof(data.wanted) == "table" and (data.wanted.seconds or 0) > 0 then
+		data.wantedLevel = 1
+	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end

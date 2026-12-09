@@ -9,14 +9,12 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Charges = require(ReplicatedStorage.Shared.Charges)
+local Crime = require(ReplicatedStorage.Shared.Crime)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local RateLimit = require(script.Parent.RateLimit)
-local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
-local ROBBERY_COOLDOWN = 300 -- per store
-local MIN_POLICE_TO_ROB = 1 -- ignored in Studio so you can test alone
 local CITATION_RANGE = 14
 local CITATION_TARGET_COOLDOWN = 60 -- one ticket per person per minute, from any officer
 local TASER_RANGE = 40
@@ -58,17 +56,54 @@ local function policeOnline(): number
 	return count
 end
 
-function CrimeService.makeWanted(player: Player, reason: string)
-	player:SetAttribute("WantedUntil", now() + Economy.WANTED_TIME)
+-- Wanted levels 1-4 (blueprint 8). Never lowers an existing level; time resets to the level's length.
+function CrimeService.makeWanted(player: Player, reason: string, level: number?)
+	local current = player:GetAttribute("WantedLevel")
+	local untilTime = player:GetAttribute("WantedUntil")
+	local stillWanted = typeof(untilTime) == "number" and untilTime > now()
+	local newLevel = math.clamp(level or 1, 1, Crime.MAX_LEVEL)
+	if stillWanted and typeof(current) == "number" then
+		newLevel = math.max(newLevel, current)
+	end
+	player:SetAttribute("WantedLevel", newLevel)
+	player:SetAttribute("WantedUntil", now() + Crime.wantedSeconds(newLevel))
 	player:SetAttribute("WantedReason", reason)
+end
+
+local function addRep(player: Player, amount: number)
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+	local before = Crime.titleFor(profile.rep)
+	profile.rep += amount
+	local after = Crime.titleFor(profile.rep)
+	player:SetAttribute("CrimeTitle", after)
+	if after and after ~= before then
+		notify:FireClient(player, `Word on the street: you're a {after}.`, 5)
+	end
+end
+
+-- Only one major event (warehouse, bank) at a time per server
+local majorActive: BasePart? = nil
+
+local function tierOf(register: BasePart): Crime.Tier
+	local id = register:GetAttribute("Tier")
+	if typeof(id) == "string" and Crime.tiers[id] then
+		return Crime.tiers[id]
+	end
+	-- Older maps only set Payout; guess the tier from it
+	local payout = (register:GetAttribute("Payout") :: number?) or 0
+	return if payout >= 2000 then Crime.tiers.bank elseif payout >= 1500 then Crime.tiers.warehouse elseif payout >= 800 then Crime.tiers.commercial else Crime.tiers.store
 end
 
 -- Robberies ---------------------------------------------------------------------
 
 local function setupRobbable(register: BasePart)
 	local name = (register:GetAttribute("DisplayName") :: string?) or "Store"
-	local payout = (register:GetAttribute("Payout") :: number?) or 500
-	local hold = (register:GetAttribute("HoldTime") :: number?) or 8
+	local tier = tierOf(register)
+	local payout = (register:GetAttribute("Payout") :: number?) or tier.reward
+	local hold = (register:GetAttribute("HoldTime") :: number?) or tier.hold
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Rob"
@@ -82,7 +117,7 @@ local function setupRobbable(register: BasePart)
 		-- The alarm trips as soon as someone starts the robbery
 		-- One alarm per register per 30s, however many times someone taps the prompt
 		if not isLaw(player) and prompt.Enabled and RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
-			DispatchService.createCall("police", `Silent alarm: {name}`, register.Position, nil, false, "robbery", player)
+			DispatchService.createCall("police", `Silent alarm: {name} ({tier.name})`, register.Position, nil, tier.major, "robbery", player)
 		end
 	end)
 
@@ -94,16 +129,29 @@ local function setupRobbable(register: BasePart)
 		if player:GetAttribute("Cuffed") or player:GetAttribute("JailUntil") then
 			return
 		end
-		if not RunService:IsStudio() and policeOnline() < MIN_POLICE_TO_ROB then
-			notify:FireClient(player, "Not enough police on duty to rob right now.")
+		if not RunService:IsStudio() and policeOnline() < tier.minPolice then
+			notify:FireClient(player, `Need {tier.minPolice} police on duty to hit a {string.lower(tier.name)}.`)
+			return
+		end
+		if tier.major and majorActive and majorActive ~= register then
+			notify:FireClient(player, "Another big job is already going down. Wait it out.")
 			return
 		end
 		prompt.Enabled = false
-		register:SetAttribute("CooldownUntil", now() + ROBBERY_COOLDOWN)
+		register:SetAttribute("CooldownUntil", now() + tier.cooldown)
+		if tier.major then
+			majorActive = register
+			task.delay(300, function()
+				if majorActive == register then
+					majorActive = nil
+				end
+			end)
+		end
 		DataService.addCash(player, payout)
-		CrimeService.makeWanted(player, `Robbery: {name}`)
-		notify:FireClient(player, `Took ${payout}. You're wanted. Lose the cops.`, 4)
-		task.delay(ROBBERY_COOLDOWN, function()
+		CrimeService.makeWanted(player, `Robbery: {name}`, tier.wantedLevel)
+		addRep(player, tier.rep)
+		notify:FireClient(player, `Took ${payout}. Wanted level {player:GetAttribute("WantedLevel")}. Lose the cops.`, 4)
+		task.delay(tier.cooldown, function()
 			prompt.Enabled = true
 		end)
 	end)
@@ -255,15 +303,23 @@ function CrimeService.start()
 			seconds = math.max(0, math.ceil(left)),
 			reason = if typeof(reason) == "string" then reason else "",
 		}
+		local level = player:GetAttribute("WantedLevel")
+		profile.wantedLevel = if left > 0 and typeof(level) == "number" then level else 0
 	end
 	DataService.onLoaded(function(player, profile)
+		player:SetAttribute("CrimeTitle", Crime.titleFor(profile.rep))
 		if profile.wanted.seconds > 0 and player.Parent and player:GetAttribute("WantedUntil") == nil then
+			player:SetAttribute("WantedLevel", math.max(1, profile.wantedLevel))
 			player:SetAttribute("WantedUntil", now() + profile.wanted.seconds)
 			player:SetAttribute("WantedReason", if profile.wanted.reason ~= "" then profile.wanted.reason else "Outstanding warrant")
 			notify:FireClient(player, "You're still wanted from last time.", 5)
 		end
 		-- Keep the save current between autosaves too, in case the server goes down
 		player:GetAttributeChangedSignal("WantedUntil"):Connect(function()
+			-- Anything that clears wanted (booking, admin, expiry) clears the level too
+			if player:GetAttribute("WantedUntil") == nil then
+				player:SetAttribute("WantedLevel", nil)
+			end
 			local current = DataService.get(player)
 			if current then
 				snapshot(player, current)
