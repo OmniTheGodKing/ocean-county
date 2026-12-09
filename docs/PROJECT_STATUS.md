@@ -31,7 +31,7 @@ Updated: 2026-12-08
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Mobile UI pass (in progress). After that, everything left needs Studio: runtime tests R1-R32, map blockout, vehicle abstraction for A-Chassis, art direction. Waiting on Kendrick to connect the Roblox Studio MCP.
+Runtime testing in Studio: R1-R33, starting with joining, saving (schema v6 migration from older saves), dispatch and jail, since 30 commits are statically checked only. Fix what breaks before any new features. Then the vehicle abstraction (deliberately held: refactoring the most-coupled service blind would stack risk), the map blockout and art direction. All of it waits on Kendrick connecting the Roblox Studio MCP.
 
 ## Tests run this session
 | Check | Result |
