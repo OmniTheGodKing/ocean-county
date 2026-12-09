@@ -44,8 +44,30 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Weather + day/night (static, 1cd82f9)
 - [x] Mobile UI pass (static, needs visual review)
 - [x] Moderation reports + logs (static; VDM and interaction hooks later)
-- [x] Economy pass (static, Council)
+- [x] Economy pass (static, Council). Outcome pay parts superseded by addendum 5
 - [ ] Closed multiplayer test
+
+## Addendum phases (docs/Addendum v1.txt; confirmed rules vs proposals in the vault Roadmap note)
+### Phase 1: shared foundations
+- [ ] Duty-time payroll, remove all emergency outcome pay (in progress)
+- [x] Remove overhead WANTED tags (static)
+- [ ] Event director: per-role demand, concurrency caps, fallback auto-resolve (Council: architecture)
+- [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
+- [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
+- [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
+### Phase 2: information-driven policing
+- [ ] Hidden suspect state: no replicated wanted attributes; owner sees own status privately
+- [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
+- [ ] ID interaction (voluntary vs compulsory), detention validation
+- [ ] Officer-observed violations (speeding first), traffic cameras, mail and fines, registration suspension
+### Phase 3: civilian services
+- [ ] Tow contract queue (player requests, police impounds, NPC fallback); mechanic repair orders; impound release
+- [ ] Civilian phone (bank, mail, fines, vehicles, jobs, requests, 911)
+- [ ] Tune civilian earnings above emergency pay (addendum 5 targets)
+### Phase 4: living county
+- [ ] Weather effects (wet roads, collisions), district power + utility repairs, Public Works + plowing, road segment states
+### Phase 5-6
+- [ ] Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 
 ## Post-launch
 - [ ] Specialties, K9, drone/RTCC, SBI cases

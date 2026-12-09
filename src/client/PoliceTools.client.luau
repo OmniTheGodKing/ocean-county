@@ -1,5 +1,6 @@
 --!strict
--- Taser (click with it out), tickets (T near someone), and WANTED tags over wanted players (police only).
+-- Taser (click with it out) and tickets (T near someone).
+-- No overhead WANTED tags: officers learn about suspects through dispatch, plates and the MDT (addendum 6).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -158,56 +159,5 @@ task.spawn(function()
 	while true do
 		b.Visible = UI.isCompact() and player.Character ~= nil and isLaw()
 		task.wait(0.5)
-	end
-end)
-
--- WANTED tags ------------------------------------------------------------------------
-
-local tags: { [Player]: BillboardGui } = {}
-
-task.spawn(function()
-	while true do
-		local now = workspace:GetServerTimeNow()
-		local law = isLaw()
-		for _, other in Players:GetPlayers() do
-			local untilTime = other:GetAttribute("WantedUntil")
-			local wanted = law and other ~= player and typeof(untilTime) == "number" and untilTime > now
-			local head = other.Character and other.Character:FindFirstChild("Head")
-			local tag = tags[other]
-			if wanted and head then
-				if not tag or tag.Parent ~= head then
-					if tag then
-						tag:Destroy()
-					end
-					tag = Instance.new("BillboardGui")
-					tag.Size = UDim2.fromOffset(100, 26)
-					tag.StudsOffset = Vector3.new(0, 4, 0)
-					tag.AlwaysOnTop = true
-					tag.MaxDistance = 250
-					local label = Instance.new("TextLabel")
-					label.Size = UDim2.fromScale(1, 1)
-					label.BackgroundColor3 = Color3.fromRGB(170, 20, 20)
-					label.TextColor3 = Color3.new(1, 1, 1)
-					label.Font = Enum.Font.GothamBold
-					label.TextSize = 14
-					label.Text = "WANTED"
-					label.Parent = tag
-					UI.corner(label, 6)
-					tag.Parent = head
-					tags[other] = tag
-				end
-			elseif tag then
-				tag:Destroy()
-				tags[other] = nil
-			end
-		end
-		task.wait(1)
-	end
-end)
-
-Players.PlayerRemoving:Connect(function(other)
-	if tags[other] then
-		tags[other]:Destroy()
-		tags[other] = nil
 	end
 end)

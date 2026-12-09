@@ -1,0 +1,172 @@
+OCEAN COUNTY — GAMEPLAY SYSTEMS AND ROADMAP ADDENDUM
+Supplemental instructions for Claude Code
+
+1. CONTINUITY AND AUTHORITY
+
+This is an addition to the master development blueprint and autonomous development directives already supplied. Do not restart development, repeat the initial audit, or discard completed work. Inspect the current implementation and existing Obsidian notes, reconcile this addendum with them, and update the persistent roadmap and CLAUDE.md as appropriate. Explicit decisions in this addendum supersede conflicting earlier proposals, particularly arrest bonuses, per-call emergency service rewards, and overhead wanted indicators.
+
+Continue autonomous development using the existing LLM Council, GitHub research, visual references, Studio/Blender tools and asset workflow. Use the Council for significant design, architecture, security and balance decisions. Berkeley County (BC) and Emergency Response: Liberty County (ER:LC) are primary gameplay inspirations; Greensboro is the geographical inspiration for Greenville. Preserve Ocean County's original identity. Do not implement features merely because they sound realistic. Working body-camera recording/playback is unnecessary. Continue working on other tasks if one is blocked. Do not repeatedly request approval for routine decisions.
+
+The requirements marked CONFIRMED below represent the owner's direction. Suggested numeric values and additional roadmap candidates are not final specifications; evaluate them against the actual codebase and playtesting. Maintain this distinction in Obsidian.
+
+2. CONFIRMED: INDEPENDENT JOBS, PLAYER-DRIVEN SERVICES AND AI SUPPORT
+
+Every job must be enjoyable and functional independently, particularly when few other players are online or relevant professions are unoccupied. Cooperation with other players and jobs enhances gameplay rather than being a prerequisite. Preserve the accessibility of BC and ER:LC while offering more interconnected systems.
+
+Players should provide services whenever available. AI should generate work when player demand is insufficient, provide background activity, and offer limited fallback services when nobody can provide the required service. Do not have AI unnecessarily compete with available players. Player-generated requests should normally receive priority over artificial work, subject to incident urgency and abuse prevention. Never permanently strand a player because a related job is unoccupied.
+
+Examples of independent and cooperative loops:
+- Police: patrol and generated incidents; respond to player incidents and coordinate with other departments when present.
+- Fire: generated fires and rescues; cooperate on player collisions and major emergencies.
+- EMS: NPC patients; treat and transport injured players.
+- Towing: NPC disabled vehicles; recover player vehicles and authorized impounds.
+- Mechanics: NPC repair orders; repair player-owned vehicles.
+- Public Works: routine road maintenance; snow clearing, debris cleanup and infrastructure restoration.
+- Utility workers: generated maintenance assignments; restore power during outages.
+- Truckers: generated delivery contracts; supply player-operated businesses.
+- Taxi drivers: NPC passengers; transport players.
+- Bus drivers: scheduled routes and NPC passengers; transport players.
+- Farmers: produce and sell goods; supply businesses.
+- Loggers: harvest and deliver timber; supply construction businesses.
+- Construction workers: generated contracts; participate in county projects.
+- Store employees: stocking and NPC customers; serve player customers.
+
+Towing in particular must be a playable civilian profession, not merely an automated menu. Give tow operators their own contract queue, recovery interactions and delivery destinations. Player requests and police-authorized impounds must integrate with this queue. NPC recovery is a fallback when no player accepts work within a reasonable time. Server validates ownership or authorization, contract assignment, vehicle state and completion; prevent unauthorized towing and duplicate rewards.
+
+3. CONFIRMED: POPULATION-AWARE COUNTY EVENT DIRECTOR
+
+Make a shared event director an early foundation. Avoid independently spawning excessive incidents from each department. Track active players per profession, current workload, unresolved events, time since last available assignment, weather, infrastructure state, and availability of supporting professions. Total server population alone is insufficient: a full server with one firefighter still needs useful firefighter gameplay.
+
+Illustrative population bands for tuning, assuming a 40-player server:
+1–5: substantial generated demand.
+6–15: mixed AI and player demand.
+16–30: reduce artificial demand when real demand is sufficient.
+31–40: primarily player-driven services, with ongoing environmental events and profession-specific gap filling.
+These thresholds are suggestions, not hard rules.
+
+A generated collision, for example, should provide a useful standalone objective to whichever relevant profession is present. If multiple professions are available, it may offer police incident management, EMS treatment, fire rescue and towing objectives. If supporting professions are absent, complete or resolve those portions automatically after reasonable delays. Do not require a full complement of responders to finish ordinary calls.
+
+Suggested implementation: central incident records and service requests with unique IDs, source (player/environment/NPC), priority, district, required or optional roles, assignment, lifecycle and fallback policy. Use a scheduler with per-role demand targets, concurrency caps, cooldowns and cleanup. Avoid spawning duplicate incidents for the same need. Scale ambient NPCs separately according to performance and population. Prefer lightweight scripted NPC behavior over expensive general-purpose AI.
+
+Environmental systems continue even on populated servers: weather, infrastructure faults, snow accumulation, maintenance requirements, commercial supply demand and appropriate ambient activity.
+
+Acceptance tests: one player alone can work any ordinary job; a populated server with a single specialist still provides useful assignments; player service requests can be fulfilled by players; unavailable services eventually resolve; generated events do not flood queues; no duplicate payment or unresolved abandoned contract.
+
+4. CONFIRMED: LIVING COUNTY, WEATHER AND INFRASTRUCTURE
+
+Weather should change the state of the county and create work rather than being a purely visual effect. Snow accumulates on roads and is cleared by city/Public Works employees using plows. Storms can knock out power. Player employees should be able to restore affected infrastructure. Keep weather appropriate to a fictional southeastern coastal county (snow relatively uncommon; heavy rain and tropical weather more natural).
+
+Suggested environmental events and associated work:
+- Rain: wet roads, reduced traction, generated collisions.
+- Thunderstorms: power outages, debris, fallen trees.
+- Fog: reduced visibility and possible highway incidents.
+- Snow/ice: accumulation, reduced traction, plowing and road-treatment work.
+- Tropical storms: flooding, closures and coordinated response.
+- Extreme heat: optional medical and breakdown events.
+- Routine maintenance: damaged signs, streetlights, signals, potholes and sanitation routes.
+
+Public Works should be an actual playable municipal job with vehicles, independently available assignments and opportunities to assist other departments. Utility maintenance can be a separate civilian employer (working name Ocean County Electric) or part of Public Works if simpler; organizational choice is not finalized.
+
+Electrical grid: represent power as an abstract district-level simulation, not a detailed engineering model. Districts can lose power independently. Weather or simulated infrastructure faults create repair jobs. When a district loses power, associated lights and traffic signals turn off; cameras and selected commercial interactions may become unavailable. Hospitals, police stations, jail, fire stations and other essential facilities retain backup operation. Repair jobs restore the affected district. If no utility workers are available, delayed automatic restoration prevents indefinite outages. Do not build realistic infrastructure sabotage or technical electrical repair procedures; use fictional game interactions.
+
+Road conditions: use road segment IDs and configurable states (dry, wet, snow-covered, treated/plowed, obstructed, flooded, under maintenance). The server owns state and gameplay effects; clients render changes locally with performance-aware effects. Plows and maintenance work should change segment state through validated interactions. Avoid per-pixel or per-stud simulation.
+
+5. CONFIRMED: TIME-BASED EMERGENCY SERVICES PAYROLL AND CIVILIAN INCENTIVES
+
+Emergency services receive periodic pay based on eligible active duty time, NOT calls, arrests, citations, treatments, fires extinguished or other individual enforcement outcomes. Remove arrest bonuses, wanted arrest bonuses, per-call payments and citation commissions from the original blueprint and existing code where applicable. Routine patrol must pay the same as busy incident response. Do not create arrest quotas or reward farming through indirect mechanics.
+
+Suggested starting balance: $400 per five real-world minutes for each of GPD, OCSO, CSHP, SBI, Fire and EMS ($4,800/hour). Existing pay intervals and values should be evaluated in the actual implementation. The confirmed requirement is the payment method, not the exact amount. Use server-measured eligible duty time, reasonable AFK handling that does not punish legitimate stationary duty, and no team-switch paycheck duplication. Consider retaining accumulated eligible time across eligible agency changes. No money for being off duty or idle indefinitely.
+
+Emergency service progression should emphasize service experience, training and certifications; avoid XP systems that simply recreate arrest/call farming. Supervisory authority remains an appointment/qualification decision where appropriate. Public Works, utilities, sanitation and bus work may use salary; private jobs such as towing, taxi, mechanics and trucking may use contracts or service payments. Those civilian pay models are proposals, not universal requirements.
+
+Civilian employment should generally provide greater earning potential than emergency services. Stable public-service pay is balanced against active civilian earnings and the ability to own vehicles, property and eventually businesses. Civilians should not exist solely to provide police with calls or wait for department slots. A suggested population aspiration is 60% civilians / 40% emergency services, not a hard team cap.
+
+Illustrative hourly active-income targets for testing: emergency services $4,800; store employee $5,000; Public Works/utility $5,400; bus $5,500; taxi/farmer $6,000; mechanic $6,500; construction $7,000; logger $7,500; trucker $8,000; towing $8,500. Tune against actual task duration, travel time, costs and inflation. Do not guarantee these earnings regardless of activity.
+
+6. CONFIRMED: INFORMATION-DRIVEN POLICING, NO OVERHEAD WANTED MARKERS
+
+Replace the current omniscient wanted indicator with a persistent information and legal-record system. Wanted status is not a floating label, outline, global tracker or automatically visible criminal flag. Officers obtain information through justified in-game interactions, dispatch, plate checks, MDT and case-related evidence.
+
+Separate server knowledge of an event, law enforcement knowledge of the event, suspect association, and legal authority. A criminal event does not automatically reveal the responsible character's identity to officers. Person of interest, suspect, BOLO, warrant, past conviction and cleared status must remain distinct. A BOLO or past criminal history does not automatically authorize arrest.
+
+Expand the existing MDT rather than building a duplicate system. Include person records, vehicle registration, licenses, warrants, BOLOs, dispatch, case records, citations and booking as appropriate. Persist identities, vehicle IDs, personal criminal records, active warrants, citations, fines, sentences and relevant record history. Provide civilians access to their own records and fines. Prior history should not automatically block ordinary civilian employment. Resolve active flags when their associated conditions are satisfied; disconnecting must not reset unresolved obligations.
+
+Incident records should generate most report fields automatically. Investigative gameplay can use simplified fictional interactive evidence, NPC witness dialogue and case-review objectives. Detailed manual reports may be optional, not mandatory. SBI can gain deeper case functions later. Avoid complex forensic simulation and unnecessary paperwork.
+
+Do not expose hidden suspect state through replicated attributes, generic interaction menus, unrestricted client data, arbitrary lookup endpoints or a yes/no detention eligibility oracle. Server validates requests based on information legitimately available to the requesting player in the game. Use role permissions, proximity, incident association, and audit logs as appropriate.
+
+7. CONFIRMED: SERVER-ENFORCED CIVILIAN RIGHTS AND IDENTIFICATION
+
+Ocean County has its own fictional legal framework designed for gameplay; do not assume it exactly reproduces real-world law.
+
+The server tracks whether a civilian is a suspect and the incident or verified event supporting that status. Officers may request identification voluntarily. An ordinary civilian without valid grounds for compulsory identification may refuse without gaining wanted status, charges, suspect status or any penalty. Refusal alone cannot create legal grounds. An uninvolved bystander, prior offender, or person merely near a crime scene must not be automatically treated as a suspect.
+
+A supported traffic stop or valid incident-linked investigative detention can enable a compulsory identification interaction under the game's fictional rules. Refusal in such an authorized interaction may allow the applicable game enforcement process, but must not automatically turn every refusal into an arrest. Require server validation of the interaction type and existing grounds. Officers cannot arbitrarily designate someone a suspect.
+
+Use one contextual interaction interface with clear civilian feedback about whether identification is voluntary or required. Allow voluntary encounters to end without consequences. Server-side eligibility checks must not themselves reveal undiscovered suspects. Associate temporary legal authority with its source, scope and expiration; prevent unrestricted access to other players' information. Validate detention, citation, arrest and booking separately. Any future search interaction should likewise require valid game authorization or consent.
+
+Acceptance tests: innocent refusal leaves records unchanged; prior convictions alone do not authorize detention; arbitrary client requests cannot assign suspicion; legitimate incident-linked interactions work; unauthorized requests do not expose hidden status; expired grounds do not create new authority.
+
+8. CONFIRMED: TRAFFIC ENFORCEMENT — OFFICER OBSERVATION AND CAMERAS
+
+Use two independent sources of traffic enforcement: officer-observed violations and automated traffic cameras.
+
+Officer observation: a supported violation that occurs within a configurable number of studs of an on-duty officer and a valid in-game sight line creates a temporary server-side authorization for that officer to conduct a traffic stop. Track the observed offense, vehicle, driver at the time, authorized officer, timestamp and expiration. A proposed initial test configuration is 250 studs and 120 seconds, with an already valid active stop retaining its grounds until resolved. These values are not finalized. Officer discretion matters; do not spam every violation as a dispatch notification. Avoid giving every officer server-wide knowledge of violations they did not observe. Use bounded server-side spatial checks and validated vehicle/road state rather than trusting the client. Test latency, duplicate detection, occlusion, and changes of driver.
+
+Suggested detectable violations: speeding, red-light and stop-sign violations, wrong-way driving, illegal parking and missing headlights where road metadata supports them. Reckless driving needs particularly careful validation; do not implement unreliable automatic punishment. Build a small reliable set first. Coordinate road metadata, vehicle speed conversion and traffic signal state with map development.
+
+Camera enforcement: a camera detects a supported violation and creates an automated citation associated with the vehicle's stable registration/ID. The registered owner receives an in-game mail notice and can view/pay the fine through the civilian interface. Cameras need no officer present. No officer receives any revenue. Avoid duplicate citations for one continuous violation. Cameras must respect their powered/unpowered game state.
+
+Vehicle-based wanted status: accumulated outstanding camera citations can flag the vehicle and suspend its registration. Keep vehicle enforcement flags separate from personal warrants. A plate lookup reveals relevant registration and enforcement information, not the driver's identity automatically. No overhead wanted markers on vehicles or persons.
+
+Proposed starting threshold: 0–2 unpaid camera citations = clear, 3–4 = warning/flagged, 5 or more = suspended registration and wanted vehicle. Use outstanding citations rather than lifetime count, so paying fines has a meaningful effect. Evaluate exact thresholds and reinstatement rules with the Council and playtesting.
+
+Confirmed gameplay direction: operating a vehicle with suspended registration may itself be an arrestable offense under Ocean County's fictional rules. An officer can stop the flagged vehicle, obtain the driver's identification through the authorized interaction and charge the current offense if supported by the server. The driver is not charged with another person's prior camera violations merely because they borrowed the car. Authorized impoundment creates work for player tow operators. This is a fictional design decision, not a claim about actual North Carolina law.
+
+Suggested persistence: stable vehicle ID, plate, owner, registration status, citation IDs, outstanding balances and notices; personal charges and warrants remain in the character record. Temporary observation authorizations and active stops remain server-session state. A change of cosmetic plate must not erase records. Fine payment and registration changes must be atomic/idempotent. Define reinstatement and impound release rules before launch.
+
+9. ADDITIONAL ROADMAP CANDIDATES — EVALUATE, DO NOT BLINDLY IMPLEMENT
+
+Vehicle ownership and maintenance: fuel, forgiving mechanical damage, tire issues, vehicle keys/lending, repairs, insurance, impound lots, used vehicle sales, customization. Prioritize mechanics and towing opportunities without making normal driving a chore.
+
+Civilian phone: consolidated access to banking, mail, vehicle records, fine payment, jobs, service requests, emergency calls, properties, map, weather and settings. Messaging is optional and must comply with Roblox safety/filtering requirements. Reuse existing UI where practical.
+
+Business supply chains: simple inventory/service demand for gas stations, stores, warehouses, farms, logging and construction. Generate trucking contracts and support player deliveries; AI replenishment prevents permanent shortages. Avoid a full economic simulation at launch.
+
+Player-owned businesses: potential towing, repair, taxi, trucking, gas station, restaurant, dealership and construction businesses. Explore simple ownership and hiring after core jobs work. Do not make job access dependent on a player business owner being online.
+
+EMS and Fire: expand existing downed-player and fire systems with generated patients, simplified assessment/treatment, transport and rescue objectives. Make treatment accessible rather than a detailed medical simulator. Existing systems should be extended, not rewritten without justification.
+
+NPC population: lightweight ambient traffic, pedestrians, customers, patients and generated incident participants. Scale for server performance and need. Avoid expensive always-active NPCs across the entire county.
+
+Jail gameplay: potential intake, cell assignment, release, inmate activities and medical assistance. Keep sentences reasonable and avoid depending on staffed detention positions for release.
+
+Civilian recreation: fishing, boating, designated racing events, car meets, beaches, restaurants, camping and property customization. Consider after essential loops are stable.
+
+Onboarding: a lightweight tutorial, beginner employment, contextual controls, agency training, clear fictional legal rules and understandable service menus. Support PC and mobile.
+
+10. UPDATED ROADMAP AND IMPLEMENTATION PRIORITIES
+
+Phase 1 — Shared foundations: inspect current code, extend persistent identities and vehicle records, implement/extend central incidents and service requests, time-based payroll, authorization checks, population-aware event director foundation. Establish tests and migration strategy.
+
+Phase 2 — Information-driven law enforcement: expand MDT, remove overhead wanted markers, separate personal and vehicle flags, implement suspect and identification interactions, traffic observation, cameras, mail/fines, registration suspension, warrants and booking integration. Add only the evidence/BOLO functionality needed for useful gameplay initially.
+
+Phase 3 — Civilian services: player towing and NPC contracts, mechanics, fuel/repair, impoundment, civilian phone, job demand and independent loops. Tune civilian earning potential against emergency service pay.
+
+Phase 4 — Living county: weather effects, district power state, Public Works, utility repairs, snowplowing, road segment states, collision/medical/fire events and automatic fallback services. Expand the shared event director as each system is added.
+
+Phase 5 — Civilian depth: housing, businesses, supply chains, used vehicles, additional civilian progression and recreation where justified.
+
+Phase 6 — Expansion and polish: deeper investigations, specialized units, NPC improvements, optimization, onboarding, visuals, multiplayer testing and balancing. Defer low-value features and unnecessary simulations.
+
+Map, road metadata, vehicle assets, UI and environment production should proceed alongside these phases whenever practical. Claude may reorder or parallelize work according to actual dependencies; the phases are suggested priorities, not rigid sprint dates. Separate launch-critical work from optional and post-launch scope. Maintain original assets and licensing requirements.
+
+11. VALIDATION AND AUTONOMOUS CONTINUATION
+
+For each implemented profession, verify standalone gameplay with no other players, player-generated service demand, optional cooperation, fallback when supporting roles are missing, appropriate pay, mobile usability and abuse resistance. Validate low and high population scenarios and isolated specialists on otherwise full servers.
+
+For shared systems, validate incident cleanup, persistence/migrations, disconnects, duplicate rewards, permissions, client/server information boundaries, and recovery after failures. Do not claim Studio/runtime testing unless actually performed. Maintain a test matrix and log outstanding validation needs.
+
+Record the confirmed decisions and distinguish proposals in Obsidian, update the existing development checklist, identify the next highest-value actionable task, and implement it. Use the LLM Council when significant uncertainty warrants review. Continue through the backlog without waiting for routine approval. Do not merely return another design document instead of developing the game. Do not restart already completed work.
+
+END OF ADDENDUM

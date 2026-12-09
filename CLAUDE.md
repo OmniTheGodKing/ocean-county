@@ -1,6 +1,6 @@
 # Ocean County: instructions for Claude
 
-Roblox police/civilian roleplay game. Kendrick is owner and creative director; Claude is lead dev and works autonomously under the directive in `docs/Directive v1.txt` and the plan in `docs/Blueprint v1.txt`. Design notes about Kendrick's vision live in the vault: `Claude/Ocean County.md` and `Claude/Ocean County Roadmap.md`.
+Roblox police/civilian roleplay game. Kendrick is owner and creative director; Claude is lead dev and works autonomously under the directive in `docs/Directive v1.txt` and the plan in `docs/Blueprint v1.txt`, as amended by `docs/Addendum v1.txt` (the addendum wins where they conflict). Design notes about Kendrick's vision live in the vault: `Claude/Ocean County.md` and `Claude/Ocean County Roadmap.md`.
 
 ## Start of every session
 1. Read `docs/PROJECT_STATUS.md`, then `docs/TASKS.md`.
@@ -18,6 +18,14 @@ Roblox police/civilian roleplay game. Kendrick is owner and creative director; C
 - Big gameplay, economy or architecture calls: run the LLM Council skill, record the result in `docs/DESIGN_DECISIONS.md`.
 - Original assets only. Log every third-party code or asset in `docs/DEPENDENCIES.md` with license.
 - Writing style for docs: concise, casual, no em dashes.
+
+## Addendum rules (confirmed by Kendrick)
+- Emergency services are paid for active duty time only. Never add cash for arrests, calls, tickets, treatments, fires or other outcomes.
+- No overhead WANTED markers. Never replicate hidden suspect/warrant state to other clients (player attributes replicate to everyone). Lookups only return what the officer could legitimately know.
+- Civilians can refuse ID unless the server has real grounds (stop or incident-linked detention). Clients can't assign suspicion.
+- Every job must work solo. Players serve first; AI generates work and fills missing roles with delayed fallbacks. Use the shared event director, not per-service spawners.
+- Numbers in the addendum are proposals; behaviours marked CONFIRMED are not.
+- Delegate well-specified work to cheaper models (Sonnet for features, Haiku for docs); keep design, review and commits here.
 
 ## End of every session
 Update `docs/PROJECT_STATUS.md` (state, tests run, blockers, next task), `docs/CHANGELOG.md`, and the vault Changelog line.
