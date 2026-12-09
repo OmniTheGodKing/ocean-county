@@ -10,13 +10,17 @@ Updated: 2026-12-08
 - Radio: 7 channels, typed messages (filtered) and presets that set unit status. P1 incidents go out countywide. R key or action-bar button.
 - Progression: XP per agency from resolved incidents (on scene only, once each) and bookings. Ranks for all six agencies; first three rungs automatic (second needs the academy), the rest by staff appointment (`:rank`). HUD shows rank and XP.
 - Academy: 8-question quiz per agency, 80% to pass, unlocks rank 2 and 250 XP.
+- Admin: bans through `Players:BanAsync`, admin command log (`AdminLog_v1`, `:log`).
+- Weather and day/night: 60-min cycle, weather rolls every 15 min, rain/haze scale with graphics quality.
+- EMS: NPC medical calls every 5 min while EMS is on, full assess/treat/transport loop; 90s downed window.
+- Crime: 4 robbery tiers, wanted levels 1-4, rep titles. Save schema v3.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
 ## Blockers (need Kendrick)
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Bans on `Players:BanAsync` and an admin action log. Then the shared `Util` cleanup, then vehicle abstraction (ready for A-Chassis) and the road/terrain blockout (needs Studio screenshots).
+Shared `Util` cleanup, then traffic stops, then vehicle abstraction (ready for A-Chassis) and the road/terrain blockout (needs Studio screenshots).
 
 ## Tests run this session
 | Check | Result |

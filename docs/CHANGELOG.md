@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-08
+- Wanted levels 1-4 with stars on the HUD; four robbery tiers (store, commercial, warehouse, bank); one big job at a time; criminal rep titles (cosmetic).
+- NPC medical calls for EMS (assess, treat, transport to the ambulance bay); downed window now 90s.
+- Day/night (45 min day, 15 min night) and weather (clear, cloudy, rain, fog). Admin :weather, :time.
+- Bans use Roblox's ban system; every admin command is logged (:log).
 - Academy quiz per agency unlocks rank 2.
 - XP and ranks for all six agencies; HUD shows rank; admin :rank, :xp, :cert.
 - Radio with channels and presets; P1 calls announced countywide; arriving at a call marks you on scene.

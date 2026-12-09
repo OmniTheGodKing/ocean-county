@@ -27,4 +27,8 @@ Run each in Studio with API Services on. Two-player items use Test > Clients and
 | R16 | Respond to a call, get on scene, clear it | +XP toast, HUD XP rises; clearing again gives nothing | owed |
 | R17 | Fail then pass the academy | Fail shows score, retake waits 60s; pass gives cert, +250 XP, promotion to rank 2 | owed |
 | R18 | `:rank name Sergeant` as admin | Rank changes on HUD | owed |
+| R19 | `:ban` an alt, rejoin; `:unban` | Kicked with reason, can't rejoin; unban lets them back; `:log` lists both | owed (needs live server, BanAsync may not work in Studio) |
+| R20 | Watch a full day; `:weather heavy_rain`, `:time 21` | Day 45 min, night 15; rain follows camera, fades in over ~20s; clock jumps | owed, needs screenshots |
+| R21 | As EMS, `:medical`, assess, treat, load into ambulance, drive to bay | Call on board, prompts in order, $150 + XP at handoff, patient gone | owed |
+| R22 | Rob the bank, then shoot someone | Wanted 4 stars ~10 min, P1 alarm; a second bank/warehouse is blocked; rep title toast | owed |
 | R14 | Rob a register, get booked | Robbery incident closes on booking; spamming the prompt makes one alarm per 30s | owed |

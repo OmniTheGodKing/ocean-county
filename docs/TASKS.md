@@ -21,8 +21,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Radio channels + presets | static | 1c668ed |
 | `ProgressionService` (XP, ranks per agency) | static | a1e98d4 |
 | Academy quiz + cert | static | 6c3dcb2 |
-| Bans to `Players:BanAsync`, admin action log | **next** | |
-| Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | todo | |
+| Bans to `Players:BanAsync`, admin action log | static | 7d1699a |
+| Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | **next** | |
 | Vehicle abstraction (A-Chassis ready) | todo | |
 | Road/spline system and terrain blockout | todo | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
@@ -31,15 +31,15 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] Greenville roads, highways, five communities, core facilities (vertical slice first: downtown + GPD HQ)
 - [ ] Original fleet + dealership expansion
 - [ ] Traffic stops
-- [ ] Wanted levels 1-4, robbery tiers, criminal reputation
+- [x] Wanted levels 1-4, robbery tiers, criminal reputation (static, 0fed5de)
 - [ ] Dart-tag pursuit
 - [ ] Tow job
 - [ ] Housing (basic)
 - [ ] Vehicle customization, fuel, repairs
-- [ ] NPC medical calls, 90s downed window
+- [x] NPC medical calls, 90s downed window (static, ebdf82f)
 - [ ] Fire categories + rescue
 - [ ] Body cam
-- [ ] Weather + day/night
+- [x] Weather + day/night (static, 1cd82f9)
 - [ ] Mobile UI pass
 - [ ] Moderation reports + logs
 - [ ] Economy pass (salary equalization etc., Council review)
