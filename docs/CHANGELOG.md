@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-08
+- Cars: Economy Sedan ($3.5k), Family Sedan LX ($5k) and Luxury Sedan ($35k). Mod Shop at Greenville Auto Repair: paint ($250), wheels ($500), custom plate ($750). Mods save to each car.
+- Housing: rent an apartment ($500 a week) or buy a small house ($12k), suburban ($25k) or luxury ($60k). Own a house and each server gives you a free plot. Realty office sells them. Lock your door and add guests. Police can always get in. Spawn at home, and there's a private parking pad.
+- Fires: brush, vehicle, structure and dumpster fires. One at a time, every 8 min while OCFD is on. Fires spread if ignored. Big structure fires need the engine within 60 studs. Rescuing a trapped victim pays $150. Admin `:fire [category]`.
+- Tow job: Tow Operator job and Tow Truck. Wreck calls come in every 4 min, and abandoned civilian cars become calls. Hook up with F, drop at the impound lot for $250. Agency cars never get towed.
 - Body cam: press U or the action bar button to turn it on. Lights and siren start it automatically. Turns off on death or team change. REC light for you, red dot over others who are recording. Admin `:bodycam [name]`.
 - Dart-tag pursuit: officers driving a patrol car tag the car ahead with Y. Tag lasts 90s, 180s cooldown, one per officer. Law players see a TAGGED marker. Clears when the call ends.
 - Traffic stops: officers stop the nearest civilian driver with K. Logged as a P3 incident. Resolve as a warning, citation (needs a ticket), assist or close. Tickets get CT- ids. Record saves to the driver. Driver 300+ studs away for 20s counts as fled, wanted level 1.
