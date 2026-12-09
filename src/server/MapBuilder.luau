@@ -12,7 +12,7 @@
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
 --   BusStop, Dealership, ModShop, FuelPump, RepairBay, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
---   Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -546,6 +546,23 @@ local function buildLocations()
 		spot.Transparency = 1
 		spot.CanCollide = false
 		tag(spot, "FireSpot", {})
+	end
+
+	-- Patrol checkpoints for field training: road intersections spread around Greenville.
+	-- Units on duty pass within 20 studs (ProgressionService reads the tag).
+	local checkpoints = {
+		Vector3.new(-200, 0.5, -200),
+		Vector3.new(200, 0.5, -200),
+		Vector3.new(-200, 0.5, 100),
+		Vector3.new(200, 0.5, 100),
+		Vector3.new(-100, 0.5, 300),
+		Vector3.new(100, 0.5, 200),
+	}
+	for i, pos in checkpoints do
+		local marker = part("PatrolCheckpoint", Vector3.new(6, 0.3, 6), pos, Color3.fromRGB(80, 170, 255), Enum.Material.Neon)
+		marker.Transparency = 0.5
+		marker.CanCollide = false
+		tag(marker, "PatrolCheckpoint", { CheckpointId = `cp{i}` })
 	end
 
 	return reserved

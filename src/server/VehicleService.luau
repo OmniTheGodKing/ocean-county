@@ -51,6 +51,13 @@ local owned: { [Player]: Model } = {}
 -- car isn't a free repair or refill. Not saved to the profile (resets when the player leaves).
 local condition: { [Player]: { [string]: { fuel: number, health: number } } } = {}
 local usedPlates: { [string]: boolean } = {}
+-- Registered owner of each spawned vehicle. Server-only on purpose: instance attributes (and model
+-- names) replicate to every client, which would let an exploiter map plates to owners without the MDT.
+-- The owner's own client never needs it: V menu actions act on owned[player] server-side.
+type OwnerRecord = { player: Player, userId: number, name: string }
+local ownerRecords: { [Model]: OwnerRecord } = setmetatable({}, { __mode = "k" }) :: any
+-- Set by CuffService (it requires this module, so it can't be required back): true while escorted
+VehicleService.isEscorted = nil :: ((Player) -> boolean)?
 
 -- Helpers ------------------------------------------------------------------
 
@@ -89,7 +96,8 @@ end
 local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame): Model
 	local s = SHAPES[config.body]
 	local model = Instance.new("Model")
-	model.Name = `{owner.Name}'s {config.name}`
+	model.Name = config.name -- not the owner's name: Name replicates
+	ownerRecords[model] = { player = owner, userId = owner.UserId, name = owner.DisplayName }
 
 	local function piece(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?): Part
 		local p = Instance.new("Part")
@@ -276,8 +284,6 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame):
 	end
 
 	model:SetAttribute("VehicleId", config.id)
-	model:SetAttribute("Owner", owner.UserId)
-	model:SetAttribute("OwnerName", owner.DisplayName)
 	model:SetAttribute("Plate", plateText)
 	model:SetAttribute("MaxSpeed", config.maxSpeed)
 	model:SetAttribute("WheelRadius", s.wheelR)
@@ -378,7 +384,7 @@ end
 -- Seats and ownership -------------------------------------------------------------
 
 local function canDrive(player: Player, model: Model): boolean
-	if model:GetAttribute("Owner") == player.UserId then
+	if VehicleService.ownerIdOf(model) == player.UserId then
 		return true
 	end
 	-- Any officer can move a police car; civilians only drive their own
@@ -463,7 +469,7 @@ local function hookSeats(model: Model)
 			end
 			local character = left and left.Parent
 			local player = character and Players:GetPlayerFromCharacter(character)
-			if character and character:IsA("Model") and player and not player:GetAttribute("EscortedBy") and not player:GetAttribute("JailUntil") then
+			if character and character:IsA("Model") and player and not (VehicleService.isEscorted ~= nil and VehicleService.isEscorted(player)) and not player:GetAttribute("JailUntil") then
 				local side = if chassis.CFrame:PointToObjectSpace(st.Position).X < 0 then -1 else 1
 				local halfWidth = chassis.Size.X / 2
 				task.defer(function()
@@ -763,6 +769,26 @@ end
 
 function VehicleService.ownedBy(player: Player): Model?
 	return owned[player]
+end
+
+-- Registered owner of a spawned vehicle (nil if unknown or they've left)
+function VehicleService.ownerOf(model: Model): Player?
+	local record = ownerRecords[model]
+	if record and record.player.Parent == Players then
+		return record.player
+	end
+	return nil
+end
+
+function VehicleService.ownerIdOf(model: Model): number?
+	local record = ownerRecords[model]
+	return if record then record.userId else nil
+end
+
+-- Display name recorded at spawn, for MDT plate lookups
+function VehicleService.ownerNameOf(model: Model): string?
+	local record = ownerRecords[model]
+	return if record then record.name else nil
 end
 
 -- Removes a specific vehicle through the normal despawn path (impound). The owner keeps

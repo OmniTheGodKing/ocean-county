@@ -58,7 +58,10 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
 - [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)
-- [ ] Leak pass 2: JailReason, vehicle Owner/OwnerName/Plate attributes (plate-to-owner without MDT), TagUntil/TagIncident, EscortedBy
+- [x] Leak pass 2: vehicle owner, pursuit tags, escort moved server-side (static)
+- [ ] Leak pass 3: JailUntil/JailReason replicate (who was arrested and why); review OwnedVehicles, BodyCam attrs
+- [x] Progression: duty minutes per agency, academy + field training, appointed eligibility hours, service stats, no XP (static, Council)
+- [ ] Board source tags (player report / automated / officer-initiated / service request), player-first ordering
 - [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
 - [ ] ID interaction (voluntary vs compulsory), detention validation
 - [ ] Officer-observed violations (speeding first), traffic cameras, mail and fines, registration suspension

@@ -11,8 +11,10 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local Crime = require(ReplicatedStorage.Shared.Crime)
+local CuffService = require(script.Parent.CuffService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -221,6 +223,7 @@ local function cite(officer: Player, target: Player, violationId: string)
 	local paid = DataService.takeUpTo(target, violation.fine, "citation")
 	local citationId = "CT-" .. string.upper(string.sub(HttpService:GenerateGUID(false), 1, 6))
 	DataService.addCitation(target, violation.name, violation.fine, citationId)
+	ProgressionService.recordStat(officer, nil, "citations") -- service stat only
 	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name} ({citationId}).`)
 	notify:FireClient(target, `Ticket from {officer.DisplayName}: {violation.name}. Fine ${violation.fine} (paid ${paid}).`, 5)
 	for _, fn in citedCallbacks do
@@ -284,7 +287,7 @@ local function tase(officer: Player, target: Player)
 		task.delay(TASER_STUN, function()
 			target:SetAttribute("Tased", nil)
 			-- Don't stand them back up if they're being escorted (escort uses PlatformStand too)
-			if humanoid.Parent and not target:GetAttribute("EscortedBy") then
+			if humanoid.Parent and not CuffService.isEscorted(target) then
 				humanoid.PlatformStand = false
 			end
 		end)

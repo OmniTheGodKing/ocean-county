@@ -42,6 +42,7 @@ local cashLabel = UI.label(card, "$0", 22, Color3.fromRGB(120, 220, 130))
 cashLabel.Font = Enum.Font.GothamBold
 local teamLabel = UI.label(card, "", 13, UI.TEXT)
 local rankLabel = UI.label(card, "", 13)
+local trainingLabel = UI.label(card, "", 14, UI.MUTED)
 local jobLabel = UI.label(card, "", 13)
 local wantedLabel = UI.label(card, "", 14, Color3.fromRGB(255, 100, 90))
 wantedLabel.Font = Enum.Font.GothamBold
@@ -159,14 +160,29 @@ while true do
 	teamLabel.Text = if player.Team then player.Team.Name else "Choosing a side"
 
 	local rank = player:GetAttribute("Rank")
-	local xp = player:GetAttribute("AgencyXP")
-	local nextXp = player:GetAttribute("NextRankXP")
-	if typeof(rank) == "string" and typeof(xp) == "number" then
-		rankLabel.Text = if typeof(nextXp) == "number" then `{rank}  ·  {xp} / {nextXp} XP` else `{rank}  ·  {xp} XP`
+	local duty = player:GetAttribute("DutyHours")
+	local nextHours = player:GetAttribute("NextRankHours")
+	if typeof(rank) == "string" and typeof(duty) == "number" then
+		if typeof(nextHours) ~= "number" then
+			rankLabel.Text = `{rank}  ·  {duty}h`
+		elseif duty >= nextHours and player:GetAttribute("NextRankAppointed") == true then
+			rankLabel.Text = `{rank}  ·  {duty}h  ·  next rank by appointment`
+		else
+			rankLabel.Text = `{rank}  ·  {duty}h / {nextHours}h`
+		end
 	else
 		rankLabel.Text = ""
 	end
 	rankLabel.Visible = rankLabel.Text ~= ""
+	local info = player:GetAttribute("FieldTrainingInfo")
+	if player:GetAttribute("NeedsAcademy") then
+		trainingLabel.Text = "Academy needed"
+	elseif player:GetAttribute("NeedsFieldTraining") then
+		trainingLabel.Text = if typeof(info) == "string" then `Field training: {info}` else "Field training"
+	else
+		trainingLabel.Text = ""
+	end
+	trainingLabel.Visible = trainingLabel.Text ~= ""
 	local jobId = player:GetAttribute("Job")
 	local job = if typeof(jobId) == "string" then Jobs.byId[jobId] else nil
 	jobLabel.Text = if job then `Job: {job.name}` else ""

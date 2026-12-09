@@ -27,7 +27,7 @@ local function showResult(result: any)
 		UI.label(list, if typeof(result) == "table" then tostring(result.error) else "Something went wrong.", 15, UI.TEXT)
 	elseif result.passed then
 		UI.label(list, `Passed: {result.score} of {result.total}.`, 18, UI.GOOD)
-		UI.label(list, "You're certified. Your next rank unlocks as you earn XP.", 14)
+		UI.label(list, "You're certified. Your next rank unlocks with duty time.", 14)
 	else
 		UI.label(list, `Not this time: {result.score} of {result.total} (need {result.needed}).`, 18, UI.BAD)
 		UI.label(list, "You can try again in a minute.", 14)

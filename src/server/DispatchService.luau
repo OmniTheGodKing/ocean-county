@@ -10,6 +10,7 @@ local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
+local VehicleService = require(script.Parent.VehicleService)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -292,7 +293,7 @@ local function onLookup(player: Player, query: unknown): { string }
 			return {
 				`PLATE: {query}`,
 				`VEHICLE: {model.Name}`,
-				`REGISTERED TO: {model:GetAttribute("OwnerName")}`,
+				`REGISTERED TO: {VehicleService.ownerNameOf(model) or "UNKNOWN"}`,
 			}
 		end
 	end

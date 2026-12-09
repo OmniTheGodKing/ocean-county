@@ -8,10 +8,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CuffService = require(script.Parent.CuffService)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local ModerationService = require(script.Parent.ModerationService)
 local Crime = require(ReplicatedStorage.Shared.Crime)
 local RateLimit = require(script.Parent.RateLimit)
@@ -53,7 +55,7 @@ local function revive(victim: Player)
 	victim:SetAttribute("Downed", nil)
 	if humanoid and humanoid.Health > 0 then
 		humanoid.Health = 50
-		if not victim:GetAttribute("EscortedBy") then
+		if not CuffService.isEscorted(victim) then
 			humanoid.PlatformStand = false
 		end
 	end
@@ -99,6 +101,7 @@ local function down(victim: Player, humanoid: Humanoid)
 				return
 			end
 			revive(victim)
+			ProgressionService.recordStat(medic, nil, "treatments") -- service stat only
 			local call = IncidentService.findBySubject(victim, "person_down")
 			if call then
 				IncidentService.assign(medic, call.id)

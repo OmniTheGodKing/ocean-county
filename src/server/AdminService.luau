@@ -7,7 +7,9 @@
 --   :tp name (go to them)     :bring name             :team name teamId
 --   :jail name seconds        :release name           :money name amount
 --   :unwant name              :fire (start a fire)     :announce message
---   :rank name Rank Name      :xp name amount          :cert name academy
+--   :rank name Rank Name      :cert name academy
+--   :hours name minutes       (adjust their duty minutes in their current agency, can be negative; logged)
+--   :stats name               (per-agency duty hours, rank, certs and service stats)
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
 --   :director                 (event director status per generator)
@@ -253,10 +255,21 @@ local function run(admin: Player, message: string)
 		end
 		local _, result = ProgressionService.appoint(t, teamId, rest)
 		notify:FireClient(admin, result, 6)
-	elseif command == "xp" and need() then
-		local amount = math.clamp(tonumber(args[2]) or 0, 0, 100000)
-		ProgressionService.award(target :: Player, amount, `given by {admin.DisplayName}`)
-		notify:FireClient(admin, `Gave {(target :: Player).DisplayName} {amount} XP.`)
+	elseif command == "hours" and need() then
+		-- :hours name minutes  (adjusts duty minutes on the agency they're playing now; logged like every command)
+		local t = target :: Player
+		local teamId = Util.teamIdOf(t)
+		local delta = math.clamp(math.floor(tonumber(args[2]) or 0), -100000, 100000)
+		local total = if teamId and delta ~= 0 then ProgressionService.adjustMinutes(t, teamId, delta) else nil
+		if total then
+			notify:FireClient(admin, `{t.DisplayName} now has {total} duty minutes in {teamId}.`, 6)
+		else
+			notify:FireClient(admin, "Usage: :hours name minutes (they need to be on an agency).")
+		end
+	elseif command == "stats" and need() then
+		for _, line in ProgressionService.describe(target :: Player) do
+			notify:FireClient(admin, line, 10)
+		end
 	elseif command == "cert" and need() then
 		-- :cert name academy
 		local t = target :: Player

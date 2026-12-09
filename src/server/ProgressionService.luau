@@ -1,13 +1,26 @@
 --!strict
--- Agency XP, ranks and certifications. Saved per agency in the profile (profile.agencies[teamId]).
--- XP comes from resolved incidents (once per player per incident) and bookings. Never from weapons.
+-- Agency progression: duty time, certifications, ranks and service statistics.
+-- Saved per agency in the profile (profile.agencies[teamId]). Owner decision: NO incident XP.
+-- Rank comes from active duty minutes, training (academy, field training) and staff appointment.
+-- Arrests, citations, treatments and other activity are recorded as service stats only; they never
+-- earn money or progress (the one exception: calls_on_scene counts toward field training once).
 --
---   ProgressionService.award(player, amount, reason)  -- XP on the player's current agency
+--   ProgressionService.recordStat(player, teamId?, stat, amount?)   -- service statistic, no reward
 --   ProgressionService.grantCert(player, teamId, cert)
+--   ProgressionService.hasCert(player, teamId, cert) -> bool
 --   ProgressionService.appoint(player, teamId, rankName) -> ok, message   (staff only, via AdminService)
+--   ProgressionService.adjustMinutes(player, teamId, delta) -> new minutes  (staff only)
+--   ProgressionService.describe(player) -> { string }                      (staff :stats)
+--   ProgressionService.noteRadioStatus(player)                             (field training hook)
 --
--- Shown to clients as attributes: Rank, AgencyXP, NextRankXP.
+-- Duty minutes: DataService's payroll tick (every 5s, eligible active duty) calls our hook. Seconds are
+-- kept in memory and whole minutes are added to the current agency, up to Ranks.DAILY_CAP_MINUTES per
+-- UTC day. Pay is not affected by the cap.
+--
+-- Shown to clients as attributes: Rank, DutyHours, NextRankHours, NextRankAppointed, NeedsAcademy,
+-- NeedsFieldTraining, FieldTrainingInfo. None of these are sensitive.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,6 +35,11 @@ local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 local ProgressionService = {}
 
 local teamIdOf = Util.teamIdOf
+local FT = Ranks.FIELD_TRAINING
+local CHECKPOINT_TAG = "PatrolCheckpoint"
+
+local pendingSeconds: { [Player]: number } = {} -- duty seconds not yet added as a whole minute
+local capNotifiedDay: { [Player]: number } = {}
 
 -- The saved progress for one agency, created on first use
 local function progressFor(player: Player, teamId: string): DataService.AgencyProgress?
@@ -32,10 +50,44 @@ local function progressFor(player: Player, teamId: string): DataService.AgencyPr
 	end
 	local p = profile.agencies[teamId]
 	if not p then
-		p = { xp = 0, rank = ladder[1].name, certs = {} }
+		p = { minutes = 0, rank = ladder[1].name, certs = {}, stats = {} }
 		profile.agencies[teamId] = p
 	end
 	return p
+end
+
+-- Eligible minutes in an agency: own plus the cross-agency credit (Ranks.creditedMinutes)
+local function eligibleMinutes(player: Player, teamId: string): number
+	local profile = DataService.get(player)
+	if not profile then
+		return 0
+	end
+	local map: { [string]: number } = {}
+	for id, p in profile.agencies do
+		map[id] = p.minutes
+	end
+	return Ranks.creditedMinutes(teamId, map)
+end
+
+local function hours(minutes: number): number
+	return math.floor(minutes / 6 + 0.5) / 10 -- one decimal
+end
+
+-- True while this player is working through field training in this agency
+local function inFieldTraining(teamId: string, p: DataService.AgencyProgress): boolean
+	local rung = Ranks.certRung(teamId, FT.cert)
+	if not rung or p.certs[FT.cert] then
+		return false
+	end
+	local index = Ranks.rankIndex(teamId, p.rank)
+	return index >= 2 and index < rung
+end
+
+local function fieldTrainingInfo(p: DataService.AgencyProgress): string
+	local cps = math.min(p.stats.ft_checkpoints or 0, FT.checkpoints)
+	local calls = math.min(p.stats.ft_calls or 0, FT.incidents)
+	local radio = if (p.stats.ft_radio or 0) > 0 or not FT.radio then "radio done" else "radio status needed"
+	return `{cps}/{FT.checkpoints} checkpoints, {calls}/{FT.incidents} calls, {radio}`
 end
 
 local function publish(player: Player)
@@ -43,16 +95,20 @@ local function publish(player: Player)
 	local p = teamId and progressFor(player, teamId)
 	if not teamId or not p then
 		player:SetAttribute("Rank", nil)
-		player:SetAttribute("AgencyXP", nil)
-		player:SetAttribute("NextRankXP", nil)
+		player:SetAttribute("DutyHours", nil)
+		player:SetAttribute("NextRankHours", nil)
+		player:SetAttribute("NextRankAppointed", nil)
 		player:SetAttribute("NeedsAcademy", nil)
+		player:SetAttribute("NeedsFieldTraining", nil)
+		player:SetAttribute("FieldTrainingInfo", nil)
 		return
 	end
 	local ladder = Ranks.ladders[teamId]
 	local nextRank = ladder[Ranks.rankIndex(teamId, p.rank) + 1]
 	player:SetAttribute("Rank", p.rank)
-	player:SetAttribute("AgencyXP", p.xp)
-	player:SetAttribute("NextRankXP", if nextRank then nextRank.xp else nil)
+	player:SetAttribute("DutyHours", hours(eligibleMinutes(player, teamId)))
+	player:SetAttribute("NextRankHours", if nextRank then hours(nextRank.minutes) else nil)
+	player:SetAttribute("NextRankAppointed", if nextRank and not nextRank.auto then true else nil)
 	-- Shows the Academy button until this agency's academy is passed (if the ladder needs it)
 	local needsAcademy = false
 	for _, r in ladder do
@@ -61,15 +117,19 @@ local function publish(player: Player)
 		end
 	end
 	player:SetAttribute("NeedsAcademy", needsAcademy or nil)
+	local training = inFieldTraining(teamId, p)
+	player:SetAttribute("NeedsFieldTraining", training or nil)
+	player:SetAttribute("FieldTrainingInfo", if training then fieldTrainingInfo(p) else nil)
 end
 
 -- Moves the player up through automatic ranks they now qualify for
 local function promote(player: Player, teamId: string, p: DataService.AgencyProgress)
 	local ladder = Ranks.ladders[teamId]
 	local i = Ranks.rankIndex(teamId, p.rank)
+	local minutes = eligibleMinutes(player, teamId)
 	while ladder[i + 1] do
 		local nextRank = ladder[i + 1]
-		if not nextRank.auto or p.xp < nextRank.xp or (nextRank.cert ~= nil and not p.certs[nextRank.cert]) then
+		if not nextRank.auto or minutes < nextRank.minutes or (nextRank.cert ~= nil and not p.certs[nextRank.cert]) then
 			break
 		end
 		p.rank = nextRank.name
@@ -78,31 +138,122 @@ local function promote(player: Player, teamId: string, p: DataService.AgencyProg
 	end
 end
 
--- Tells the player once, when their XP first crosses the next rank's bar, what else it takes
-local function explainNext(player: Player, teamId: string, p: DataService.AgencyProgress, xpBefore: number)
+-- Tells the player once, when their eligible time first crosses the next rank's bar, what else it takes
+local function explainNext(player: Player, teamId: string, p: DataService.AgencyProgress, before: number, after: number)
 	local ladder = Ranks.ladders[teamId]
 	local nextRank = ladder[Ranks.rankIndex(teamId, p.rank) + 1]
-	if not nextRank or xpBefore >= nextRank.xp or p.xp < nextRank.xp then
+	if not nextRank or before >= nextRank.minutes or after < nextRank.minutes then
 		return
 	end
 	if not nextRank.auto then
-		notify:FireClient(player, `You're eligible for {nextRank.name}. That rank is by staff appointment.`, 6)
-	elseif nextRank.cert and not p.certs[nextRank.cert] then
-		notify:FireClient(player, `You have the XP for {nextRank.name}. Pass the {nextRank.cert} to get promoted.`, 6)
+		notify:FireClient(player, `You have the duty time for {nextRank.name}. That rank is by staff appointment.`, 6)
+	elseif nextRank.cert == "academy" and not p.certs.academy then
+		notify:FireClient(player, `You have the duty time for {nextRank.name}. Pass the academy to get promoted.`, 6)
+	elseif nextRank.cert == FT.cert and not p.certs[FT.cert] then
+		notify:FireClient(player, `You have the duty time for {nextRank.name}. Finish field training to get promoted.`, 6)
 	end
 end
 
-function ProgressionService.award(player: Player, amount: number, reason: string, teamId: string?)
-	local id = teamId or teamIdOf(player)
-	local p = id and progressFor(player, id)
-	if not id or not p or amount <= 0 or amount ~= amount then
+-- Field training ----------------------------------------------------------------------
+
+local function checkFieldTraining(player: Player, teamId: string, p: DataService.AgencyProgress)
+	if not inFieldTraining(teamId, p) then
 		return
 	end
-	local xpBefore = p.xp
-	p.xp += math.floor(amount)
-	notify:FireClient(player, `+{math.floor(amount)} XP ({reason})`, 3)
-	promote(player, id, p)
-	explainNext(player, id, p, xpBefore)
+	local radioDone = (p.stats.ft_radio or 0) > 0 or not FT.radio
+	if (p.stats.ft_checkpoints or 0) >= FT.checkpoints and (p.stats.ft_calls or 0) >= FT.incidents and radioDone then
+		notify:FireClient(player, "Field training complete!", 6)
+		ProgressionService.grantCert(player, teamId, FT.cert) -- also promotes and publishes
+	else
+		publish(player)
+	end
+end
+
+-- Adds a service statistic. No money, no XP, no progress. `teamId` nil = their current team.
+function ProgressionService.recordStat(player: Player, teamId: string?, stat: string, amount: number?)
+	local id = teamId or teamIdOf(player)
+	local p = id and progressFor(player, id)
+	local n = amount or 1
+	if not id or not p or n ~= n then
+		return
+	end
+	p.stats[stat] = (p.stats[stat] or 0) + n
+	if stat == "calls_on_scene" and inFieldTraining(id, p) then
+		p.stats.ft_calls = (p.stats.ft_calls or 0) + n
+		checkFieldTraining(player, id, p)
+	end
+end
+
+-- A radio status preset was used (counts for field training)
+function ProgressionService.noteRadioStatus(player: Player)
+	local id = teamIdOf(player)
+	local p = id and progressFor(player, id)
+	if not id or not p or not inFieldTraining(id, p) or (p.stats.ft_radio or 0) > 0 then
+		return
+	end
+	p.stats.ft_radio = 1
+	notify:FireClient(player, "Field training: radio status set.", 4)
+	checkFieldTraining(player, id, p)
+end
+
+local function checkpointSweep()
+	local points = CollectionService:GetTagged(CHECKPOINT_TAG)
+	if #points == 0 then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local id = teamIdOf(player)
+		local p = id and progressFor(player, id)
+		if not id or not p or player:GetAttribute("JailUntil") or not inFieldTraining(id, p) then
+			continue
+		end
+		local root = Util.rootOf(player)
+		if not root then
+			continue
+		end
+		for _, point in points do
+			if not point:IsA("BasePart") or (point.Position - root.Position).Magnitude > FT.checkpointRange then
+				continue
+			end
+			local pointId = point:GetAttribute("CheckpointId")
+			local key = `ft_cp_{if typeof(pointId) == "string" then pointId else point.Name}`
+			if (p.stats[key] or 0) == 0 then
+				p.stats[key] = 1
+				p.stats.ft_checkpoints = (p.stats.ft_checkpoints or 0) + 1
+				notify:FireClient(player, `Field training: checkpoint {math.min(p.stats.ft_checkpoints, FT.checkpoints)} of {FT.checkpoints}.`, 4)
+				checkFieldTraining(player, id, p)
+			end
+		end
+	end
+end
+
+-- Duty time ---------------------------------------------------------------------------
+
+local function creditMinutes(player: Player, teamId: string, minutes: number)
+	local profile = DataService.get(player)
+	local p = progressFor(player, teamId)
+	if not profile or not p then
+		return
+	end
+	local today = os.time() // 86400 -- UTC day number
+	local day = profile.progressDay
+	if day.day ~= today then
+		day.day = today
+		day.minutes = 0
+	end
+	local allowed = math.clamp(Ranks.DAILY_CAP_MINUTES - day.minutes, 0, minutes)
+	if allowed < minutes and capNotifiedDay[player] ~= today then
+		capNotifiedDay[player] = today
+		notify:FireClient(player, "Daily progression limit reached. More duty time counts tomorrow. Pay is unaffected.", 6)
+	end
+	if allowed <= 0 then
+		return
+	end
+	day.minutes += allowed
+	local before = eligibleMinutes(player, teamId)
+	p.minutes += allowed
+	promote(player, teamId, p)
+	explainNext(player, teamId, p, before, before + allowed)
 	publish(player)
 end
 
@@ -147,6 +298,63 @@ function ProgressionService.appoint(player: Player, teamId: string, rankName: st
 	return false, `Ranks for {teamId}: {table.concat(names, ", ")}`
 end
 
+-- Staff adjustment of stored duty minutes (can go down). Ignores the daily cap. Returns the new total.
+function ProgressionService.adjustMinutes(player: Player, teamId: string, delta: number): number?
+	local p = progressFor(player, teamId)
+	if not p or delta ~= delta then
+		return nil
+	end
+	local before = eligibleMinutes(player, teamId)
+	p.minutes = math.max(0, math.floor(p.minutes + delta))
+	promote(player, teamId, p)
+	explainNext(player, teamId, p, before, eligibleMinutes(player, teamId))
+	publish(player)
+	return p.minutes
+end
+
+-- Lines for the admin :stats command: per agency minutes (as hours), rank, certs and service stats
+function ProgressionService.describe(player: Player): { string }
+	local lines: { string } = {}
+	local profile = DataService.get(player)
+	if not profile then
+		return { "Their data isn't loaded." }
+	end
+	local ids = {}
+	for id in profile.agencies do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local p = profile.agencies[id]
+		local certs = {}
+		for cert, held in p.certs do
+			if held then
+				table.insert(certs, cert)
+			end
+		end
+		table.sort(certs)
+		local statNames = {}
+		for stat in p.stats do
+			table.insert(statNames, stat)
+		end
+		table.sort(statNames)
+		local statList = {}
+		for _, stat in statNames do
+			table.insert(statList, `{stat}={p.stats[stat]}`)
+		end
+		local own = hours(p.minutes)
+		local credited = hours(eligibleMinutes(player, id))
+		table.insert(
+			lines,
+			`{id}: {p.rank}, {own}h own ({credited}h eligible), certs: {if #certs > 0 then table.concat(certs, ",") else "none"}, stats: {if #statList > 0 then table.concat(statList, " ") else "none"}`
+		)
+	end
+	if #lines == 0 then
+		table.insert(lines, "No agency history.")
+	end
+	return lines
+end
+
 -- True if this unit was on scene when the incident resolved (status says so, or they're close by)
 function ProgressionService.wasOnScene(incident: IncidentService.Incident, unit: Player, status: string): boolean
 	if unit.Parent ~= Players then
@@ -160,12 +368,25 @@ function ProgressionService.wasOnScene(incident: IncidentService.Incident, unit:
 end
 
 function ProgressionService.start()
-	-- XP for everyone who worked an incident, once each
+	-- Duty time: DataService calls this for each eligible active emergency-team tick
+	DataService.onDutyTick(function(player, teamId, seconds)
+		if not Ranks.ladders[teamId] then
+			return
+		end
+		local total = (pendingSeconds[player] or 0) + seconds
+		local whole = total // 60
+		pendingSeconds[player] = total - whole * 60
+		if whole >= 1 then
+			creditMinutes(player, teamId, whole)
+		end
+	end)
+
+	-- Service stat: calls attended, once per unit per incident. No reward.
 	IncidentService.onResolved(function(incident)
 		if incident.audience == "tow" then
-			return -- tow is a civilian job: cash only, no agency XP
+			return -- tow is a civilian job
 		end
-		-- Officer-started incidents (stops, pursuits) can be farmed with a friend: pair-limit the XP
+		-- Officer-started incidents (stops, pursuits) can be padded with a friend: pair-limit them
 		local selfStarted = incident.category == "traffic_stop" or incident.category == "pursuit"
 		for unit, status in incident.units do
 			if not ProgressionService.wasOnScene(incident, unit, status) then
@@ -173,14 +394,21 @@ function ProgressionService.start()
 			end
 			if selfStarted then
 				local subject = incident.subject
-				local key = `xp:{unit.UserId}:{if subject then subject.UserId else incident.id}`
+				local key = `scene:{unit.UserId}:{if subject then subject.UserId else incident.id}`
 				if not RateLimit.pair(key, 600) then
 					continue
 				end
 			end
-			if IncidentService.claimReward(incident.id, unit) then
-				ProgressionService.award(unit, Ranks.incidentXP(incident.category, incident.priority), incident.ref)
+			if IncidentService.claimReward(incident.id, unit, "stat") then
+				ProgressionService.recordStat(unit, nil, "calls_on_scene")
 			end
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			checkpointSweep()
 		end
 	end)
 
@@ -196,6 +424,10 @@ function ProgressionService.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		pendingSeconds[player] = nil
+		capNotifiedDay[player] = nil
+	end)
 end
 
 return ProgressionService

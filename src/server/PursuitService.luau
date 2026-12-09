@@ -5,8 +5,10 @@
 -- Tags live in memory only; nothing is saved.
 --
 --   Client -> server:  VehicleTag:FireServer("tag")
---   Vehicle attributes: TaggedBy (officer UserId), TagIncident (incident id), TagUntil (Util.now() time)
---   The server never sends positions. Clients read the tagged vehicle's position themselves.
+--   Server -> law clients only:  TagUpdate:FireClient(player, { { vehicle = Model, expires = number } })
+--   Tags are server-side state only. Nothing is stored on the vehicle (attributes replicate to everyone,
+--   so a suspect would see they're tagged). The server never sends positions: law clients read the
+--   tagged vehicle's position themselves.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -24,6 +26,7 @@ local TAG_AHEAD = 0.5 -- dot(look vector, direction to target) must beat this
 
 local remotes = ReplicatedStorage.Remotes
 local vehicleTag = remotes.VehicleTag :: RemoteEvent
+local tagUpdate = remotes.TagUpdate :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
 
 local PursuitService = {}
@@ -38,6 +41,44 @@ type Tag = {
 local tags: { [Player]: Tag } = {} -- keyed by officer, one each
 
 local now = Util.now
+
+type TagInfo = { vehicle: Model, expires: number }
+
+local function isTagged(vehicle: Model): boolean
+	for _, tag in tags do
+		if tag.vehicle == vehicle then
+			return true
+		end
+	end
+	return false
+end
+
+-- Active tags as law clients see them. Only vehicle + expiry: no officer, incident or position.
+local function snapshot(): { TagInfo }
+	local list: { TagInfo } = {}
+	for _, tag in tags do
+		if tag.vehicle.Parent then
+			table.insert(list, { vehicle = tag.vehicle, expires = tag.expires })
+		end
+	end
+	return list
+end
+
+-- Law players get the list; everyone else gets an empty one (so nothing stale stays on a client
+-- that just left law)
+local function sendTo(player: Player, list: { TagInfo }?)
+	local payload: { TagInfo } = if Util.isLaw(player) then (list or snapshot()) else {}
+	tagUpdate:FireClient(player, payload)
+end
+
+local function broadcast()
+	local list = snapshot()
+	for _, player in Players:GetPlayers() do
+		if Util.isLaw(player) then
+			sendTo(player, list)
+		end
+	end
+end
 
 local function seatOf(vehicle: Model): VehicleSeat?
 	return vehicle:FindFirstChildWhichIsA("VehicleSeat", true)
@@ -75,7 +116,7 @@ local function findTarget(officer: Player, ownCar: Model): (Model?, Player?)
 	local bestDriver: Player? = nil
 	local bestDistance = TAG_RANGE
 	for _, item in CollectionService:GetTagged("OCVehicle") do
-		if item:IsA("Model") and item ~= ownCar and item:IsDescendantOf(workspace) and item:GetAttribute("TagUntil") == nil then
+		if item:IsA("Model") and item ~= ownCar and item:IsDescendantOf(workspace) and not isTagged(item) then
 			local driver = driverOf(item)
 			if driver and driver ~= officer and not Util.isLaw(driver) then
 				local offset = item:GetPivot().Position - origin.Position
@@ -96,12 +137,7 @@ local function clearTag(tag: Tag)
 		return -- already cleared
 	end
 	tags[tag.officer] = nil
-	local vehicle = tag.vehicle
-	if vehicle.Parent then
-		vehicle:SetAttribute("TaggedBy", nil)
-		vehicle:SetAttribute("TagIncident", nil)
-		vehicle:SetAttribute("TagUntil", nil)
-	end
+	broadcast()
 	if tag.officer.Parent == Players then
 		notify:FireClient(tag.officer, "Tag expired.")
 	end
@@ -154,9 +190,7 @@ local function onTag(officer: Player)
 		expires = now() + TAG_SECONDS,
 	}
 	tags[officer] = tag
-	vehicle:SetAttribute("TaggedBy", officer.UserId)
-	vehicle:SetAttribute("TagIncident", incident.id)
-	vehicle:SetAttribute("TagUntil", tag.expires)
+	broadcast()
 	notify:FireClient(officer, `Tag placed on {plateText}. Tracking {TAG_SECONDS}s.`, 5)
 end
 
@@ -170,6 +204,17 @@ function PursuitService.start()
 		end
 	end)
 
+	-- A player who becomes law gets the current tags; one who leaves law gets an empty list
+	local function watchTeam(player: Player)
+		player:GetPropertyChangedSignal("Team"):Connect(function()
+			sendTo(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watchTeam)
+	for _, player in Players:GetPlayers() do
+		watchTeam(player)
+	end
+
 	IncidentService.onResolved(function(incident)
 		for _, tag in tags do
 			if tag.incidentId == incident.id then
@@ -180,8 +225,15 @@ function PursuitService.start()
 
 	-- Expiry, destroyed vehicles, cancelled incidents (cancel doesn't fire onResolved), team switches
 	task.spawn(function()
+		local sinceResend = 0
 		while true do
 			task.wait(1)
+			-- Resend now and then: a tagged car that wasn't streamed in arrives as nil the first time
+			sinceResend += 1
+			if sinceResend >= 5 and next(tags) ~= nil then
+				sinceResend = 0
+				broadcast()
+			end
 			local t = now()
 			for _, tag in tags do
 				local incident = IncidentService.get(tag.incidentId)

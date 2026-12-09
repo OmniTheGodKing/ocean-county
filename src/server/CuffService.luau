@@ -45,6 +45,7 @@ local lastAction: { [Player]: number } = {}
 local remotes = ReplicatedStorage.Remotes
 local cuffAction = remotes.CuffAction :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
+local escortUpdate = remotes.EscortUpdate :: RemoteEvent -- fired to the escorting officer only
 
 local isLaw = Util.isLaw
 
@@ -92,8 +93,11 @@ local function stopEscort(target: Player)
 	end
 	state.escortWeld:Destroy()
 	state.escortWeld = nil
+	local officer = state.escortedBy
 	state.escortedBy = nil
-	target:SetAttribute("EscortedBy", nil)
+	if officer and officer.Parent == Players then
+		escortUpdate:FireClient(officer, false)
+	end
 
 	if state.savedParts then
 		for _, saved in state.savedParts do
@@ -136,7 +140,7 @@ local function startEscort(officer: Player, target: Player): string?
 	end
 
 	-- Pull them out of a car seat first (VehicleService skips its exit teleport for escorted players)
-	target:SetAttribute("EscortedBy", officer.UserId)
+	state.escortedBy = officer -- set before the seat pull so VehicleService sees them as escorted
 	if humanoid.SeatPart then
 		local seatWeld = humanoid.SeatPart:FindFirstChild("SeatWeld")
 		if seatWeld then
@@ -165,8 +169,7 @@ local function startEscort(officer: Player, target: Player): string?
 	weld.Part1 = root
 	weld.Parent = officerRoot
 	state.escortWeld = weld
-	state.escortedBy = officer
-	target:SetAttribute("EscortedBy", officer.UserId)
+	escortUpdate:FireClient(officer, true) -- private: only the escorting officer's client needs it
 
 	-- The officer's client drives the physics, so movement stays smooth
 	pcall(function()
@@ -403,6 +406,7 @@ function CuffService.start()
 	end
 
 	cuffAction.OnServerEvent:Connect(onCuffAction)
+	VehicleService.isEscorted = CuffService.isEscorted
 
 	local function onPlayerAdded(player: Player)
 		player.CharacterRemoving:Connect(function()
@@ -426,6 +430,19 @@ end
 
 function CuffService.isCuffed(player: Player): boolean
 	return states[player] ~= nil
+end
+
+-- True while an officer is escorting this player. Server-side only: this used to be an
+-- EscortedBy player attribute, which replicated to every client.
+function CuffService.isEscorted(player: Player): boolean
+	local state = states[player]
+	return state ~= nil and state.escortedBy ~= nil
+end
+
+-- The officer escorting this player, if any
+function CuffService.escortedBy(player: Player): Player?
+	local state = states[player]
+	return if state then state.escortedBy else nil
 end
 
 -- Take the cuffs off (used when someone gets booked)

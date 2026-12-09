@@ -21,7 +21,8 @@ export type Entry = { t: number, text: string, amount: number, id: string? }
 export type StopRecord = { t: number, ref: string, officer: string, reason: string, resolution: string, citations: { string } }
 -- Time left on something that should survive leaving (jail, wanted). Frozen while offline.
 export type Pending = { seconds: number, reason: string }
-export type AgencyProgress = { xp: number, rank: string, certs: { [string]: boolean } }
+-- minutes = eligible duty minutes in this agency; stats = service statistics (arrests, citations, ...), never rewarded
+export type AgencyProgress = { minutes: number, rank: string, certs: { [string]: boolean }, stats: { [string]: number } }
 -- tier "" = no home. rentUntil is an os.time() expiry (0 for owned houses). guests keyed by tostring(UserId).
 export type Home = {
 	tier: string,
@@ -45,7 +46,7 @@ export type Profile = {
 	jail: Pending, -- unserved jail time (moved here from the old JailTime_v1 store)
 	legacyJailChecked: boolean, -- true once the old JailTime_v1 store was read for this player
 	wanted: Pending, -- unresolved wanted status
-	agencies: { [string]: AgencyProgress }, -- per team id: XP, rank, certifications
+	agencies: { [string]: AgencyProgress }, -- per team id: duty minutes, rank, certifications, service stats
 	jobs: { [string]: number }, -- per civilian job id: completed tasks (proficiency)
 	settings: { [string]: any },
 	-- v3
@@ -57,9 +58,11 @@ export type Profile = {
 	home: Home, -- housing (HousingService)
 	-- v6
 	vehicleMods: { [string]: VehicleMods }, -- Mod Shop choices per vehicle id
+	-- v7
+	progressDay: { day: number, minutes: number }, -- UTC day number and duty minutes counted toward progression that day (daily cap)
 }
 
-local SCHEMA_VERSION = 6
+local SCHEMA_VERSION = 7
 
 local DataService = {}
 
@@ -82,6 +85,7 @@ local TEMPLATE: Profile = {
 	stops = {},
 	home = { tier = "", rentUntil = 0, spawnAtHome = false, locked = false, guests = {}, furniture = {} },
 	vehicleMods = {},
+	progressDay = { day = 0, minutes = 0 },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -104,6 +108,16 @@ local function migrate(data: any)
 	-- v3 -> v4: stops, new field only (Reconcile adds it)
 	-- v4 -> v5: home, new field only
 	-- v5 -> v6: vehicleMods, new field only
+	-- v6 -> v7: agency xp replaced by duty minutes; old incident XP dropped, rank and certs kept
+	if from < 7 and typeof(data.agencies) == "table" then
+		for _, entry in data.agencies do
+			if typeof(entry) == "table" then
+				entry.minutes = 0
+				entry.stats = {}
+				entry.xp = nil
+			end
+		end
+	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -115,6 +129,14 @@ function DataService.onLoaded(fn: (Player, Profile) -> ())
 	for player, profile in profiles do
 		task.spawn(fn, player, profile)
 	end
+end
+
+-- Runs fn each payroll tick (every 5s) for a player on an emergency team who counts as eligible active
+-- duty (same test as the paycheck). fn(player, teamId, seconds). ProgressionService credits duty minutes.
+local dutyTickCallbacks: { (Player, string, number) -> () } = {}
+
+function DataService.onDutyTick(fn: (Player, string, number) -> ())
+	table.insert(dutyTickCallbacks, fn)
 end
 
 -- Runs fn right before the player's save is written for the last time (they're leaving).
@@ -422,6 +444,11 @@ function DataService.start()
 						notify:FireClient(player, `Paycheck +${pay} (duty pay)`)
 					end
 					dutySeconds[player] = total
+					if id and id ~= "Civilian" then
+						for _, fn in dutyTickCallbacks do
+							task.spawn(fn, player, id, TICK)
+						end
+					end
 				elseif not idleNotified[player] then
 					idleNotified[player] = true
 					notify:FireClient(player, "You're idle. Duty pay is paused.")

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local Radio = require(ReplicatedStorage.Shared.Radio)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -68,6 +69,7 @@ local function onSend(player: Player, channelId: unknown, kind: unknown, body: u
 			return
 		end
 		if preset.status then
+			ProgressionService.noteRadioStatus(player) -- field training
 			player:SetAttribute("UnitStatus", preset.status)
 			if INCIDENT_STATUSES[preset.status] then
 				IncidentService.setStatus(player, preset.status :: IncidentService.UnitStatus)

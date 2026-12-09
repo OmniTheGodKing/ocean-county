@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local INTERVAL = 300 -- seconds between generated calls (event director cooldown)
@@ -115,7 +116,7 @@ local function payMedics(case: Case, label: string)
 	local incident = IncidentService.get(case.incidentId)
 	for medic in case.medics do
 		if medic.Parent == Players then
-			-- Count them on the incident so XP is awarded on resolve
+			-- Count them on the incident so it shows as attended (service stat on resolve)
 			IncidentService.assign(medic, case.incidentId)
 			IncidentService.setStatus(medic, "onscene")
 			if incident then
@@ -248,6 +249,7 @@ function MedicalService.spawnCall(): number?
 		notify:FireClient(medic, `Assessment: {condition}. Treat the patient.`, 4)
 		addPrompt(case, root, "Treat", 5, function(treater)
 			case.stage = "stabilized"
+			ProgressionService.recordStat(treater, nil, "treatments") -- service stat only
 			if #hospitalZones() == 0 then
 				finish(case, "Patient treated on scene", false)
 				return

@@ -17,7 +17,6 @@ return {
 
 	-- Emergency services (GPD, OCSO, CSHP, SBI, OCFD, OCEMS) are paid for eligible duty time only:
 	-- no cash for arrests, calls, citations, revives, treatments or fires (owner decision, Addendum v1 s5).
-	ARREST_PAIR_COOLDOWN = 1200, -- seconds before the same officer gets booking XP for the same suspect again
 
 	ACTIVE_WINDOW = 300, -- Civilian duty time only counts if the player moved or did something in this many seconds
 	DUTY_ACTIVE_WINDOW = 600, -- same for emergency teams (stationary duty like a traffic post is fine)

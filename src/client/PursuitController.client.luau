@@ -1,9 +1,8 @@
 --!strict
 -- Dart-tag pursuit (blueprint 10.2). Law players get a "Tag (Y)" button on the action bar while
--- driving a patrol car. Tagged cars (server sets TagUntil on the vehicle) get a billboard marker for
--- every law player showing distance and time left. The server decides everything; this only displays.
+-- driving a patrol car. Tagged cars (listed by the server's TagUpdate event, sent to law only) get a
+-- billboard marker showing distance and time left. The server decides everything; this only displays.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +12,7 @@ local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local vehicleTag = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("VehicleTag") :: RemoteEvent
+local tagUpdate = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TagUpdate") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
@@ -82,6 +82,25 @@ end)
 type Marker = { gui: BillboardGui, label: TextLabel }
 local markers: { [Model]: Marker } = {}
 
+-- Tagged vehicles and their expiry times, pushed by the server to law players only
+-- (TagUpdate). Nothing about tags lives on the vehicles, so suspects can't see them.
+local activeTags: { [Model]: number } = {}
+tagUpdate.OnClientEvent:Connect(function(list: unknown)
+	local fresh: { [Model]: number } = {}
+	if typeof(list) == "table" then
+		for _, entry in list :: { unknown } do
+			if typeof(entry) == "table" then
+				local vehicle = (entry :: { [string]: unknown }).vehicle
+				local expires = (entry :: { [string]: unknown }).expires
+				if typeof(vehicle) == "Instance" and vehicle:IsA("Model") and typeof(expires) == "number" then
+					fresh[vehicle] = expires
+				end
+			end
+		end
+	end
+	activeTags = fresh
+end)
+
 local function makeMarker(vehicle: Model): Marker
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PursuitTag"
@@ -127,9 +146,8 @@ local function refresh()
 	if law then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		for _, item in CollectionService:GetTagged("OCVehicle") do
-			local until_ = item:GetAttribute("TagUntil")
-			if item:IsA("Model") and item:IsDescendantOf(workspace) and typeof(until_) == "number" and until_ > t then
+		for item, until_ in activeTags do
+			if item.Parent and item:IsDescendantOf(workspace) and until_ > t then
 				seen[item] = true
 				local marker = markers[item]
 				if not marker then

@@ -418,8 +418,7 @@ local function countCalls(kind: "wreck" | "vehicle"): number
 end
 
 local function ownerFarOrGone(model: Model): boolean
-	local ownerId = model:GetAttribute("Owner")
-	local owner = if typeof(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
+	local owner = VehicleService.ownerOf(model)
 	if not owner then
 		return true
 	end
@@ -461,13 +460,13 @@ local function scanAbandoned()
 		end
 		local plate = model:GetAttribute("Plate")
 		local config = Vehicles.byId[tostring(model:GetAttribute("VehicleId"))]
-		local ownerId = model:GetAttribute("Owner")
+		local ownerId = VehicleService.ownerIdOf(model)
 		openCall(
 			"vehicle",
 			model,
 			if typeof(plate) == "string" then plate else "Wreck",
 			if config then config.name else "vehicle",
-			if typeof(ownerId) == "number" then ownerId else nil,
+			ownerId,
 			"Parking enforcement"
 		)
 	end

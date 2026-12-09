@@ -15,6 +15,7 @@ local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local Fire = require(ReplicatedStorage.Shared.Fire)
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local MedicalService = require(script.Parent.MedicalService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -208,10 +209,11 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 			end
 		end
 		IncidentService.resolve(id, resolution, not put_out)
-		-- No cash for outcomes: emergency pay is duty time only (DataService payroll). XP is ProgressionService's.
+		-- No cash or XP for outcomes: emergency pay is duty time only. Fires are a service stat.
 		if put_out then
 			for p in helpers do
 				if p.Parent == Players then
+					ProgressionService.recordStat(p, "OCFD", "fires") -- once per fire per firefighter
 					notify:FireClient(p, `{resolution}.`, 5)
 				end
 			end
@@ -258,6 +260,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 					return
 				end
 				rescued = true
+				ProgressionService.recordStat(player, nil, "rescues") -- service stat only
 				helpers[player] = true
 				prompt:Destroy()
 				-- Carry them out: Fire.RESCUE_DISTANCE studs clear of the outer flames

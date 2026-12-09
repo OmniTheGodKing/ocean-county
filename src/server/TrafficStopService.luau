@@ -15,6 +15,7 @@ local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -106,7 +107,7 @@ local function findTarget(officer: Player): (Model?, Player?)
 	return bestVehicle, bestDriver
 end
 
--- Ends a stop. `how` is what the record and incident say; cancelled hides it from XP rewards.
+-- Ends a stop. `how` is what the record and incident say; cancelled stops are not counted.
 local function finish(stop: Stop, resolution: string, cancelled: boolean, save: boolean)
 	if stops[stop.officer] ~= stop then
 		return -- already finished
@@ -201,6 +202,7 @@ local function onResolve(officer: Player, kind: unknown)
 	end
 	local driver = stop.driver
 	finish(stop, info.resolution, false, true)
+	ProgressionService.recordStat(officer, nil, "traffic_stops") -- service stat only
 	notify:FireClient(officer, `Stop {stop.ref} closed: {info.label}.`)
 	if driver.Parent == Players then
 		notify:FireClient(driver, `Traffic stop {stop.ref} ended: {info.label}.`)

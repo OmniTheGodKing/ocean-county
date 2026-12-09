@@ -13,13 +13,21 @@ local UI = require(script.Parent:WaitForChild("UI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local cuffAction = remotes:WaitForChild("CuffAction") :: RemoteEvent
 local notify = remotes:WaitForChild("Notify") :: RemoteEvent
+local escortUpdate = remotes:WaitForChild("EscortUpdate") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
 local AIM_RANGE = 60 -- how far the mouse ray reaches
 local NEAR_RANGE = 8 -- fallback when not aiming at anyone (helps on mobile)
 
-local hookedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- True while this officer is escorting someone. The server tells only this client (EscortUpdate);
+-- nothing about who escorts whom is stored on players, where every client could read it.
+local escorting = false
+escortUpdate.OnClientEvent:Connect(function(state: unknown)
+	escorting = state == true
+end)
+
+local hookedTools:{ [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local cuffsOut = false
 
 -- Hint shown while holding cuffs
@@ -118,11 +126,9 @@ end
 
 local function onEscortKey(nearOnly: boolean?)
 	-- Already escorting someone? Let go.
-	for _, other in Players:GetPlayers() do
-		if other:GetAttribute("EscortedBy") == player.UserId then
-			cuffAction:FireServer("release")
-			return
-		end
+	if escorting then
+		cuffAction:FireServer("release")
+		return
 	end
 	local target = pickTarget(nearOnly, true)
 	if not target then
@@ -228,12 +234,6 @@ task.spawn(function()
 		end
 		local escort = escortButton
 		if escort and show then
-			local escorting = false
-			for _, other in Players:GetPlayers() do
-				if other:GetAttribute("EscortedBy") == player.UserId then
-					escorting = true
-				end
-			end
 			escort.Text = if escorting then "Release" else "Escort"
 		end
 		hint.Text = if UI.isCompact() then "Menu: cuff, escort, put in car" else "Click: cuff/uncuff   E: escort   G: put in car"

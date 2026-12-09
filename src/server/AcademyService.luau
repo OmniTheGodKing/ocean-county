@@ -1,6 +1,6 @@
 --!strict
 -- Academy: a short quiz per agency (blueprint 10.5). Pass with 80% to earn the "academy" cert,
--- which unlocks the second rank, plus Ranks.ACADEMY_XP.
+-- which unlocks the second rank (with enough duty time). No XP or cash for passing.
 -- Questions and answers stay on the server; the client only ever sees the question text and choices.
 --
 -- Remote: Academy (RemoteFunction)
@@ -130,7 +130,6 @@ local function submit(player: Player, answers: unknown): any
 	local passed = score >= needed
 	if passed then
 		ProgressionService.grantCert(player, test.teamId, "academy")
-		ProgressionService.award(player, Ranks.ACADEMY_XP, "academy", test.teamId)
 	end
 	return { passed = passed, score = score, total = total, needed = needed }
 end
