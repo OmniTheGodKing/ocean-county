@@ -120,8 +120,8 @@ local function setupSpot(spot: BasePart)
 			return
 		end
 		times[spot] = t
-		DataService.addCash(player, job.pay)
-		notify:FireClient(player, `+${job.pay}`)
+		DataService.addCash(player, job.pay, "job")
+notify:FireClient(player, `+${job.pay}`)
 	end)
 end
 
@@ -198,7 +198,7 @@ function JobService.start()
 				end
 				local seat = drivingJobVehicle(player, job)
 				if seat and (seat.Position - stop.Position).Magnitude < Jobs.STOP_RADIUS then
-					DataService.addCash(player, job.pay)
+					DataService.addCash(player, job.pay, "job")
 					notify:FireClient(player, `Stop done: +${job.pay}`)
 					nextStop(player, job)
 				end

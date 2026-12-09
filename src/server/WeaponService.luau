@@ -107,7 +107,7 @@ local function down(victim: Player, humanoid: Humanoid)
 				IncidentService.resolve(call.id, `Revived by {medic.DisplayName}`)
 			end
 			if RateLimit.pair(`revive:{medic.UserId}:{victim.UserId}`, Economy.REVIVE_PAIR_COOLDOWN) then
-				DataService.addCash(medic, REVIVE_PAY)
+				DataService.addCash(medic, REVIVE_PAY, "revive")
 				notify:FireClient(medic, `Revived {victim.DisplayName}. +${REVIVE_PAY}`)
 			else
 				notify:FireClient(medic, `Revived {victim.DisplayName}. (No pay: you revived them recently.)`)
@@ -237,7 +237,7 @@ function WeaponService.start()
 				notify:FireClient(player, "You already have one.")
 				return
 			end
-			if DataService.takeCash(player, GUN_PRICE) then
+			if DataService.takeCash(player, GUN_PRICE, "purchase") then
 				makePistol().Parent = backpack
 				notify:FireClient(player, "Bought a pistol. You lose it if you die or get arrested.")
 			else

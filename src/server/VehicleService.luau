@@ -579,7 +579,7 @@ local function buyVehicle(player: Player, vehicleId: string)
 		notify:FireClient(player, "You already own that.")
 		return
 	end
-	if not DataService.takeCash(player, config.price) then
+	if not DataService.takeCash(player, config.price, "purchase") then
 		notify:FireClient(player, `You need ${config.price}.`)
 		return
 	end

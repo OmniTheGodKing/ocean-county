@@ -89,7 +89,7 @@ local function checkAccess(player: Player, vehicleId: unknown): (Vehicles.Vehicl
 end
 
 local function charge(player: Player, price: number): boolean
-	return DataService.takeCash(player, price)
+	return DataService.takeCash(player, price, "purchase")
 end
 
 local function done(player: Player, config: Vehicles.VehicleConfig, message: string): { [string]: any }

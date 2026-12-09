@@ -7,7 +7,7 @@
 --   IncidentService.resolve(id, resolution, by?)     -- once only; fires onResolved
 --   IncidentService.onChanged(fn)                     -- anything changed (dispatch rebroadcasts)
 --   IncidentService.onResolved(fn(incident))          -- progression / rewards hook
---   IncidentService.claimReward(id, player) -> bool   -- true once per player per incident
+--   IncidentService.claimReward(id, player, kind?) -> bool   -- true once per player per incident (per kind)
 
 local Players = game:GetService("Players")
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
@@ -59,7 +59,7 @@ local nextId = 1
 local changedCallbacks: { () -> () } = {}
 local resolvedCallbacks: { (Incident) -> () } = {}
 local createdCallbacks: { (Incident) -> () } = {}
-local rewarded: { [number]: { [number]: boolean } } = {} -- incident id -> user ids already paid
+local rewarded: { [number]: { [string]: boolean } } = {} -- incident id -> "userId" or "userId:kind" already paid
 
 local now = Util.now
 
@@ -212,7 +212,8 @@ function IncidentService.findBySubject(subject: Player, category: string): Incid
 end
 
 -- True the first time a player claims a reward for an incident, false after that.
-function IncidentService.claimReward(id: number, player: Player): boolean
+-- `kind` gives a separate claim (e.g. "cash") so different rewards don't block each other.
+function IncidentService.claimReward(id: number, player: Player, kind: string?): boolean
 	if not byId[id] then
 		return false -- unknown or long gone
 	end
@@ -221,10 +222,11 @@ function IncidentService.claimReward(id: number, player: Player): boolean
 		paid = {}
 		rewarded[id] = paid
 	end
-	if paid[player.UserId] then
+	local key = if kind then `{player.UserId}:{kind}` else tostring(player.UserId)
+	if paid[key] then
 		return false
 	end
-	paid[player.UserId] = true
+	paid[key] = true
 	return true
 end
 

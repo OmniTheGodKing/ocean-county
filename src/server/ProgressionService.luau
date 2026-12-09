@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
+local RateLimit = require(script.Parent.RateLimit)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -146,22 +147,38 @@ function ProgressionService.appoint(player: Player, teamId: string, rankName: st
 	return false, `Ranks for {teamId}: {table.concat(names, ", ")}`
 end
 
+-- True if this unit was on scene when the incident resolved (status says so, or they're close by)
+function ProgressionService.wasOnScene(incident: IncidentService.Incident, unit: Player, status: string): boolean
+	if unit.Parent ~= Players then
+		return false
+	end
+	if status == "onscene" or status == "transporting" then
+		return true
+	end
+	local root = unit.Character and unit.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and (root.Position - incident.position).Magnitude <= Ranks.ON_SCENE_RANGE
+end
+
 function ProgressionService.start()
 	-- XP for everyone who worked an incident, once each
 	IncidentService.onResolved(function(incident)
 		if incident.audience == "tow" then
 			return -- tow is a civilian job: cash only, no agency XP
 		end
+		-- Officer-started incidents (stops, pursuits) can be farmed with a friend: pair-limit the XP
+		local selfStarted = incident.category == "traffic_stop" or incident.category == "pursuit"
 		for unit, status in incident.units do
-			if unit.Parent ~= Players then
+			if not ProgressionService.wasOnScene(incident, unit, status) then
 				continue
 			end
-			local onScene = status == "onscene" or status == "transporting"
-			if not onScene then
-				local root = unit.Character and unit.Character:FindFirstChild("HumanoidRootPart")
-				onScene = root ~= nil and root:IsA("BasePart") and (root.Position - incident.position).Magnitude <= Ranks.ON_SCENE_RANGE
+			if selfStarted then
+				local subject = incident.subject
+				local key = `xp:{unit.UserId}:{if subject then subject.UserId else incident.id}`
+				if not RateLimit.pair(key, 600) then
+					continue
+				end
 			end
-			if onScene and IncidentService.claimReward(incident.id, unit) then
+			if IncidentService.claimReward(incident.id, unit) then
 				ProgressionService.award(unit, Ranks.incidentXP(incident.category, incident.priority), incident.ref)
 			end
 		end

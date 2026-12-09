@@ -129,7 +129,7 @@ local function payMedics(case: Case, label: string)
 			IncidentService.assign(medic, case.incidentId)
 			IncidentService.setStatus(medic, "onscene")
 			if incident and IncidentService.claimReward(case.incidentId, medic) then
-				DataService.addCash(medic, Economy.MEDICAL_REWARD)
+				DataService.addCash(medic, Economy.MEDICAL_REWARD, "medical")
 				notify:FireClient(medic, `{label} +${Economy.MEDICAL_REWARD}`, 4)
 			end
 		end

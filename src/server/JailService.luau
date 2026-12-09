@@ -277,7 +277,7 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	local bonus = 0
 	if RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN) then
 		bonus = Economy.ARREST_BONUS + (if wasWanted then Economy.WANTED_ARREST_BONUS else 0)
-		DataService.addCash(officer, bonus)
+		DataService.addCash(officer, bonus, "arrest")
 		ProgressionService.award(officer, Ranks.BOOKING_XP, "booking")
 	end
 

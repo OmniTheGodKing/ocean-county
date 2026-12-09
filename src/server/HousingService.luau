@@ -203,7 +203,7 @@ local function buy(player: Player, tierId: unknown): (boolean, string)
 	if not rentDays and home.tier == tier.id then
 		return false, `You already own a {string.lower(tier.name)}.`
 	end
-	if not DataService.takeCash(player, tier.price) then
+	if not DataService.takeCash(player, tier.price, "purchase") then
 		return false, `You need ${tier.price}.`
 	end
 

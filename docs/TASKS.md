@@ -43,7 +43,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Weather + day/night (static, 1cd82f9)
 - [ ] Mobile UI pass
 - [x] Moderation reports + logs (static; VDM and interaction hooks later)
-- [ ] Economy pass (salary equalization etc., Council review)
+- [x] Economy pass (static, Council)
 - [ ] Closed multiplayer test
 
 ## Post-launch

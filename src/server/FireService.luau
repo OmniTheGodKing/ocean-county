@@ -228,7 +228,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 					if victimLost then
 						pay = math.floor(pay / 2)
 					end
-					DataService.addCash(p, pay)
+					DataService.addCash(p, pay, "fire")
 					notify:FireClient(p, `{resolution}. +${pay}`, 5)
 				end
 			end

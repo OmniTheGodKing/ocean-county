@@ -387,7 +387,7 @@ function DataService.start()
 				local pay = if typeof(id) == "string" then Economy.PAYCHECKS[id] else nil
 				if pay and player.Character and not player:GetAttribute("JailUntil") then
 					if isActive(player) then
-						DataService.addCash(player, pay)
+						DataService.addCash(player, pay, "paycheck")
 						notify:FireClient(player, `Paycheck: +${pay}`)
 					else
 						notify:FireClient(player, "No paycheck: you've been AFK.")

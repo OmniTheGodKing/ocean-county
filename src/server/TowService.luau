@@ -505,7 +505,7 @@ local function complete(call: Call, driver: Player)
 	-- Same pay path as the other jobs (DataService.addCash). Job pay has no AFK gate; a driver
 	-- who just reached the lot with a load is active by definition.
 	if IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
-		DataService.addCash(driver, pay)
+		DataService.addCash(driver, pay, "tow")
 		notify:FireClient(driver, `Towed to impound: +${pay}`, 4)
 	end
 

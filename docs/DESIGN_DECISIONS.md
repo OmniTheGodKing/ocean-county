@@ -4,6 +4,8 @@ Claude's calls under the autonomy directive, plus deviations from the blueprint.
 
 | Date | Decision | Why | Council? |
 | --- | --- | --- | --- |
+| 2026-12-08 | Economy pass: agencies equalized at $400, arrest $100 + wanted $50, $100 per cleared police call; fire per-category pay kept; civilian job pay unchanged until run times are measured | Blueprint 11 + Council | Yes |
+| 2026-12-08 | Call pay only for calls someone else made, 45s minimum age, once per officer/caller per 10 min, 12/hour cap; traffic stops and pursuits give XP only, pair-limited | Closes 911-friend and self-made-incident farming found by the Council | Yes |
 | 2026-12-08 | Keep the flat `src/server`, `src/shared`, `src/client` layout instead of the blueprint's `Services/`, `Controllers/`, `Config/` folders | 22 files, config already separate; a move touches every require for no gameplay gain. Blueprint says adapt to the actual repo. | No |
 | 2026-12-08 | Officers no longer earn money from tickets | Blueprint 11.3, and it was a farming exploit | No |
 | 2026-12-08 | Arrest bonus paid once per officer/suspect pair per 20 min, revive pay once per pair per 15 min. Amounts unchanged for now. | Stops farming without changing the economy before the economy pass | No |

@@ -139,7 +139,7 @@ local function setupRobbable(register: BasePart)
 				end
 			end)
 		end
-		DataService.addCash(player, payout)
+		DataService.addCash(player, payout, "robbery")
 		CrimeService.makeWanted(player, `Robbery: {name}`, tier.wantedLevel)
 		addRep(player, tier.rep)
 		notify:FireClient(player, `Took ${payout}. Wanted level {player:GetAttribute("WantedLevel")}. Lose the cops.`, 4)
@@ -171,7 +171,7 @@ local function cite(officer: Player, target: Player, violationId: string)
 		notify:FireClient(officer, `{target.DisplayName} was just ticketed. Give it a minute.`)
 		return
 	end
-	local paid = DataService.takeUpTo(target, violation.fine)
+	local paid = DataService.takeUpTo(target, violation.fine, "citation")
 	local citationId = "CT-" .. string.upper(string.sub(HttpService:GenerateGUID(false), 1, 6))
 	DataService.addCitation(target, violation.name, violation.fine, citationId)
 	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name} ({citationId}).`)
