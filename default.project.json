@@ -22,7 +22,9 @@
         "DispatchUpdate": { "$className": "RemoteEvent" },
         "JobAction": { "$className": "RemoteEvent" },
         "WeaponFire": { "$className": "RemoteEvent" },
-        "AdminCommand": { "$className": "RemoteEvent" }
+        "AdminCommand": { "$className": "RemoteEvent" },
+        "RadioSend": { "$className": "RemoteEvent" },
+        "RadioMessage": { "$className": "RemoteEvent" }
       }
     },
 

@@ -55,6 +55,7 @@ local byId: { [number]: Incident } = {}
 local nextId = 1
 local changedCallbacks: { () -> () } = {}
 local resolvedCallbacks: { (Incident) -> () } = {}
+local createdCallbacks: { (Incident) -> () } = {}
 local rewarded: { [number]: { [number]: boolean } } = {} -- incident id -> user ids already paid
 
 local function now(): number
@@ -105,6 +106,9 @@ function IncidentService.create(args: CreateArgs): Incident
 		oldest.resolution = "Dropped (board full)"
 		removeActive(oldest)
 	end
+	for _, fn in createdCallbacks do
+		task.spawn(fn, incident)
+	end
 	changed()
 	return incident
 end
@@ -138,6 +142,7 @@ function IncidentService.assign(player: Player, id: number): boolean
 		IncidentService.unassign(player, current.id)
 	end
 	incident.units[player] = "enroute"
+	player:SetAttribute("UnitStatus", "enroute")
 	incident.status = "active"
 	incident.updated = now()
 	changed()
@@ -150,6 +155,7 @@ function IncidentService.unassign(player: Player, id: number)
 		return
 	end
 	incident.units[player] = nil
+	player:SetAttribute("UnitStatus", "available")
 	if next(incident.units) == nil and incident.status == "active" then
 		incident.status = "pending"
 	end
@@ -163,6 +169,7 @@ function IncidentService.setStatus(player: Player, status: UnitStatus): boolean
 		return false
 	end
 	incident.units[player] = status
+	player:SetAttribute("UnitStatus", status)
 	incident.updated = now()
 	changed()
 	return true
@@ -177,6 +184,11 @@ function IncidentService.resolve(id: number, resolution: string, cancelled: bool
 	incident.status = if cancelled then "cancelled" else "resolved"
 	incident.resolution = resolution
 	incident.resolvedAt = now()
+	for unit in incident.units do
+		if unit.Parent then
+			unit:SetAttribute("UnitStatus", "available")
+		end
+	end
 	removeActive(incident)
 	if not cancelled then
 		for _, fn in resolvedCallbacks do
@@ -216,6 +228,10 @@ end
 
 function IncidentService.onChanged(fn: () -> ())
 	table.insert(changedCallbacks, fn)
+end
+
+function IncidentService.onCreated(fn: (Incident) -> ())
+	table.insert(createdCallbacks, fn)
 end
 
 function IncidentService.onResolved(fn: (Incident) -> ())

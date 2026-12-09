@@ -210,9 +210,10 @@ end)
 -- Buttons and keys -------------------------------------------------------------------
 
 local bar = Instance.new("Frame")
+bar.Name = "ActionBar" -- RadioController adds its button here too
 bar.AnchorPoint = Vector2.new(0, 1)
 bar.Position = UDim2.new(0, 312, 1, -16)
-bar.Size = UDim2.fromOffset(500, 36)
+bar.Size = UDim2.fromOffset(640, 36)
 bar.BackgroundTransparency = 1
 bar.Parent = gui
 local barLayout = Instance.new("UIListLayout")
@@ -296,6 +297,7 @@ task.spawn(function()
 			marker.Parent = workspace
 			if distance < 30 then
 				Toast.show("You're on scene.")
+				dispatchAction:FireServer("status", "onscene")
 				respondingTo = nil
 			end
 		else
