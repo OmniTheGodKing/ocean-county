@@ -33,12 +33,13 @@ Updated: 2026-12-09
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Phase 4 pass 1 done (static). Done since the addendum (static): duty pay, event director (medical/fire/tow/police/collisions/mechanic customers), hidden suspect state, duty-hour ranks, vehicle records (save v8-v10), traffic cameras and grounded stops, ID requests, BOLOs/warrants (v9), tow contracts, mechanic orders, phone and mail (v11), civilian pay retune. Then Phase 5 (businesses, supply chains, used cars, recreation).
+Studio runtime testing (R1-R53) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
 
 **Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
 
 ## Tests run this session
 Static integration audit (2026-12-09): no require cycles, every service started once, all injected hooks have safe defaults, 32 remotes match default.project.json, no stale attribute reads, migrate chain v1-v11 consistent, no keybind conflicts. Static only; not a substitute for Studio.
+Second audit (after onboarding/keys/signals/evidence): still no cycles, new services wired once, remotes match; added a distance prefilter to the red-light check.
 
 | Check | Result |
 | --- | --- |

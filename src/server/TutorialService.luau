@@ -2,11 +2,8 @@
 -- First-join onboarding state. The profile keeps tutorial = { done, path }; the owner gets it through
 -- PrivateStatus ("tutorial"). Existing players are migrated to done = true (DataService v12).
 --
--- There is no remote for the client to report "done" or the chosen path yet (see the report: it needs a
--- TutorialAction RemoteEvent in default.project.json). Until then:
---   * the checklist ticks and the Dismiss button live on the client only
---   * the server marks the tutorial done after PLAYED_SECONDS in the server, so it stops showing on later joins
--- TutorialService.finish / setPath are ready for that remote to call.
+-- The client reports its chosen path and done (Dismiss or all steps ticked) on the Tutorial remote.
+-- As a fallback the server also marks it done after PLAYED_SECONDS in one session.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

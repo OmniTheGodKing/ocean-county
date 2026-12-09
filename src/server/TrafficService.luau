@@ -158,8 +158,8 @@ end
 -- Flashing (power out) never counts. The crossing point is interpolated between the two samples.
 local function ranRedLight(from: Vector3, to: Vector3): boolean
 	for _, zone in CollectionService:GetTagged("SignalStopLine") do
-		if not zone:IsA("BasePart") or not zone:IsDescendantOf(workspace) then
-			continue
+		if not zone:IsA("BasePart") or (zone.Position - to).Magnitude > 250 or not zone:IsDescendantOf(workspace) then
+			continue -- distance prefilter: one sample step is at most ~200 studs
 		end
 		local id, axis = zone:GetAttribute("IntersectionId"), zone:GetAttribute("Axis")
 		if typeof(id) ~= "string" or typeof(axis) ~= "string" or SignalService.redFor(id, axis) < Traffic.RED_GRACE then
