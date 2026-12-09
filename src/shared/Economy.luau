@@ -30,5 +30,14 @@ return {
 
 	WANTED_TIME = 240, -- seconds a crime keeps you wanted
 
+	-- Vehicle money sinks (VehicleCareService, VehicleService recovery)
+	FUEL_PRICE = 50, -- full tank
+	FUEL_FREE_ABOVE = 90, -- no charge (and "Tank's full") above this much fuel
+	REPAIR_BASIC = 100, -- health 50 and up
+	REPAIR_MAJOR = 300, -- health below 50
+	REPAIR_MAJOR_BELOW = 50,
+	RECOVERY_PRICE = 150,
+	RECOVERY_COOLDOWN = 60, -- seconds per player
+
 	-- Officer pay for treating, extinguishing etc. lives with each system
 }

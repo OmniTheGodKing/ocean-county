@@ -66,9 +66,16 @@ local function customizable(v: VehicleConfig): boolean
 	return table.find(v.teams, "Civilian") ~= nil and (v.price > 0 or v.id == "Sedan")
 end
 
+-- Cars that burn fuel and take crash damage: the same personal civilian cars the Mod Shop works on.
+-- Agency vehicles and job vehicles (Taxi, Bus, BoxTruck, TowTruck) are exempt from both.
+local function usesCare(v: VehicleConfig): boolean
+	return customizable(v)
+end
+
 return {
 	list = list,
 	customizable = customizable,
+	usesCare = usesCare,
 	byId = byId,
 	allowed = allowed,
 	SPAWN_RANGE = 50, -- how close to a vehicle pad you must be

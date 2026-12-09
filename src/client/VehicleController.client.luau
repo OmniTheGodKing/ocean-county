@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local UI = require(script.Parent:WaitForChild("UI"))
 local Vehicles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicles"))
+local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
@@ -23,6 +24,8 @@ local DRIVE_TORQUE = 4000
 local BRAKE_TORQUE = 9000
 local COAST_TORQUE = 250
 local MPH = 0.6 -- studs/s to mph, roughly
+local LIMP_SPEED_MULT = 0.45 -- top speed multiplier while the car is in limp mode (Health < 35)
+local LOW_FUEL = 15
 
 -- Driving ------------------------------------------------------------------
 
@@ -54,6 +57,74 @@ hint.Text = "L lights   H siren"
 hint.Visible = false
 hint.Parent = gui
 
+-- Fuel bar and health line (only for cars with Fuel / Health attributes)
+local care = Instance.new("Frame")
+care.AnchorPoint = Vector2.new(1, 1)
+care.Position = UDim2.new(1, -20, 1, -106)
+care.Size = UDim2.fromOffset(170, 40)
+care.BackgroundTransparency = 1
+care.Visible = false
+care.Parent = gui
+
+local fuelBack = Instance.new("Frame")
+fuelBack.Size = UDim2.new(1, 0, 0, 14)
+fuelBack.BackgroundColor3 = UI.DARK
+fuelBack.BackgroundTransparency = 0.2
+fuelBack.Parent = care
+UI.corner(fuelBack, 4)
+
+local fuelFill = Instance.new("Frame")
+fuelFill.Size = UDim2.fromScale(1, 1)
+fuelFill.BackgroundColor3 = UI.GOOD
+fuelFill.BorderSizePixel = 0
+fuelFill.Parent = fuelBack
+UI.corner(fuelFill, 4)
+
+local fuelText = Instance.new("TextLabel")
+fuelText.Size = UDim2.fromScale(1, 1)
+fuelText.BackgroundTransparency = 1
+fuelText.TextColor3 = UI.TEXT
+fuelText.Font = Enum.Font.GothamBold
+fuelText.TextSize = 11
+fuelText.ZIndex = 2
+fuelText.Parent = fuelBack
+
+local healthText = Instance.new("TextLabel")
+healthText.Position = UDim2.fromOffset(0, 18)
+healthText.Size = UDim2.new(1, 0, 0, 20)
+healthText.BackgroundTransparency = 1
+healthText.TextColor3 = UI.MUTED
+healthText.Font = Enum.Font.GothamBold
+healthText.TextSize = 13
+healthText.TextXAlignment = Enum.TextXAlignment.Right
+healthText.Parent = care
+
+local function updateCare(car: Model)
+	local fuel = car:GetAttribute("Fuel")
+	local health = car:GetAttribute("Health")
+	if typeof(fuel) ~= "number" or typeof(health) ~= "number" then
+		care.Visible = false
+		return
+	end
+	care.Visible = true
+	fuelFill.Size = UDim2.fromScale(math.clamp(fuel / 100, 0, 1), 1)
+	local low = fuel < LOW_FUEL
+	fuelFill.BackgroundColor3 = if low then UI.BAD else UI.GOOD
+	fuelText.Text = if fuel <= 0 then "NO FUEL" elseif low then `LOW FUEL {math.floor(fuel)}%` else `FUEL {math.floor(fuel)}%`
+
+	local label = `HEALTH {math.ceil(health)}%`
+	local color = UI.MUTED
+	if health <= 0 then
+		label ..= "  WRECKED"
+		color = UI.BAD
+	elseif car:GetAttribute("Limp") == true then
+		label ..= "  LIMP MODE"
+		color = Color3.fromRGB(240, 160, 40)
+	end
+	healthText.Text = label
+	healthText.TextColor3 = color
+end
+
 local function currentCar(): (VehicleSeat?, Model?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -74,6 +145,13 @@ local function drive(seat: VehicleSeat, car: Model)
 	local throttle = seat.ThrottleFloat
 	local steer = seat.SteerFloat
 	local speed = chassis.AssemblyLinearVelocity:Dot(chassis.CFrame.LookVector) -- + forward
+	-- VehicleCareService: damaged cars crawl, out-of-fuel / wrecked cars can't accelerate (braking still works)
+	if car:GetAttribute("Limp") == true then
+		maxSpeed *= LIMP_SPEED_MULT
+	end
+	if car:GetAttribute("Disabled") == true and not (throttle < 0 and speed > 3) then
+		throttle = 0
+	end
 
 	local target, torque
 	if throttle > 0 then
@@ -141,9 +219,11 @@ RunService.Heartbeat:Connect(function()
 		drive(seat, car)
 		speedo.Visible = true
 		hint.Visible = car:GetAttribute("Police") == true
+		updateCare(car)
 	else
 		speedo.Visible = false
 		hint.Visible = false
+		care.Visible = false
 	end
 end)
 
@@ -239,6 +319,10 @@ local function openSpawnMenu()
 	end
 	UI.button(spawnList, "Flip my vehicle", function()
 		vehicleAction:FireServer("flip")
+	end)
+	UI.button(spawnList, `Recover my vehicle ({UI.money(Economy.RECOVERY_PRICE)})`, function()
+		vehicleAction:FireServer("recover")
+		spawnMenu.Visible = false
 	end)
 	UI.button(spawnList, "Despawn my vehicle", function()
 		vehicleAction:FireServer("despawn")

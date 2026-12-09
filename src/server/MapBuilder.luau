@@ -11,7 +11,7 @@
 --
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
---   BusStop, Dealership, ModShop, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
+--   BusStop, Dealership, ModShop, FuelPump, RepairBay, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
 --   Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
@@ -369,6 +369,15 @@ local function buildLocations()
 	end
 	store(50, 150, "Quik Mart", "store", Color3.fromRGB(200, 60, 50))
 	store(-250, 250, "Coastal Fuel", "store", Color3.fromRGB(230, 180, 40))
+	-- Fuel pumps in front of Coastal Fuel, plus one at Sandy Point (VehicleCareService)
+	local function fuelPump(position: Vector3)
+		local pump = prompt("FuelPump", Vector3.new(3, 6, 4), position, Color3.fromRGB(200, 40, 40), "FuelPump", {})
+		sign(pump, "Fuel", 2)
+	end
+	for _, x in { -270, -255, -240 } do
+		fuelPump(Vector3.new(x, 0.4, 274))
+	end
+	fuelPump(Vector3.new(866, 0.4, 250))
 	store(150, -150, "Greenville Savings Bank", "bank", Color3.fromRGB(190, 185, 170))
 	store(-50, -250, "Carolina Jewelers", "commercial", Color3.fromRGB(120, 60, 120))
 
@@ -405,6 +414,12 @@ local function buildLocations()
 	-- Mod Shop (paint, wheels, plates) at the side of the repair garage
 	local modShop = prompt("ModShop", Vector3.new(6, 5, 2), Vector3.new(-112, 0.4, 152), Color3.fromRGB(180, 40, 120), "ModShop", {})
 	sign(modShop, "Mod Shop", 3)
+	-- Repair bay beside the garage: park your car here and press the prompt (VehicleCareService)
+	local repairBay = part("RepairBay", Vector3.new(20, 0.3, 28), Vector3.new(-90, 0.55, 140), Color3.fromRGB(60, 160, 200), Enum.Material.SmoothPlastic)
+	repairBay.Transparency = 0.5
+	repairBay.CanCollide = false
+	tag(repairBay, "RepairBay", {})
+	sign(repairBay, "Repair Bay", 3)
 	for i = 1, 3 do
 		prompt("WorkSpot", Vector3.new(4, 3, 4), Vector3.new(-175 + i * 12, 0.4, 165), Color3.fromRGB(80, 80, 85), "WorkSpot", { Job = "Mechanic" })
 	end

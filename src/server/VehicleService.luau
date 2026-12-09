@@ -12,6 +12,7 @@ local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 local Customization = require(ReplicatedStorage.Shared.Customization)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
@@ -46,6 +47,9 @@ local BODY_GROUP = "VehicleBody"
 local WHEEL_GROUP = "VehicleWheel"
 
 local owned: { [Player]: Model } = {}
+-- Fuel and health survive despawn / respawn for the rest of the session, so spawning a fresh
+-- car isn't a free repair or refill. Not saved to the profile (resets when the player leaves).
+local condition: { [Player]: { [string]: { fuel: number, health: number } } } = {}
 local usedPlates: { [string]: boolean } = {}
 
 -- Helpers ------------------------------------------------------------------
@@ -280,6 +284,14 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame):
 	model:SetAttribute("Police", config.lightbar)
 	model:SetAttribute("Lights", false)
 	model:SetAttribute("Siren", false)
+	if Vehicles.usesCare(config) then
+		-- VehicleCareService drains Fuel, applies crash damage and sets Limp / Disabled;
+		-- VehicleController reads Limp / Disabled to slow or stop the car.
+		model:SetAttribute("Fuel", 100)
+		model:SetAttribute("Health", 100)
+		model:SetAttribute("Limp", false)
+		model:SetAttribute("Disabled", false)
+	end
 	-- Wheels sit right against the body, so they'd jam the steering if they could touch it
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -469,6 +481,15 @@ local function despawn(player: Player)
 	local model = owned[player]
 	if model then
 		owned[player] = nil
+		local fuel, health, id = model:GetAttribute("Fuel"), model:GetAttribute("Health"), model:GetAttribute("VehicleId")
+		if typeof(fuel) == "number" and typeof(health) == "number" and typeof(id) == "string" then
+			local mine = condition[player]
+			if not mine then
+				mine = {}
+				condition[player] = mine
+			end
+			mine[id] = { fuel = fuel, health = health }
+		end
 		local plate = model:GetAttribute("Plate")
 		if typeof(plate) == "string" then
 			usedPlates[plate] = nil
@@ -512,6 +533,20 @@ local function padAllows(pad: BasePart, player: Player, teamId: string): boolean
 	return false
 end
 
+-- True if another car (not `except`) is sitting on the pad
+local function padBlocked(pad: BasePart, except: Model?): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local others = {}
+	for _, model in CollectionService:GetTagged("OCVehicle") do
+		if model ~= except then
+			table.insert(others, model)
+		end
+	end
+	params.FilterDescendantsInstances = others
+	return #workspace:GetPartBoundsInBox(pad.CFrame + Vector3.new(0, 4, 0), Vector3.new(12, 8, 26), params) > 0
+end
+
 local function spawnVehicle(player: Player, vehicleId: string)
 	local config = Vehicles.byId[vehicleId]
 	local teamId = teamIdOf(player)
@@ -535,16 +570,7 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	end
 
 	-- Don't spawn on top of another car
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	local others = {}
-	for _, model in CollectionService:GetTagged("OCVehicle") do
-		if model ~= owned[player] then
-			table.insert(others, model)
-		end
-	end
-	params.FilterDescendantsInstances = others
-	if #workspace:GetPartBoundsInBox(pad.CFrame + Vector3.new(0, 4, 0), Vector3.new(12, 8, 26), params) > 0 then
+	if padBlocked(pad, owned[player]) then
 		notify:FireClient(player, "The pad is blocked. Move the car that's on it.")
 		return
 	end
@@ -562,6 +588,11 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	model.Parent = workspace
 	hookSeats(model)
 	owned[player] = model
+	local saved = condition[player] and condition[player][config.id]
+	if saved and model:GetAttribute("Fuel") ~= nil then
+		model:SetAttribute("Fuel", saved.fuel)
+		model:SetAttribute("Health", saved.health)
+	end
 	applyMods(player, model)
 	notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
 end
@@ -585,6 +616,86 @@ local function buyVehicle(player: Player, vehicleId: string)
 	end
 	DataService.giveVehicle(player, vehicleId)
 	notify:FireClient(player, `Bought a {config.name}. Spawn it from any civilian vehicle pad.`)
+end
+
+-- Recovery: pay to have your own spawned car put upright on the nearest pad you can use.
+-- Allowed when you're out of it, or it's disabled / upside down. Tops fuel up to 25.
+local RECOVERY_MIN_FUEL = 25
+local function recoverVehicle(player: Player)
+	local model = owned[player]
+	local chassis = model and model.PrimaryPart
+	local teamId = teamIdOf(player)
+	if not model or not chassis or not model.Parent or not teamId or player:GetAttribute("JailUntil") or player:GetAttribute("Cuffed") then
+		notify:FireClient(player, "You don't have a vehicle out.")
+		return
+	end
+	local config = Vehicles.byId[tostring(model:GetAttribute("VehicleId"))]
+	if not config then
+		return
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local inside = humanoid ~= nil and humanoid.SeatPart ~= nil and humanoid.SeatPart:IsDescendantOf(model)
+	if inside then
+		local upsideDown = chassis.CFrame.UpVector.Y < 0.25
+		if model:GetAttribute("Disabled") ~= true and not upsideDown then
+			notify:FireClient(player, "Get out of the car to call recovery (or wait until it's stuck or disabled).")
+			return
+		end
+	end
+
+	-- Closest usable pad that isn't blocked, measured from the car
+	local pads = {}
+	for _, item in CollectionService:GetTagged("VehicleSpawn") do
+		if item:IsA("BasePart") and item:IsDescendantOf(workspace) and padAllows(item, player, teamId) then
+			table.insert(pads, item)
+		end
+	end
+	local from = chassis.Position
+	table.sort(pads, function(a, b)
+		return (a.Position - from).Magnitude < (b.Position - from).Magnitude
+	end)
+	local target: BasePart? = nil
+	for _, candidate in pads do
+		if not padBlocked(candidate, model) then
+			target = candidate
+			break
+		end
+	end
+	if not target then
+		notify:FireClient(player, "No free vehicle pad for recovery right now.")
+		return
+	end
+
+	-- Agency cars are free to recover (emergency crews shouldn't pay to unstick a cruiser)
+	local price = if model:GetAttribute("Police") == true then 0 else Economy.RECOVERY_PRICE
+	if DataService.cash(player) < price then
+		notify:FireClient(player, `Recovery costs ${price}.`)
+		return
+	end
+	local ready, wait = RateLimit.cooldown(player, "VehicleRecover", Economy.RECOVERY_COOLDOWN)
+	if not ready then
+		notify:FireClient(player, `Recovery is on cooldown for {math.ceil(wait)}s.`)
+		return
+	end
+	if price > 0 and not DataService.takeCash(player, price, "purchase") then
+		notify:FireClient(player, `Recovery costs ${price}.`)
+		return
+	end
+
+	model:SetAttribute("GraceUntil", os.clock() + 2) -- the teleport isn't a crash
+	local s = SHAPES[config.body]
+	chassis.AssemblyLinearVelocity = Vector3.zero
+	chassis.AssemblyAngularVelocity = Vector3.zero
+	model:PivotTo(CFrame.new(target.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * target.CFrame.Rotation)
+	chassis.AssemblyLinearVelocity = Vector3.zero
+	chassis.AssemblyAngularVelocity = Vector3.zero
+	local fuel = model:GetAttribute("Fuel")
+	if typeof(fuel) == "number" and fuel < RECOVERY_MIN_FUEL then
+		model:SetAttribute("Fuel", RECOVERY_MIN_FUEL)
+	end
+	notify:FireClient(player, `Vehicle recovered to the nearest pad. -${price}`)
 end
 
 local function onVehicleAction(player: Player, action: unknown, arg: unknown)
@@ -628,8 +739,11 @@ local function onVehicleAction(player: Player, action: unknown, arg: unknown)
 		if model and model.PrimaryPart and root and (model.PrimaryPart.Position - root.Position).Magnitude < 25 then
 			local p = model.PrimaryPart.Position
 			local look = model.PrimaryPart.CFrame.LookVector
+			model:SetAttribute("GraceUntil", os.clock() + 1.5) -- the teleport isn't a crash
 			model:PivotTo(CFrame.lookAt(p + Vector3.new(0, 4, 0), p + Vector3.new(0, 4, 0) + Vector3.new(look.X, 0, look.Z)))
 		end
+	elseif action == "recover" then
+		recoverVehicle(player)
 	end
 end
 
@@ -726,7 +840,10 @@ function VehicleService.start()
 		end)
 	end
 
-	Players.PlayerRemoving:Connect(despawn)
+	Players.PlayerRemoving:Connect(function(player)
+		despawn(player)
+		condition[player] = nil
+	end)
 	local function onPlayerAdded(player: Player)
 		player:GetPropertyChangedSignal("Team"):Connect(function()
 			despawn(player)

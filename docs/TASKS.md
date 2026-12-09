@@ -36,7 +36,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Tow job (static)
 - [x] Housing (basic) (static)
 - [x] Vehicle customization: paint, wheels, plates, 3 new cars (static)
-- [ ] Fuel, repairs, motorcycle, interiors/accessories
+- [x] Fuel, crash damage, repairs, recovery (static)
+- [ ] Motorcycle, interiors/accessories
 - [x] NPC medical calls, 90s downed window (static, ebdf82f)
 - [x] Fire categories + rescue (static)
 - [x] Body cam (static, a03d8e7)
