@@ -34,7 +34,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Wanted levels 1-4, robbery tiers, criminal reputation (static, 0fed5de)
 - [x] Dart-tag pursuit (static, a887736)
 - [x] Tow job (static)
-- [ ] Housing (basic)
+- [x] Housing (basic) (static)
 - [ ] Vehicle customization, fuel, repairs
 - [x] NPC medical calls, 90s downed window (static, ebdf82f)
 - [x] Fire categories + rescue (static)

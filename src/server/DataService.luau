@@ -21,6 +21,15 @@ export type StopRecord = { t: number, ref: string, officer: string, reason: stri
 -- Time left on something that should survive leaving (jail, wanted). Frozen while offline.
 export type Pending = { seconds: number, reason: string }
 export type AgencyProgress = { xp: number, rank: string, certs: { [string]: boolean } }
+-- tier "" = no home. rentUntil is an os.time() expiry (0 for owned houses). guests keyed by tostring(UserId).
+export type Home = {
+	tier: string,
+	rentUntil: number,
+	spawnAtHome: boolean,
+	locked: boolean,
+	guests: { [string]: boolean },
+	furniture: { any }, -- later pass
+}
 export type Profile = {
 	version: number, -- schema version, see migrate()
 	cash: number,
@@ -41,9 +50,11 @@ export type Profile = {
 	rep: number, -- criminal reputation (cosmetic titles only)
 	-- v4
 	stops: { StopRecord }, -- last finished traffic stops (as the driver)
+	-- v5
+	home: Home, -- housing (HousingService)
 }
 
-local SCHEMA_VERSION = 4
+local SCHEMA_VERSION = 5
 
 local DataService = {}
 
@@ -64,6 +75,7 @@ local TEMPLATE: Profile = {
 	wantedLevel = 0,
 	rep = 0,
 	stops = {},
+	home = { tier = "", rentUntil = 0, spawnAtHome = false, locked = false, guests = {}, furniture = {} },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -84,6 +96,7 @@ local function migrate(data: any)
 		data.wantedLevel = 1
 	end
 	-- v3 -> v4: stops, new field only (Reconcile adds it)
+	-- v4 -> v5: home, new field only
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end

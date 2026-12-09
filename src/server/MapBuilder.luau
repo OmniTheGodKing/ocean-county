@@ -11,7 +11,8 @@
 --
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
---   BusStop, Dealership, FireSpot, Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   BusStop, Dealership, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
+--   Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -136,6 +137,72 @@ local function prompt(name: string, size: Vector3, position: Vector3, color: Col
 	local p = part(name, size, position + Vector3.new(0, size.Y / 2, 0), color, Enum.Material.SmoothPlastic)
 	tag(p, tagName, attributes)
 	return p
+end
+
+-- Player housing (HousingService). One hollow shell per plot on a Greenville block: the door
+-- part blocks the doorway, a prompt on it teleports allowed players inside. Front is +Z.
+type PlotSpec = { w: number, d: number, h: number, wall: Color3, roof: Color3 }
+local PLOT_SPECS: { [string]: PlotSpec } = {
+	apartment = { w = 30, d = 24, h = 11, wall = Color3.fromRGB(190, 170, 150), roof = Color3.fromRGB(100, 100, 105) },
+	small = { w = 26, d = 22, h = 10, wall = Color3.fromRGB(200, 210, 190), roof = Color3.fromRGB(110, 70, 60) },
+	suburban = { w = 36, d = 28, h = 12, wall = Color3.fromRGB(180, 200, 215), roof = Color3.fromRGB(80, 60, 55) },
+	luxury = { w = 48, d = 30, h = 14, wall = Color3.fromRGB(235, 232, 225), roof = Color3.fromRGB(50, 55, 65) },
+}
+
+local function propertyPlot(id: string, tierId: string, bx: number, bz: number)
+	local spec = PLOT_SPECS[tierId]
+	local w, d, h = spec.w, spec.d, spec.h
+	local model = Instance.new("Model")
+	model.Name = id
+	local cf = CFrame.new(bx, 0, bz)
+	local floorTop = 0.6
+	local midY = floorTop + h / 2
+	local function piece(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?): Part
+		return part(name, size, cf * CFrame.new(offset), color, material, model)
+	end
+
+	piece("Floor", Vector3.new(w, 0.4, d), Vector3.new(0, 0.4, -6 - d / 2), Color3.fromRGB(150, 120, 90), Enum.Material.WoodPlanks)
+	piece("Wall", Vector3.new(w, h, 1), Vector3.new(0, midY, -6 - d + 0.5), spec.wall, Enum.Material.Concrete)
+	for _, side in { -1, 1 } do
+		piece("Wall", Vector3.new(1, h, d - 2), Vector3.new(side * (w / 2 - 0.5), midY, -6 - d / 2), spec.wall, Enum.Material.Concrete)
+		local frontWidth = w / 2 - 3
+		piece("Wall", Vector3.new(frontWidth, h, 1), Vector3.new(side * (3 + frontWidth / 2), midY, -6.5), spec.wall, Enum.Material.Concrete)
+	end
+	piece("Lintel", Vector3.new(6, h - 8, 1), Vector3.new(0, floorTop + 8 + (h - 8) / 2, -6.5), spec.wall, Enum.Material.Concrete)
+	piece("Door", Vector3.new(6, 8, 1), Vector3.new(0, floorTop + 4, -6.5), Color3.fromRGB(110, 75, 45), Enum.Material.Wood)
+	piece("Roof", Vector3.new(w + 2, 1, d + 2), Vector3.new(0, floorTop + h + 0.5, -6 - d / 2), spec.roof, Enum.Material.Slate)
+
+	local lamp = piece("Lamp", Vector3.new(2, 0.4, 2), Vector3.new(0, floorTop + h - 0.2, -6 - d / 2), Color3.fromRGB(255, 240, 200), Enum.Material.Neon)
+	lamp.CanCollide = false
+	local glow = Instance.new("PointLight")
+	glow.Range = 40
+	glow.Brightness = 1.5
+	glow.Parent = lamp
+
+	-- Where you land inside, and the mat you leave from
+	local inside = piece("Inside", Vector3.new(2, 0.2, 2), Vector3.new(0, floorTop + 0.1, -6 - 7), Color3.new(1, 1, 1))
+	inside.Transparency = 1
+	inside.CanCollide = false
+	local exit = piece("Exit", Vector3.new(6, 0.2, 3), Vector3.new(0, floorTop + 0.1, -6 - 2.5), Color3.fromRGB(70, 70, 80))
+	exit.CanCollide = false
+	sign(exit, "Exit", 2)
+
+	-- Outside: where the owner spawns, the parking pad and the for rent / for sale sign
+	local homeSpawn = piece("HomeSpawn", Vector3.new(4, 0.2, 4), Vector3.new(0, 0.5, 4), Color3.fromRGB(80, 200, 120))
+	homeSpawn.Transparency = 0.6
+	homeSpawn.CanCollide = false
+	local pad = piece("ParkingPad", Vector3.new(14, 0.3, 24), Vector3.new(w / 2 + 7, 0.55, 14), Color3.fromRGB(230, 200, 40))
+	pad.Transparency = 0.5
+	pad.CanCollide = false
+	tag(pad, "VehicleSpawn", {}) -- no Teams: only the owner gets in (Owner attribute, set by HousingService)
+	sign(pad, "Home parking", 2)
+	local signPart = piece("Sign", Vector3.new(1, 1, 1), Vector3.new(0, floorTop + h + 3, -6.5), Color3.new(1, 1, 1))
+	signPart.Transparency = 1
+	signPart.CanCollide = false
+	sign(signPart, if tierId == "apartment" then "For rent" else "For sale", 2)
+
+	tag(model, "Property", { Tier = tierId, PropertyId = id })
+	model.Parent = map
 end
 
 -- Terrain water. Top of the water sits at y = -1.
@@ -272,6 +339,24 @@ local function buildLocations()
 	building(Vector3.new(250, 0.4, -75), Vector3.new(60, 14, 24), Color3.fromRGB(230, 230, 235), "Greenville Motors")
 	prompt("Dealership", Vector3.new(6, 5, 2), Vector3.new(250, 0.4, -58), Color3.fromRGB(40, 90, 200), "Dealership", {})
 	vehiclePad("Civilian", Vector3.new(250, 0.4, -25), math.pi)
+
+	-- Realty office (next to Greenville Motors) and the housing plots -------------------
+	reserve(150, -50)
+	building(Vector3.new(150, 0.4, -68), Vector3.new(44, 14, 24), Color3.fromRGB(235, 220, 190), "Ocean County Realty")
+	prompt("Realty", Vector3.new(6, 5, 2), Vector3.new(150, 0.4, -54), Color3.fromRGB(200, 120, 40), "Realty", {})
+	local plotBlocks: { { string | number } } = {
+		{ "apartment", -50, -150 }, { "apartment", 50, -250 }, { "apartment", -150, 50 }, { "apartment", 50, 50 },
+		{ "small", -250, -250 }, { "small", -250, -50 }, { "small", -250, 150 },
+		{ "suburban", 250, -250 }, { "suburban", 250, -150 }, { "suburban", 250, 150 },
+		{ "luxury", -150, -250 }, { "luxury", 150, 150 },
+	}
+	local plotCount: { [string]: number } = {}
+	for _, spec in plotBlocks do
+		local tierId, bx, bz = spec[1] :: string, spec[2] :: number, spec[3] :: number
+		plotCount[tierId] = (plotCount[tierId] or 0) + 1
+		reserve(bx, bz)
+		propertyPlot(`{tierId}_{plotCount[tierId]}`, tierId, bx, bz)
+	end
 
 	-- Robbable businesses -------------------------------------------------------
 	local function store(bx: number, bz: number, label: string, tier: string, color: Color3)

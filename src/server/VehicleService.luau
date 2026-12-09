@@ -403,11 +403,11 @@ end
 
 -- Actions ------------------------------------------------------------------
 
-local function nearestTagged(tagName: string, position: Vector3, range: number): BasePart?
+local function nearestTagged(tagName: string, position: Vector3, range: number, filter: ((BasePart) -> boolean)?): BasePart?
 	local best: BasePart? = nil
 	local bestDistance = range
 	for _, item in CollectionService:GetTagged(tagName) do
-		if item:IsA("BasePart") and item:IsDescendantOf(workspace) then
+		if item:IsA("BasePart") and item:IsDescendantOf(workspace) and (not filter or filter(item)) then
 			local d = (item.Position - position).Magnitude
 			if d < bestDistance then
 				best = item
@@ -418,7 +418,12 @@ local function nearestTagged(tagName: string, position: Vector3, range: number):
 	return best
 end
 
-local function padAllows(pad: BasePart, teamId: string): boolean
+-- A pad is open to the teams in its Teams attribute, and to the player named in its Owner
+-- attribute (a UserId; HousingService sets it on a claimed home's parking pad).
+local function padAllows(pad: BasePart, player: Player, teamId: string): boolean
+	if pad:GetAttribute("Owner") == player.UserId then
+		return true
+	end
 	local teams = pad:GetAttribute("Teams")
 	if typeof(teams) ~= "string" then
 		return false
@@ -445,8 +450,10 @@ local function spawnVehicle(player: Player, vehicleId: string)
 		notify:FireClient(player, "Buy it at Greenville Motors first.")
 		return
 	end
-	local pad = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE)
-	if not pad or not padAllows(pad, teamId) then
+	local pad = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
+		return padAllows(candidate, player, teamId)
+	end)
+	if not pad then
 		notify:FireClient(player, "Go to one of your vehicle pads.")
 		return
 	end

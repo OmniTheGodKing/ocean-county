@@ -196,6 +196,9 @@ local function nearPad(): boolean
 	end
 	for _, pad in CollectionService:GetTagged("VehicleSpawn") do
 		if pad:IsA("BasePart") and (pad.Position - root.Position).Magnitude < Vehicles.SPAWN_RANGE then
+			if pad:GetAttribute("Owner") == player.UserId then
+				return true -- your home's parking pad
+			end
 			local teams = pad:GetAttribute("Teams")
 			if typeof(teams) == "string" and table.find(string.split(teams:gsub("%s", ""), ","), teamId) then
 				return true
