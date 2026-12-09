@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-08
+- Body cam: press U or the action bar button to turn it on. Lights and siren start it automatically. Turns off on death or team change. REC light for you, red dot over others who are recording. Admin `:bodycam [name]`.
+- Dart-tag pursuit: officers driving a patrol car tag the car ahead with Y. Tag lasts 90s, 180s cooldown, one per officer. Law players see a TAGGED marker. Clears when the call ends.
+- Traffic stops: officers stop the nearest civilian driver with K. Logged as a P3 incident. Resolve as a warning, citation (needs a ticket), assist or close. Tickets get CT- ids. Record saves to the driver. Driver 300+ studs away for 20s counts as fled, wanted level 1.
+- Internal cleanup: shared Util module replaces 20 copies across 14 services. No gameplay change.
 - Wanted levels 1-4 with stars on the HUD; four robbery tiers (store, commercial, warehouse, bank); one big job at a time; criminal rep titles (cosmetic).
 - NPC medical calls for EMS (assess, treat, transport to the ambulance bay); downed window now 90s.
 - Day/night (45 min day, 15 min night) and weather (clear, cloudy, rain, fog). Admin :weather, :time.
