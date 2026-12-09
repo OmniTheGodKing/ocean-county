@@ -82,6 +82,8 @@ local function takeJob(player: Player, jobId: string)
 	if job.kind == "route" then
 		nextStop(player, job)
 		notify:FireClient(player, `You're a {job.name}. Spawn the {job.vehicle} at a civilian vehicle pad (V) and follow the marker.`, 6)
+	elseif job.kind == "tow" then
+		notify:FireClient(player, `You're a {job.name}. Spawn the Tow Truck (V). Tow calls show on the calls board (C).`, 6)
 	else
 		notify:FireClient(player, `You're a {job.name}. Find the work spots and hold F.`, 5)
 	end

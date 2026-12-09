@@ -26,6 +26,9 @@ local function teamConfig(): TeamConfig.TeamConfig?
 end
 
 local function isResponder(): boolean
+	if player:GetAttribute("Job") == "Tow" then
+		return true -- tow operators get the calls board for tow calls
+	end
 	local config = teamConfig()
 	return config ~= nil and (config.isLaw or config.id == "OCFD" or config.id == "OCEMS")
 end

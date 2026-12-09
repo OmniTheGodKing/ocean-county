@@ -149,6 +149,9 @@ end
 function ProgressionService.start()
 	-- XP for everyone who worked an incident, once each
 	IncidentService.onResolved(function(incident)
+		if incident.audience == "tow" then
+			return -- tow is a civilian job: cash only, no agency XP
+		end
 		for unit, status in incident.units do
 			if unit.Parent ~= Players then
 				continue

@@ -53,7 +53,7 @@ local function openJobs()
 	UI.clear(jobList)
 	local current = player:GetAttribute("Job")
 	for _, job in Jobs.list do
-		local per = if job.kind == "route" then "per stop" else "per task"
+		local per = if job.kind == "route" then "per stop" elseif job.kind == "tow" then "per tow" else "per task"
 		UI.label(jobList, `{job.description}  ({UI.money(job.pay)} {per})`, 12)
 		UI.button(jobList, if current == job.id then `{job.name} (current)` else job.name, function()
 			jobAction:FireServer("take", job.id)

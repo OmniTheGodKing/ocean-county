@@ -12,7 +12,7 @@
 local Players = game:GetService("Players")
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
-export type Audience = "police" | "fire" | "medical"
+export type Audience = "police" | "fire" | "medical" | "tow"
 export type Priority = number -- 1 emergency, 2 urgent, 3 routine
 export type UnitStatus = "assigned" | "enroute" | "onscene" | "transporting"
 export type Status = "pending" | "active" | "resolved" | "cancelled"
@@ -33,6 +33,7 @@ export type Incident = {
 	resolution: string?,
 	units: { [Player]: UnitStatus },
 	subject: Player?, -- person the incident is about (e.g. who is down), if any
+	lifetime: number?, -- seconds before an unanswered incident expires (default UNASSIGNED_LIFETIME)
 }
 
 export type CreateArgs = {
@@ -43,6 +44,7 @@ export type CreateArgs = {
 	position: Vector3,
 	caller: string?,
 	subject: Player?,
+	lifetime: number?,
 }
 
 local UNASSIGNED_LIFETIME = 300 -- nobody responded: auto-cancel after this
@@ -95,6 +97,7 @@ function IncidentService.create(args: CreateArgs): Incident
 		updated = t,
 		units = {},
 		subject = args.subject,
+		lifetime = args.lifetime,
 	}
 	nextId += 1
 	table.insert(incidents, 1, incident)
@@ -257,7 +260,8 @@ function IncidentService.start()
 			local t = now()
 			for i = #incidents, 1, -1 do
 				local incident = incidents[i]
-				local limit = if next(incident.units) then ASSIGNED_LIFETIME else UNASSIGNED_LIFETIME
+				local base = incident.lifetime or UNASSIGNED_LIFETIME
+			local limit = if next(incident.units) then math.max(ASSIGNED_LIFETIME, base) else base
 				if t - incident.updated > limit then
 					IncidentService.resolve(incident.id, "Expired", true)
 				end

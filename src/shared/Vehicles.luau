@@ -41,6 +41,7 @@ local list: { VehicleConfig } = {
 	{ id = "Taxi", name = "Taxi", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(240, 190, 20), maxSpeed = 95, lightbar = false },
 	{ id = "BoxTruck", name = "Box Truck (trucking)", teams = { "Civilian" }, price = 0, body = "box", color = WHITE, maxSpeed = 80, lightbar = false },
 	{ id = "Bus", name = "City Bus", teams = { "Civilian" }, price = 0, body = "bus", color = Color3.fromRGB(30, 100, 180), accent = WHITE, maxSpeed = 75, lightbar = false },
+	{ id = "TowTruck", name = "Tow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(240, 140, 20), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 90, lightbar = false },
 	-- Civilian: buy at Greenville Motors
 	{ id = "Pickup", name = "Pickup Truck", teams = { "Civilian" }, price = 6000, body = "pickup", color = Color3.fromRGB(140, 30, 30), maxSpeed = 105, lightbar = false },
 	{ id = "SUV", name = "SUV", teams = { "Civilian" }, price = 9000, body = "suv", color = Color3.fromRGB(40, 60, 45), maxSpeed = 105, lightbar = false },

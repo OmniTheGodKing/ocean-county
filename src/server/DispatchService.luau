@@ -27,7 +27,8 @@ local DispatchService = {}
 local lastCall: { [Player]: number } = {}
 
 -- Which team hears which calls
-local function receives(teamId: string?, kind: Kind): boolean
+local function receives(player: Player, kind: Kind): boolean
+	local teamId = Util.teamIdOf(player)
 	if not teamId then
 		return false
 	end
@@ -36,6 +37,8 @@ local function receives(teamId: string?, kind: Kind): boolean
 		return config ~= nil and config.isLaw
 	elseif kind == "fire" then
 		return teamId == "OCFD"
+	elseif kind == "tow" then
+		return teamId == "Civilian" and player:GetAttribute("Job") == "Tow"
 	else
 		return teamId == "OCEMS" or teamId == "OCFD"
 	end
@@ -71,10 +74,9 @@ end
 local function broadcast()
 	local active = IncidentService.active()
 	for _, player in Players:GetPlayers() do
-		local teamId = teamIdOf(player)
 		local visible = {}
 		for _, incident in active do
-			if receives(teamId, incident.audience) then
+			if receives(player, incident.audience) then
 				table.insert(visible, view(incident))
 			end
 		end
@@ -97,7 +99,7 @@ end
 
 local function alert(incident: IncidentService.Incident)
 	for _, player in Players:GetPlayers() do
-		if receives(teamIdOf(player), incident.audience) then
+		if receives(player, incident.audience) then
 			notify:FireClient(player, `{if incident.priority == 1 then "PRIORITY: " else ""}{incident.ref} {incident.text}`, 5)
 		end
 	end
@@ -206,7 +208,7 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 		return
 	end
 	local incident = IncidentService.get(id)
-	if not incident or not receives(teamId, incident.audience) then
+	if not incident or not receives(player, incident.audience) then
 		return
 	end
 	local onIt = incident.units[player] ~= nil
@@ -303,6 +305,7 @@ function DispatchService.start()
 	-- New players and team changes get the current board
 	local function watch(player: Player)
 		player:GetPropertyChangedSignal("Team"):Connect(queueBroadcast)
+		player:GetAttributeChangedSignal("Job"):Connect(queueBroadcast) -- tow calls go to Job == "Tow"
 	end
 	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do

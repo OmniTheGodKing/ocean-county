@@ -567,6 +567,27 @@ function VehicleService.ownedBy(player: Player): Model?
 	return owned[player]
 end
 
+-- Removes a specific vehicle through the normal despawn path (impound). The owner keeps
+-- their normal spawn cooldown and can spawn a new one from a pad.
+function VehicleService.impound(model: Model): boolean
+	for owner, vehicle in owned do
+		if vehicle == model then
+			despawn(owner)
+			return true
+		end
+	end
+	-- Not tracked (owner already gone): just clean it up
+	if model.Parent then
+		local plate = model:GetAttribute("Plate")
+		if typeof(plate) == "string" then
+			usedPlates[plate] = nil
+		end
+		model:Destroy()
+		return true
+	end
+	return false
+end
+
 -- Finds the closest vehicle within range with a free rear seat (for putting suspects in)
 function VehicleService.freeRearSeat(position: Vector3, range: number): Seat?
 	local best: Seat? = nil

@@ -11,7 +11,7 @@
 --
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
---   BusStop, Dealership, FireSpot. Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   BusStop, Dealership, FireSpot, Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -320,6 +320,16 @@ local function buildLocations()
 	for i = 1, 3 do
 		prompt("WorkSpot", Vector3.new(4, 3, 4), Vector3.new(-175 + i * 12, 0.4, 165), Color3.fromRGB(80, 80, 85), "WorkSpot", { Job = "Mechanic" })
 	end
+
+	-- Impound lot (tow job): drop towed vehicles here -----------------------------------
+	reserve(-250, 50)
+	part("ImpoundYard", Vector3.new(60, 0.3, 40), Vector3.new(-250, 0.55, 58), Color3.fromRGB(70, 70, 75), Enum.Material.Asphalt)
+	local impound = part("Impound", Vector3.new(44, 0.3, 28), Vector3.new(-250, 0.75, 58), Color3.fromRGB(240, 140, 20), Enum.Material.SmoothPlastic)
+	impound.Transparency = 0.6
+	impound.CanCollide = false
+	tag(impound, "Impound", {})
+	sign(impound, "Impound Lot", 6)
+	vehiclePad("Civilian", Vector3.new(-250, 0.4, 24), math.pi)
 
 	reserve(250, 250)
 	part("Dirt", Vector3.new(76, 0.6, 76), Vector3.new(250, 0.3, 250), Color3.fromRGB(140, 110, 80), Enum.Material.Ground)
