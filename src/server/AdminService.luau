@@ -8,6 +8,8 @@
 --   :jail name seconds        :release name           :money name amount
 --   :unwant name              :fire (start a fire)     :announce message
 --   :rank name Rank Name      :xp name amount          :cert name academy
+--   :log (last 10 admin actions on this server)
+-- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -27,7 +29,85 @@ local ADMINS: { number } = {
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local AdminService = {}
-local banStore: DataStore? = nil
+local banStore: DataStore? = nil -- legacy bans (before Players:BanAsync); still checked on join
+local logStore: DataStore? = nil
+
+-- Admin action log: kept in memory, flushed to AdminLog_v1 (last LOG_KEEP entries) every 30s
+type LogEntry = { t: number, admin: string, adminId: number, text: string }
+local LOG_KEEP = 200
+local pendingLog: { LogEntry } = {}
+local recentLog: { LogEntry } = {}
+
+local function logAction(admin: Player, text: string)
+	local entry = { t = os.time(), admin = admin.Name, adminId = admin.UserId, text = string.sub(text, 1, 200) }
+	table.insert(pendingLog, entry)
+	table.insert(recentLog, entry)
+	while #recentLog > 50 do
+		table.remove(recentLog, 1)
+	end
+	print(`[Admin] {admin.Name}: {entry.text}`)
+end
+
+local function flushLog()
+	if not logStore or #pendingLog == 0 or RunService:IsStudio() then
+		pendingLog = {}
+		return
+	end
+	local batch = pendingLog
+	pendingLog = {}
+	local ok, err = pcall(function()
+		(logStore :: DataStore):UpdateAsync("log", function(old: any)
+			local list = if typeof(old) == "table" then old else {}
+			for _, e in batch do
+				table.insert(list, e)
+			end
+			while #list > LOG_KEEP do
+				table.remove(list, 1)
+			end
+			return list
+		end)
+	end)
+	if not ok then
+		warn(`[AdminService] couldn't save admin log: {err}`)
+		for i, e in batch do -- try again next flush
+			table.insert(pendingLog, i, e)
+		end
+	end
+end
+
+-- Roblox's ban system (catches alt accounts, works across servers). Falls back to the legacy
+-- store if it isn't available (e.g. some Studio sessions).
+local function ban(userId: number, reason: string): boolean
+	local ok = pcall(function()
+		Players:BanAsync({
+			UserIds = { userId },
+			ApplyToUniverse = true,
+			Duration = -1,
+			DisplayReason = reason,
+			PrivateReason = reason,
+			ExcludeAltAccounts = false,
+		})
+	end)
+	if not ok and banStore then
+		ok = pcall(function()
+			(banStore :: DataStore):SetAsync(tostring(userId), reason)
+		end)
+	end
+	return ok
+end
+
+local function unban(userId: number): boolean
+	local ok = pcall(function()
+		Players:UnbanAsync({ UserIds = { userId }, ApplyToUniverse = true })
+	end)
+	if banStore then
+		local legacyOk = pcall(function()
+			(banStore :: DataStore):RemoveAsync(tostring(userId))
+		end)
+		ok = ok or legacyOk
+	end
+	return ok
+end
 
 local function isAdmin(player: Player): boolean
 	return RunService:IsStudio() or player.UserId == game.CreatorId or table.find(ADMINS, player.UserId) ~= nil
@@ -68,19 +148,22 @@ local function run(admin: Player, message: string)
 		(target :: Player):Kick(if rest ~= "" then rest else "Kicked by an admin.")
 	elseif command == "ban" and need() then
 		local t = target :: Player
-		if banStore then
-			pcall(function()
-				(banStore :: DataStore):SetAsync(tostring(t.UserId), if rest ~= "" then rest else "Banned")
-			end)
+		local reason = if rest ~= "" then rest else "Banned by staff"
+		local saved = ban(t.UserId, reason)
+		if t.Parent then
+			t:Kick("Banned: " .. reason)
 		end
-		t:Kick("Banned: " .. (if rest ~= "" then rest else "no reason given"))
+		notify:FireClient(admin, if saved then `Banned {t.Name}.` else `Kicked {t.Name}, but the ban didn't save. Try again.`)
 	elseif command == "unban" then
 		local id = tonumber(args[1])
-		if id and banStore then
-			pcall(function()
-				(banStore :: DataStore):RemoveAsync(tostring(id))
-			end)
-			notify:FireClient(admin, `Unbanned {id}.`)
+		if id then
+			notify:FireClient(admin, if unban(id) then `Unbanned {id}.` else `Couldn't unban {id}.`)
+		end
+	elseif command == "log" then
+		local from = math.max(1, #recentLog - 9)
+		for i = from, #recentLog do
+			local e = recentLog[i]
+			notify:FireClient(admin, `{os.date("!%H:%M", e.t)} {e.admin}: {e.text}`, 8)
 		end
 	elseif command == "tp" and need() then
 		local a, b = rootOf(admin), rootOf(target :: Player)
@@ -157,6 +240,19 @@ function AdminService.start()
 	if ok then
 		banStore = result
 	end
+	local logOk, logResult = pcall(function()
+		return DataStoreService:GetDataStore("AdminLog_v1")
+	end)
+	if logOk then
+		logStore = logResult
+	end
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			flushLog()
+		end
+	end)
+	game:BindToClose(flushLog)
 
 	local function onPlayerAdded(player: Player)
 		if banStore then
@@ -187,6 +283,7 @@ function AdminService.start()
 			return
 		end
 		last[player] = now
+		logAction(player, text)
 		run(player, text)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
