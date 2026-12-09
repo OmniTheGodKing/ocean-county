@@ -10,4 +10,7 @@ Claude's calls under the autonomy directive, plus deviations from the blueprint.
 | 2026-12-08 | Salary equalization, lower arrest bonuses, robbery tiers: **deferred** to the economy pass | Those are balance calls that need real play data; Council review then | Planned |
 | 2026-12-08 | Wanted time left freezes while offline instead of ticking down | Blueprint 8: disconnecting must not clear unresolved status | No |
 | 2026-12-08 | Old `JailTime_v1` store is read once and left in place, not deleted | No destructive data operations; the flag in the profile stops double reads | No |
+| 2026-12-08 | Every agency uses the same XP steps (0, 250, 1,500, 4,000, 8,000 ...); first three ranks automatic, rest appointed | Blueprint only gave GPD numbers; same steps keep agencies equally rewarding, no pay-to-rank | No (cheap to tune in `Ranks.luau`) |
+| 2026-12-08 | Incident XP only if on scene (status or within 150 studs) | Stops clicking Respond on everything from spawn to farm XP | No |
+| 2026-12-08 | Academy is a quiz, not a staff session | Blueprint 10.5: basic gameplay must work without scheduled sessions; staff field training can come later for specialties | No |
 | 2026-12-08 | StyLua installed but not enforced | Reformatting every file now would bury real diffs | No |

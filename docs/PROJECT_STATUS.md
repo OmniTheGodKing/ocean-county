@@ -7,13 +7,16 @@ Updated: 2026-12-08
 - Foundation security pass done: rate limits on every remote, reward-farming fixes, AFK paychecks, 20s spawn cooldown.
 - Save data v2 done: jail time and wanted status save in the profile and survive rejoining.
 - Incident system: every 911 call, robbery alarm, fire, person down and panic is an incident with a ref (OC-0001), priority 1-3, status and units. Fires close their incident when put out, revives close the person-down call, booking a robber closes their robbery. `onResolved` and `claimReward` are ready for XP.
+- Radio: 7 channels, typed messages (filtered) and presets that set unit status. P1 incidents go out countywide. R key or action-bar button.
+- Progression: XP per agency from resolved incidents (on scene only, once each) and bookings. Ranks for all six agencies; first three rungs automatic (second needs the academy), the rest by staff appointment (`:rank`). HUD shows rank and XP.
+- Academy: 8-question quiz per agency, 80% to pass, unlocks rank 2 and 250 XP.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
 ## Blockers (need Kendrick)
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Radio channels (GPD, OCSO, CSHP, SBI, Fire, EMS, countywide) with filtered text and preset status messages for mobile. Then `ProgressionService` (XP from `IncidentService.onResolved`, ranks per agency).
+Bans on `Players:BanAsync` and an admin action log. Then the shared `Util` cleanup, then vehicle abstraction (ready for A-Chassis) and the road/terrain blockout (needs Studio screenshots).
 
 ## Tests run this session
 | Check | Result |
