@@ -64,11 +64,10 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Leak pass 3: jail reason/time and progress moved to PrivateStatus; public InCustody only (static)
 - [x] Progression: duty minutes per agency, academy + field training, appointed eligibility hours, service stats, no XP (static, Council)
 - [x] Board source tags + player-first sort (static)
-- [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
-- [ ] ID interaction (voluntary vs compulsory), detention validation
+- [ ] **next** MDT: BOLOs and warrants as separate records (suspect / BOLO / warrant / conviction / cleared), staff/officer-issued with server checks
 - [x] Traffic: observed speeding grants, cameras mail fines to owner, ALPR ping, suspended-registration charge; K signals freely, enforcement only on grounded stops (static)
 - [x] Siren tones (Q) + horn (hold X), always manual (static; silent until Kendrick picks audio IDs)
-- [ ] **next** ID interaction (voluntary vs compulsory) and cuff grounds (cuffing stays free, MDT/enforcement need grounds)
+- [x] ID requests (I): compulsory only with grounds, voluntary decline has no effect; cuffing free, MDT/booking need grounds; warrant counts only once identity is legitimately known (static)
 ### Phase 3: civilian services
 - [ ] Tow contract queue (player requests, police impounds, NPC fallback); mechanic repair orders; impound release
 - [ ] Civilian phone (bank, mail, fines, vehicles, jobs, requests, 911)

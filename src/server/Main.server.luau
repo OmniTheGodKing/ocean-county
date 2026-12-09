@@ -12,6 +12,8 @@ local CustomizationService = require(script.Parent.CustomizationService)
 local CuffService = require(script.Parent.CuffService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local Grounds = require(script.Parent.Grounds)
+local IdentificationService = require(script.Parent.IdentificationService)
 local EventDirector = require(script.Parent.EventDirector)
 local HousingService = require(script.Parent.HousingService)
 local IncidentService = require(script.Parent.IncidentService)
@@ -50,6 +52,7 @@ start("JailService", function()
 	JailService.start({
 		release = CuffService.release,
 		isCuffed = CuffService.isCuffed,
+		cuffedWithGrounds = CuffService.cuffedWithGrounds,
 	})
 end)
 CuffService.onLeftWhileCuffed = JailService.onLeftWhileCuffed
@@ -60,6 +63,8 @@ start("RadioService", RadioService.start)
 start("ProgressionService", ProgressionService.start)
 start("AcademyService", AcademyService.start)
 start("CrimeService", CrimeService.start)
+Grounds.setWantedCheck(CrimeService.isWanted)
+start("IdentificationService", IdentificationService.start)
 start("TrafficStopService", TrafficStopService.start)
 start("PursuitService", PursuitService.start)
 start("BodyCamService", BodyCamService.start)

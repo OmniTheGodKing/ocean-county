@@ -10,6 +10,8 @@ export type Charge = {
 local list: { Charge } = {
 	-- Server-validated: only valid if the cuffed person drove a suspended-registration car in the last 5 min
 	{ id = "SuspendedReg", name = "Driving with suspended registration", seconds = 45 },
+	-- Server-validated: only valid if the person refused a COMPULSORY ID request in the last 10 min
+	{ id = "FailToID", name = "Failure to identify", seconds = 30 },
 	{ id = "Trespassing", name = "Trespassing", seconds = 60 },
 	{ id = "Reckless", name = "Reckless driving", seconds = 60 },
 	{ id = "Larceny", name = "Larceny (theft)", seconds = 90 },

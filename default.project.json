@@ -36,7 +36,8 @@
         "Report": { "$className": "RemoteEvent" },
         "DutyPing": { "$className": "RemoteEvent" },
         "PrivateStatus": { "$className": "RemoteEvent" },
-        "PayFines": { "$className": "RemoteEvent" }
+        "PayFines": { "$className": "RemoteEvent" },
+        "IDRequest": { "$className": "RemoteEvent" }
       }
     },
 

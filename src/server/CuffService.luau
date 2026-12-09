@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
+local Grounds = require(script.Parent.Grounds)
+local ModerationService = require(script.Parent.ModerationService)
 local Authorization = require(script.Parent.Authorization)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
@@ -31,9 +33,14 @@ type CuffState = {
 	escortWeld: WeldConstraint?,
 	escortedBy: Player?,
 	savedParts: { SavedPart }?,
+	grounded: boolean, -- server-side only: had real grounds when cuffed (gates the MDT grant and booking)
+	cuffedAt: number,
+	warnedUngrounded: boolean,
 }
 
 local UNCUFF_GRANT_SECONDS = 300
+local UNGROUNDED_WARN_SECONDS = 180 -- held this long without grounds: tell the officer once (no auto-release)
+local WARN_CHECK_SECONDS = 5
 
 local CuffService = {}
 
@@ -193,8 +200,10 @@ local function clearState(target: Player)
 	end
 	states[target] = nil
 	if target.Parent then
-		-- Grounds stay open for 5 minutes after the cuffs come off
-		Authorization.grant(state.officer, target, "identity", "cuff", Util.now() + UNCUFF_GRANT_SECONDS)
+		-- Grounds stay open for 5 minutes after the cuffs come off (only if the cuffing was grounded)
+		if state.grounded then
+			Authorization.grant(state.officer, target, "identity", "cuff", Util.now() + UNCUFF_GRANT_SECONDS)
+		end
 		target:SetAttribute("Cuffed", nil)
 	end
 end
@@ -205,6 +214,7 @@ local function cuff(officer: Player, target: Player): string?
 	if not humanoid or not character then
 		return "Can't cuff them right now."
 	end
+	local grounded, groundsReason = Grounds.forDetention(officer, target)
 
 	local state: CuffState = {
 		officer = officer,
@@ -213,9 +223,17 @@ local function cuff(officer: Player, target: Player): string?
 		jumpHeight = humanoid.JumpHeight,
 		connections = {},
 		tag = makeTag(character),
+		grounded = grounded,
+		cuffedAt = Util.now(),
+		warnedUngrounded = false,
 	}
 	states[target] = state
-	Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
+	-- Cuffing itself is free RP. Only the legal side (MDT access, booking) needs grounds, and only the server knows.
+	if grounded then
+		Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
+	end
+	local label = if grounded then "grounded" else "UNGROUNDED"
+	ModerationService.logInteraction(officer, `Cuffed ({label}: {groundsReason or "none"})`, target)
 
 	humanoid:UnequipTools()
 	humanoid.WalkSpeed = CUFFED_WALKSPEED
@@ -407,6 +425,25 @@ function CuffService.start()
 	end
 
 	cuffAction.OnServerEvent:Connect(onCuffAction)
+
+	-- Held without grounds for a while: one private heads-up to the officer, plus a staff log.
+	-- No auto-release, no penalty.
+	task.spawn(function()
+		while true do
+			task.wait(WARN_CHECK_SECONDS)
+			local t = Util.now()
+			for target, state in states do
+				if not state.warnedUngrounded and t - state.cuffedAt >= UNGROUNDED_WARN_SECONDS then
+					local officer = state.officer
+					state.warnedUngrounded = true -- one check only, whatever the answer
+					if officer.Parent == Players and not state.grounded and not Grounds.forDetention(officer, target) then
+						notify:FireClient(officer, "No grounds to hold this person.")
+						ModerationService.logInteraction(officer, "Ungrounded detention over 3 min", target)
+					end
+				end
+			end
+		end
+	end)
 	VehicleService.isEscorted = CuffService.isEscorted
 
 	local function onPlayerAdded(player: Player)
@@ -444,6 +481,12 @@ end
 function CuffService.escortedBy(player: Player): Player?
 	local state = states[player]
 	return if state then state.escortedBy else nil
+end
+
+-- True if this person was cuffed with real grounds (server-side only; JailService booking)
+function CuffService.cuffedWithGrounds(player: Player): boolean
+	local state = states[player]
+	return state ~= nil and state.grounded
 end
 
 -- Take the cuffs off (used when someone gets booked)

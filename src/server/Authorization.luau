@@ -67,6 +67,23 @@ function Authorization.has(officer: Player, target: Player, scope: Scope): boole
 	return found
 end
 
+-- True if this one source holds a live grant (grounds from a specific origin, e.g. "traffic_stop")
+function Authorization.hasSource(officer: Player, target: Player, scope: Scope, source: string): boolean
+	local byTarget = grants[officer]
+	local byScope = byTarget and byTarget[target]
+	local bySource = byScope and byScope[scope]
+	local grant = bySource and bySource[source]
+	if not grant then
+		return false
+	end
+	local expiresAt = grant.expiresAt
+	if expiresAt ~= nil and expiresAt <= now() then
+		(bySource :: { [string]: Grant })[source] = nil
+		return false
+	end
+	return true
+end
+
 -- source nil = every source for that scope
 function Authorization.revoke(officer: Player, target: Player, scope: Scope, source: string?)
 	local byTarget = grants[officer]

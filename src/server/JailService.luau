@@ -16,7 +16,10 @@ local Charges = require(ReplicatedStorage.Shared.Charges)
 local CrimeService = require(script.Parent.CrimeService)
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
+local Grounds = require(script.Parent.Grounds)
+local IdentificationService = require(script.Parent.IdentificationService)
 local IncidentService = require(script.Parent.IncidentService)
+local ModerationService = require(script.Parent.ModerationService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local TrafficService = require(script.Parent.TrafficService)
@@ -31,6 +34,7 @@ local PLACEHOLDER_ORIGIN = Vector3.new(0, 0, 160)
 type Hooks = {
 	release: (Player) -> (), -- CuffService: take the cuffs off
 	isCuffed: (Player) -> boolean,
+	cuffedWithGrounds: (Player) -> boolean, -- CuffService: was this person cuffed with real grounds
 }
 
 local JailService = {}
@@ -249,6 +253,12 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	if jailUntil[suspect] then
 		return
 	end
+	-- Booking is enforcement: it needs grounds now, or grounds at cuff time. Same text whatever the reason.
+	if not Grounds.forDetention(officer, suspect) and not h.cuffedWithGrounds(suspect) then
+		notify:FireClient(officer, "No grounds to book this person.")
+		ModerationService.logInteraction(officer, "Booking refused (no grounds)", suspect)
+		return
+	end
 
 	-- Add up the charges, ignoring anything unknown or repeated
 	local seen: { [string]: boolean } = {}
@@ -259,6 +269,10 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 			local charge = Charges.byId[id]
 			local supported = true
 			if charge and id == "SuspendedReg" and not TrafficService.droveSuspendedRecently(suspect) then
+				notify:FireClient(officer, `Charge not supported: {charge.name}.`)
+				supported = false
+			end
+			if charge and id == "FailToID" and not IdentificationService.refusedRecently(suspect) then
 				notify:FireClient(officer, `Charge not supported: {charge.name}.`)
 				supported = false
 			end
