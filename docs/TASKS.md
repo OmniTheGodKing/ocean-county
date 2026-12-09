@@ -17,8 +17,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Save data v2: jail and wanted in profile, migration, load/leave hooks | static | 0412980 |
 | **Runtime test of everything above in Studio** | blocked: Studio MCP not connected | |
 | Bans to `Players:BanAsync`, admin action log | todo | |
-| `IncidentService` (IDs, P1-P3, statuses, completion IDs); Dispatch on top | static | (this commit) |
-| Unit status (en route / on scene) on the board | static | (this commit) |
+| `IncidentService` (IDs, P1-P3, statuses, completion IDs); Dispatch on top | static | d33a706 |
+| Unit status (en route / on scene) on the board | static | d33a706 |
 | Radio channels | **next** | |
 | `ProgressionService` (XP, ranks per agency) | todo | |
 | Certifications + academy | todo | |
