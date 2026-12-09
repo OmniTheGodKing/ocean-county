@@ -25,7 +25,8 @@
         "AdminCommand": { "$className": "RemoteEvent" },
         "RadioSend": { "$className": "RemoteEvent" },
         "RadioMessage": { "$className": "RemoteEvent" },
-        "Academy": { "$className": "RemoteFunction" }
+        "Academy": { "$className": "RemoteFunction" },
+        "TrafficStop": { "$className": "RemoteEvent" }
       }
     },
 

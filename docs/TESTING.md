@@ -31,4 +31,5 @@ Run each in Studio with API Services on. Two-player items use Test > Clients and
 | R20 | Watch a full day; `:weather heavy_rain`, `:time 21` | Day 45 min, night 15; rain follows camera, fades in over ~20s; clock jumps | owed, needs screenshots |
 | R21 | As EMS, `:medical`, assess, treat, load into ambulance, drive to bay | Call on board, prompts in order, $150 + XP at handoff, patient gone | owed |
 | R22 | Rob the bank, then shoot someone | Wanted 4 stars ~10 min, P1 alarm; a second bank/warehouse is blocked; rep title toast | owed |
+| R23 | As GPD, press K near a civilian driving a car, write a ticket (T), press Citation; then stop another car and drive off >300 studs for 20s | Stop panel shows ref/plate; Citation needs a ticket first; driver record saved (`stops`); fleeing makes them wanted 1 star and resolves the incident | owed |
 | R14 | Rob a register, get booked | Robbery incident closes on booking; spamming the prompt makes one alarm per 30s | owed |

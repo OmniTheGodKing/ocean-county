@@ -1,0 +1,273 @@
+--!strict
+-- Traffic stops (blueprint 10.1). An officer pulls over a civilian driver, writes tickets with
+-- the normal ticket tool (T), then closes the stop as a warning, citation, assistance or closure.
+-- Active stops live in memory only; finished stops are saved to the driver's profile.
+--
+--   Client -> server:  TrafficStop:FireServer("start", reason) / ("resolve", "warning"|"citation"|"assist"|"close")
+--   Server -> client:  TrafficStop:FireClient(p, "state", { ref, role, other, plate, reason }) or ("state", nil)
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrimeService = require(script.Parent.CrimeService)
+local DataService = require(script.Parent.DataService)
+local DispatchService = require(script.Parent.DispatchService)
+local IncidentService = require(script.Parent.IncidentService)
+local RateLimit = require(script.Parent.RateLimit)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local START_RANGE = 80 -- vehicle must be this close to the officer
+local FLEE_DISTANCE = 300
+local FLEE_SECONDS = 20
+local MAX_STOP_SECONDS = 600
+local START_COOLDOWN = 10
+local MAX_REASON = 60
+local DEFAULT_REASON = "Traffic violation"
+
+local remotes = ReplicatedStorage.Remotes
+local trafficStop = remotes.TrafficStop :: RemoteEvent
+local notify = remotes.Notify :: RemoteEvent
+
+local TrafficStopService = {}
+
+type Stop = {
+	officer: Player,
+	driver: Player,
+	vehicle: Model,
+	plate: string,
+	incidentId: number,
+	ref: string,
+	reason: string,
+	started: number,
+	citations: { string },
+	farSince: number?, -- when the driver first got beyond FLEE_DISTANCE (continuous)
+}
+
+local stops: { [Player]: Stop } = {} -- keyed by officer
+local byDriver: { [Player]: Stop } = {}
+
+local now = Util.now
+
+local KINDS: { [string]: { label: string, resolution: string } } = {
+	warning = { label = "Warning", resolution = "Warning" },
+	citation = { label = "Citation", resolution = "Citation" },
+	assist = { label = "Assistance", resolution = "Assistance" },
+	close = { label = "Closed", resolution = "Closure" },
+}
+
+local function sendState(stop: Stop, clear: boolean)
+	for _, p in { stop.officer, stop.driver } do
+		if p.Parent == Players then
+			if clear then
+				trafficStop:FireClient(p, "state", nil)
+			else
+				trafficStop:FireClient(p, "state", {
+					ref = stop.ref,
+					role = if p == stop.officer then "officer" else "driver",
+					other = if p == stop.officer then stop.driver.DisplayName else stop.officer.DisplayName,
+					plate = stop.plate,
+					reason = stop.reason,
+				})
+			end
+		end
+	end
+end
+
+local function driverOf(vehicle: Model): Player?
+	local seat = vehicle:FindFirstChildWhichIsA("VehicleSeat", true)
+	local occupant = seat and seat.Occupant
+	local character = occupant and occupant.Parent
+	return if character then Players:GetPlayerFromCharacter(character) else nil
+end
+
+local function findTarget(officer: Player): (Model?, Player?)
+	local root = Util.rootOf(officer)
+	if not root then
+		return nil, nil
+	end
+	local bestVehicle: Model? = nil
+	local bestDriver: Player? = nil
+	local bestDistance = START_RANGE
+	for _, item in CollectionService:GetTagged("OCVehicle") do
+		if item:IsA("Model") and item:IsDescendantOf(workspace) then
+			local driver = driverOf(item)
+			if driver and driver ~= officer and not Util.isLaw(driver) and not driver:GetAttribute("Cuffed") and not byDriver[driver] then
+				local distance = (item:GetPivot().Position - root.Position).Magnitude
+				if distance <= bestDistance then
+					bestDistance = distance
+					bestVehicle = item
+					bestDriver = driver
+				end
+			end
+		end
+	end
+	return bestVehicle, bestDriver
+end
+
+-- Ends a stop. `how` is what the record and incident say; cancelled hides it from XP rewards.
+local function finish(stop: Stop, resolution: string, cancelled: boolean, save: boolean)
+	if stops[stop.officer] ~= stop then
+		return -- already finished
+	end
+	stops[stop.officer] = nil
+	byDriver[stop.driver] = nil
+	if save and stop.driver.Parent == Players then
+		DataService.addStop(stop.driver, {
+			t = os.time(),
+			ref = stop.ref,
+			officer = stop.officer.Name,
+			reason = stop.reason,
+			resolution = resolution,
+			citations = stop.citations,
+		})
+	end
+	IncidentService.resolve(stop.incidentId, `{resolution}: {stop.reason}`, cancelled)
+	sendState(stop, true)
+end
+
+local function onStart(officer: Player, rawReason: unknown)
+	if not Util.isLaw(officer) or stops[officer] then
+		return
+	end
+	local ok, left = RateLimit.cooldown(officer, "TrafficStopStart", START_COOLDOWN)
+	if not ok then
+		notify:FireClient(officer, `Wait {math.ceil(left)}s before another stop.`)
+		return
+	end
+	local reason = DEFAULT_REASON
+	if typeof(rawReason) == "string" then
+		local cleaned = string.gsub(string.gsub(rawReason, "[\r\n]+", " "), "^%s+", "")
+		cleaned = string.sub(string.gsub(cleaned, "%s+$", ""), 1, MAX_REASON)
+		if cleaned ~= "" then
+			reason = cleaned
+		end
+	end
+
+	local vehicle, driver = findTarget(officer)
+	if not vehicle or not driver then
+		notify:FireClient(officer, "No driver to stop nearby. Get behind a civilian car.")
+		return
+	end
+	local plate = vehicle:GetAttribute("Plate")
+	local plateText = if typeof(plate) == "string" and plate ~= "" then plate else "NO PLATE"
+
+	local incident = DispatchService.open({
+		audience = "police",
+		category = "traffic_stop",
+		priority = 3,
+		text = `Traffic stop: {plateText} ({driver.DisplayName})`,
+		position = vehicle:GetPivot().Position,
+		caller = officer.Name,
+		subject = driver,
+	})
+	IncidentService.assign(officer, incident.id)
+	IncidentService.setStatus(officer, "onscene")
+
+	local stop: Stop = {
+		officer = officer,
+		driver = driver,
+		vehicle = vehicle,
+		plate = plateText,
+		incidentId = incident.id,
+		ref = incident.ref,
+		reason = reason,
+		started = now(),
+		citations = {},
+		farSince = nil,
+	}
+	stops[officer] = stop
+	byDriver[driver] = stop
+	notify:FireClient(driver, `Pull over. {officer.DisplayName} is stopping you.`, 5)
+	notify:FireClient(officer, `Stopped {driver.DisplayName} ({plateText}). Write a ticket with T, then pick a resolution.`, 5)
+	sendState(stop, false)
+end
+
+local function onResolve(officer: Player, kind: unknown)
+	local stop = stops[officer]
+	if not stop or typeof(kind) ~= "string" then
+		return
+	end
+	local info = KINDS[kind]
+	if not info then
+		return
+	end
+	if kind == "citation" and #stop.citations == 0 then
+		notify:FireClient(officer, "Write a ticket first (T).")
+		return
+	end
+	local driver = stop.driver
+	finish(stop, info.resolution, false, true)
+	notify:FireClient(officer, `Stop {stop.ref} closed: {info.label}.`)
+	if driver.Parent == Players then
+		notify:FireClient(driver, `Traffic stop {stop.ref} ended: {info.label}.`)
+	end
+end
+
+local function checkStop(stop: Stop)
+	local officer, driver = stop.officer, stop.driver
+	-- Either side leaving, the car going away, or a team switch (officer off duty, driver joins law) ends it
+	if officer.Parent ~= Players or driver.Parent ~= Players or not stop.vehicle:IsDescendantOf(workspace)
+		or not Util.isLaw(officer) or Util.isLaw(driver) then
+		finish(stop, "Closure", true, false)
+		return
+	end
+	if now() - stop.started > MAX_STOP_SECONDS then
+		finish(stop, "Closure", false, true)
+		notify:FireClient(officer, `Stop {stop.ref} timed out.`)
+		notify:FireClient(driver, `Traffic stop {stop.ref} ended.`)
+		return
+	end
+	local a, b = Util.rootOf(officer), Util.rootOf(driver)
+	if a and b and (a.Position - b.Position).Magnitude > FLEE_DISTANCE then
+		local since = stop.farSince
+		if not since then
+			stop.farSince = now()
+		elseif now() - since >= FLEE_SECONDS then
+			CrimeService.makeWanted(driver, "Failure to stop", 1)
+			finish(stop, "Fled", false, true)
+			notify:FireClient(officer, `{driver.DisplayName} fled the stop.`)
+			notify:FireClient(driver, "You fled a traffic stop. You're wanted.")
+		end
+	else
+		stop.farSince = nil
+	end
+end
+
+function TrafficStopService.start()
+	trafficStop.OnServerEvent:Connect(function(player: Player, action: unknown, arg: unknown)
+		if not RateLimit.allow(player, "TrafficStop", 4) then
+			return
+		end
+		if action == "start" then
+			onStart(player, arg)
+		elseif action == "resolve" then
+			onResolve(player, arg)
+		end
+	end)
+
+	CrimeService.onCited(function(officer, target, citationId, _violation)
+		local stop = stops[officer]
+		if stop and stop.driver == target then
+			table.insert(stop.citations, citationId)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			for _, stop in stops do
+				checkStop(stop)
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local stop = stops[player] or byDriver[player]
+		if stop then
+			finish(stop, "Closure", true, false)
+		end
+	end)
+end
+
+return TrafficStopService

@@ -15,7 +15,9 @@ local RateLimit = require(script.Parent.RateLimit)
 local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
 
-export type Entry = { t: number, text: string, amount: number }
+export type Entry = { t: number, text: string, amount: number, id: string? }
+-- A finished traffic stop (blueprint 10.1)
+export type StopRecord = { t: number, ref: string, officer: string, reason: string, resolution: string, citations: { string } }
 -- Time left on something that should survive leaving (jail, wanted). Frozen while offline.
 export type Pending = { seconds: number, reason: string }
 export type AgencyProgress = { xp: number, rank: string, certs: { [string]: boolean } }
@@ -37,9 +39,11 @@ export type Profile = {
 	-- v3
 	wantedLevel: number, -- 1-4, goes with wanted
 	rep: number, -- criminal reputation (cosmetic titles only)
+	-- v4
+	stops: { StopRecord }, -- last finished traffic stops (as the driver)
 }
 
-local SCHEMA_VERSION = 3
+local SCHEMA_VERSION = 4
 
 local DataService = {}
 
@@ -59,6 +63,7 @@ local TEMPLATE: Profile = {
 	settings = {},
 	wantedLevel = 0,
 	rep = 0,
+	stops = {},
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -78,6 +83,7 @@ local function migrate(data: any)
 	if from < 3 and typeof(data.wanted) == "table" and (data.wanted.seconds or 0) > 0 then
 		data.wantedLevel = 1
 	end
+	-- v3 -> v4: stops, new field only (Reconcile adds it)
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -173,10 +179,20 @@ function DataService.addBooking(officer: Player)
 	end
 end
 
-function DataService.addCitation(player: Player, reason: string, fine: number)
+function DataService.addCitation(player: Player, reason: string, fine: number, id: string?)
 	local profile = profiles[player]
 	if profile then
-		pushHistory(profile.citations, { t = os.time(), text = reason, amount = fine })
+		pushHistory(profile.citations, { t = os.time(), text = reason, amount = fine, id = id })
+	end
+end
+
+function DataService.addStop(player: Player, record: StopRecord)
+	local profile = profiles[player]
+	if profile then
+		table.insert(profile.stops, 1, record)
+		while #profile.stops > MAX_HISTORY do
+			table.remove(profile.stops)
+		end
 	end
 end
 

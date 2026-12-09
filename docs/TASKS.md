@@ -30,7 +30,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 ## V1 launch
 - [ ] Greenville roads, highways, five communities, core facilities (vertical slice first: downtown + GPD HQ)
 - [ ] Original fleet + dealership expansion
-- [ ] Traffic stops
+- [x] Traffic stops (static)
 - [x] Wanted levels 1-4, robbery tiers, criminal reputation (static, 0fed5de)
 - [ ] Dart-tag pursuit
 - [ ] Tow job

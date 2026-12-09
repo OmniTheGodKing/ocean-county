@@ -3,6 +3,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +30,7 @@ local notify = remotes.Notify :: RemoteEvent
 local CrimeService = {}
 
 local lastTase: { [Player]: number } = {}
+local citedCallbacks: { (Player, Player, string, string) -> () } = {}
 
 local now = Util.now
 
@@ -149,6 +151,11 @@ end
 
 -- Citations ------------------------------------------------------------------------
 
+-- fn(officer, target, citationId, violationName) runs after a ticket is written
+function CrimeService.onCited(fn: (Player, Player, string, string) -> ())
+	table.insert(citedCallbacks, fn)
+end
+
 local function cite(officer: Player, target: Player, violationId: string)
 	local violation = Charges.citationById[violationId]
 	local a, b = rootOf(officer), rootOf(target)
@@ -165,9 +172,13 @@ local function cite(officer: Player, target: Player, violationId: string)
 		return
 	end
 	local paid = DataService.takeUpTo(target, violation.fine)
-	DataService.addCitation(target, violation.name, violation.fine)
-	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name}.`)
+	local citationId = "CT-" .. string.upper(string.sub(HttpService:GenerateGUID(false), 1, 6))
+	DataService.addCitation(target, violation.name, violation.fine, citationId)
+	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name} ({citationId}).`)
 	notify:FireClient(target, `Ticket from {officer.DisplayName}: {violation.name}. Fine ${violation.fine} (paid ${paid}).`, 5)
+	for _, fn in citedCallbacks do
+		task.spawn(fn, officer, target, citationId, violation.name)
+	end
 end
 
 -- Taser ------------------------------------------------------------------------------
