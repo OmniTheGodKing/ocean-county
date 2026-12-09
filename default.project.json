@@ -24,7 +24,8 @@
         "WeaponFire": { "$className": "RemoteEvent" },
         "AdminCommand": { "$className": "RemoteEvent" },
         "RadioSend": { "$className": "RemoteEvent" },
-        "RadioMessage": { "$className": "RemoteEvent" }
+        "RadioMessage": { "$className": "RemoteEvent" },
+        "Academy": { "$className": "RemoteFunction" }
       }
     },
 

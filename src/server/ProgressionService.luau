@@ -47,6 +47,7 @@ local function publish(player: Player)
 		player:SetAttribute("Rank", nil)
 		player:SetAttribute("AgencyXP", nil)
 		player:SetAttribute("NextRankXP", nil)
+		player:SetAttribute("NeedsAcademy", nil)
 		return
 	end
 	local ladder = Ranks.ladders[teamId]
@@ -54,6 +55,14 @@ local function publish(player: Player)
 	player:SetAttribute("Rank", p.rank)
 	player:SetAttribute("AgencyXP", p.xp)
 	player:SetAttribute("NextRankXP", if nextRank then nextRank.xp else nil)
+	-- Shows the Academy button until this agency's academy is passed (if the ladder needs it)
+	local needsAcademy = false
+	for _, r in ladder do
+		if r.cert == "academy" and not p.certs.academy then
+			needsAcademy = true
+		end
+	end
+	player:SetAttribute("NeedsAcademy", needsAcademy or nil)
 end
 
 -- Moves the player up through automatic ranks they now qualify for

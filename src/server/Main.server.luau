@@ -2,6 +2,7 @@
 -- Server entry point. Order matters: the map first (spawns, jail, tags), then data,
 -- then systems that fill loadouts, then teams (which hands loadouts out).
 
+local AcademyService = require(script.Parent.AcademyService)
 local AdminService = require(script.Parent.AdminService)
 local CrimeService = require(script.Parent.CrimeService)
 local CuffService = require(script.Parent.CuffService)
@@ -39,6 +40,7 @@ start("IncidentService", IncidentService.start)
 start("DispatchService", DispatchService.start)
 start("RadioService", RadioService.start)
 start("ProgressionService", ProgressionService.start)
+start("AcademyService", AcademyService.start)
 start("CrimeService", CrimeService.start)
 start("WeaponService", WeaponService.start)
 start("VehicleService", VehicleService.start)
