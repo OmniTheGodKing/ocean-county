@@ -57,7 +57,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
-- [ ] Hidden suspect state: no replicated wanted attributes; owner sees own status privately
+- [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)
+- [ ] Leak pass 2: JailReason, vehicle Owner/OwnerName/Plate attributes (plate-to-owner without MDT), TagUntil/TagIncident, EscortedBy
 - [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
 - [ ] ID interaction (voluntary vs compulsory), detention validation
 - [ ] Officer-observed violations (speeding first), traffic cameras, mail and fines, registration suspension

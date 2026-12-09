@@ -26,6 +26,7 @@ local TASER_STUN = 4
 local remotes = ReplicatedStorage.Remotes
 local crimeAction = remotes.CrimeAction :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
+local privateStatus = remotes.PrivateStatus :: RemoteEvent
 
 local CrimeService = {}
 
@@ -48,18 +49,63 @@ local function policeOnline(): number
 	return count
 end
 
+-- Wanted state is server-only (never a player attribute: those replicate to every client).
+-- The wanted player gets their own status through the private PrivateStatus remote.
+export type WantedInfo = { untilTime: number, level: number, reason: string }
+local wanted: { [Player]: WantedInfo? } = {}
+local crimeTitles: { [Player]: string? } = {}
+local wantedCallbacks: { (Player, WantedInfo?) -> () } = {}
+
+local function sendStatus(player: Player)
+	if player.Parent ~= Players then
+		return
+	end
+	local info = wanted[player]
+	privateStatus:FireClient(player, {
+		wanted = if info then { untilTime = info.untilTime, level = info.level, reason = info.reason } else nil,
+		crimeTitle = crimeTitles[player],
+	})
+end
+
+local function setWanted(player: Player, info: WantedInfo?)
+	wanted[player] = info
+	sendStatus(player)
+	for _, fn in wantedCallbacks do
+		task.spawn(fn, player, info)
+	end
+end
+
+function CrimeService.getWanted(player: Player): WantedInfo?
+	local info = wanted[player]
+	if info and info.untilTime > now() then
+		return info
+	end
+	return nil
+end
+
+function CrimeService.isWanted(player: Player): boolean
+	return CrimeService.getWanted(player) ~= nil
+end
+
+-- fn(player, info) runs whenever wanted starts, changes or ends (info nil = cleared)
+function CrimeService.onWantedChanged(fn: (Player, WantedInfo?) -> ())
+	table.insert(wantedCallbacks, fn)
+end
+
 -- Wanted levels 1-4 (blueprint 8). Never lowers an existing level; time resets to the level's length.
 function CrimeService.makeWanted(player: Player, reason: string, level: number?)
-	local current = player:GetAttribute("WantedLevel")
-	local untilTime = player:GetAttribute("WantedUntil")
-	local stillWanted = typeof(untilTime) == "number" and untilTime > now()
+	local current = CrimeService.getWanted(player)
 	local newLevel = math.clamp(level or 1, 1, Crime.MAX_LEVEL)
-	if stillWanted and typeof(current) == "number" then
-		newLevel = math.max(newLevel, current)
+	if current then
+		newLevel = math.max(newLevel, current.level)
 	end
-	player:SetAttribute("WantedLevel", newLevel)
-	player:SetAttribute("WantedUntil", now() + Crime.wantedSeconds(newLevel))
-	player:SetAttribute("WantedReason", reason)
+	setWanted(player, { untilTime = now() + Crime.wantedSeconds(newLevel), level = newLevel, reason = reason })
+end
+
+function CrimeService.clearWanted(player: Player)
+	if wanted[player] then
+		setWanted(player, nil)
+	end
 end
 
 local function addRep(player: Player, amount: number)
@@ -70,7 +116,8 @@ local function addRep(player: Player, amount: number)
 	local before = Crime.titleFor(profile.rep)
 	profile.rep += amount
 	local after = Crime.titleFor(profile.rep)
-	player:SetAttribute("CrimeTitle", after)
+	crimeTitles[player] = after
+	sendStatus(player)
 	if after and after ~= before then
 		notify:FireClient(player, `Word on the street: you're a {after}.`, 5)
 	end
@@ -142,7 +189,7 @@ local function setupRobbable(register: BasePart)
 		DataService.addCash(player, payout, "robbery")
 		CrimeService.makeWanted(player, `Robbery: {name}`, tier.wantedLevel)
 		addRep(player, tier.rep)
-		notify:FireClient(player, `Took ${payout}. Wanted level {player:GetAttribute("WantedLevel")}. Lose the cops.`, 4)
+		notify:FireClient(player, `Took ${payout}. Wanted level {(CrimeService.getWanted(player) or { level = 1 }).level}. Lose the cops.`, 4)
 		task.delay(tier.cooldown, function()
 			prompt.Enabled = true
 		end)
@@ -295,37 +342,36 @@ function CrimeService.start()
 		end
 	end
 
+	DispatchService.setWantedProvider(CrimeService.getWanted)
+
 	-- Wanted status survives leaving and rejoining. Time left is frozen while offline.
 	local function snapshot(player: Player, profile: DataService.Profile)
-		local untilTime = player:GetAttribute("WantedUntil")
-		local left = if typeof(untilTime) == "number" then untilTime - now() else 0
-		local reason = player:GetAttribute("WantedReason")
+		local info = CrimeService.getWanted(player)
+		local left = if info then info.untilTime - now() else 0
 		profile.wanted = {
 			seconds = math.max(0, math.ceil(left)),
-			reason = if typeof(reason) == "string" then reason else "",
+			reason = if info then info.reason else "",
 		}
-		local level = player:GetAttribute("WantedLevel")
-		profile.wantedLevel = if left > 0 and typeof(level) == "number" then level else 0
+		profile.wantedLevel = if info then info.level else 0
 	end
 	DataService.onLoaded(function(player, profile)
-		player:SetAttribute("CrimeTitle", Crime.titleFor(profile.rep))
-		if profile.wanted.seconds > 0 and player.Parent and player:GetAttribute("WantedUntil") == nil then
-			player:SetAttribute("WantedLevel", math.max(1, profile.wantedLevel))
-			player:SetAttribute("WantedUntil", now() + profile.wanted.seconds)
-			player:SetAttribute("WantedReason", if profile.wanted.reason ~= "" then profile.wanted.reason else "Outstanding warrant")
+		crimeTitles[player] = Crime.titleFor(profile.rep)
+		if profile.wanted.seconds > 0 and player.Parent and not CrimeService.isWanted(player) then
+			wanted[player] = {
+				untilTime = now() + profile.wanted.seconds,
+				level = math.clamp(math.max(1, profile.wantedLevel), 1, Crime.MAX_LEVEL),
+				reason = if profile.wanted.reason ~= "" then profile.wanted.reason else "Outstanding warrant",
+			}
 			notify:FireClient(player, "You're still wanted from last time.", 5)
 		end
-		-- Keep the save current between autosaves too, in case the server goes down
-		player:GetAttributeChangedSignal("WantedUntil"):Connect(function()
-			-- Anything that clears wanted (booking, admin, expiry) clears the level too
-			if player:GetAttribute("WantedUntil") == nil then
-				player:SetAttribute("WantedLevel", nil)
-			end
-			local current = DataService.get(player)
-			if current then
-				snapshot(player, current)
-			end
-		end)
+		sendStatus(player)
+	end)
+	-- Keep the save current between autosaves too, in case the server goes down
+	CrimeService.onWantedChanged(function(player, _info)
+		local current = DataService.get(player)
+		if current then
+			snapshot(player, current)
+		end
 	end)
 	DataService.onLeaving(snapshot)
 
@@ -334,11 +380,9 @@ function CrimeService.start()
 		while true do
 			task.wait(5)
 			local t = now()
-			for _, p in Players:GetPlayers() do
-				local untilTime = p:GetAttribute("WantedUntil")
-				if typeof(untilTime) == "number" and untilTime <= t then
-					p:SetAttribute("WantedUntil", nil)
-					p:SetAttribute("WantedReason", nil)
+			for p, info in wanted do
+				if info and info.untilTime <= t then
+					CrimeService.clearWanted(p)
 					notify:FireClient(p, "You're no longer wanted.")
 				end
 			end
@@ -347,6 +391,13 @@ function CrimeService.start()
 
 	Players.PlayerRemoving:Connect(function(p)
 		lastTase[p] = nil
+		-- Wait for DataService's leaving snapshot to read wanted state first
+		task.delay(30, function()
+			if p.Parent == nil then
+				wanted[p] = nil
+				crimeTitles[p] = nil
+			end
+		end)
 	end)
 end
 

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-08
+- Wanted status is private now: only you see yours. Officers can run someone on the MDT only after a stop or detention.
+- Generated medical, fire and tow work now comes from one county scheduler, and player calls go first.
 - Emergency services are now paid for time on duty only: no more arrest, call, revive or fire bonuses. Standing at a post still counts as long as you're playing.
 - No more WANTED tags floating over players.
 - Money sinks: personal cars use fuel, refill for $50 at the gas pumps. Hard crashes damage your car: limp mode, or wrecked. Repairs are $100 or $300 at the Repair Bay. Recover a stuck car for $150 (free for agency cars). Agency and job vehicles skip fuel.

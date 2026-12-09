@@ -5,8 +5,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
+local Authorization = require(script.Parent.Authorization)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
+local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -232,13 +234,26 @@ local function fmtTime(t: number): string
 	return os.date("!%m/%d %H:%M", t) :: string
 end
 
+-- Set by CrimeService (it requires this module, so it hands wanted state over instead of us requiring it)
+type WantedLookup = (Player) -> { reason: string }?
+local wantedLookup: WantedLookup = function(_player)
+	return nil
+end
+
+function DispatchService.setWantedProvider(fn: WantedLookup)
+	wantedLookup = fn
+end
+
+local NEED_GROUNDS = "You need grounds to run this person (a stop or detention)."
+
+-- Only called once the officer holds an "identity" grant on this person
 local function lookupPlayer(target: Player): { string }
 	local lines = { `NAME: {target.DisplayName} (@{target.Name})` }
 	local team = target.Team
 	table.insert(lines, `STATUS: {if team then team.Name else "Unknown"}`)
-	local wanted = target:GetAttribute("WantedUntil")
-	if typeof(wanted) == "number" and wanted > workspace:GetServerTimeNow() then
-		table.insert(lines, `*** WANTED: {target:GetAttribute("WantedReason") or "Unknown"} ***`)
+	local wanted = wantedLookup(target)
+	if wanted then
+		table.insert(lines, `*** WANTED: {wanted.reason} ***`)
 	end
 	if target:GetAttribute("JailUntil") then
 		table.insert(lines, "IN CUSTODY")
@@ -270,31 +285,32 @@ local function onLookup(player: Player, query: unknown): { string }
 	if #query < 2 then
 		return { "Type a name or plate." }
 	end
-	-- Plate?
+	-- Plate: vehicle, plate and registered owner name only. Nothing about the owner's wanted state or record.
 	for _, model in game:GetService("CollectionService"):GetTagged("OCVehicle") do
 		if model:GetAttribute("Plate") == query then
-			local lines = {
+			ModerationService.logInteraction(player, `MDT plate {query}`, nil)
+			return {
 				`PLATE: {query}`,
 				`VEHICLE: {model.Name}`,
 				`REGISTERED TO: {model:GetAttribute("OwnerName")}`,
 			}
-			local owner = Players:GetPlayerByUserId(model:GetAttribute("Owner") :: number)
-			if owner then
-				table.insert(lines, "")
-				for _, line in lookupPlayer(owner) do
-					table.insert(lines, line)
-				end
-			end
-			return lines
 		end
 	end
-	-- Name (partial match on username or display name)
+	-- Name (partial match on username or display name). Matching is only used to find who the officer
+	-- means; the answer is the same refusal whether or not that person has a record or is wanted.
+	local match: Player? = nil
 	for _, target in Players:GetPlayers() do
 		if string.find(string.upper(target.Name), query, 1, true) or string.find(string.upper(target.DisplayName), query, 1, true) then
-			return lookupPlayer(target)
+			match = target
+			break
 		end
 	end
-	return { `No record found for "{query}".` }
+	if match and Authorization.has(player, match, "identity") then
+		ModerationService.logInteraction(player, `MDT person lookup (granted): {query}`, match)
+		return lookupPlayer(match)
+	end
+	ModerationService.logInteraction(player, `MDT person lookup (refused): {query}`, match)
+	return { NEED_GROUNDS }
 end
 
 function DispatchService.start()

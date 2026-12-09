@@ -11,7 +11,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Authorization = require(script.Parent.Authorization)
 local Charges = require(ReplicatedStorage.Shared.Charges)
+local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
@@ -22,6 +24,7 @@ local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local BOOKING_RANGE = 12 -- studs between officer and suspect when booking
+local BOOKING_GRANT_SECONDS = 600 -- MDT identity grounds after booking someone
 local ESCAPE_RADIUS = 50 -- farther than this from every cell = escaped, gets sent back
 local PLACEHOLDER_ORIGIN = Vector3.new(0, 0, 160)
 
@@ -263,7 +266,8 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	h.release(suspect)
 	jail(suspect, total, reason)
 
-	suspect:SetAttribute("WantedUntil", nil)
+	CrimeService.clearWanted(suspect)
+	Authorization.grant(officer, suspect, "identity", "booking", Util.now() + BOOKING_GRANT_SECONDS)
 	DataService.addArrest(suspect, reason, total)
 	-- Close any open robbery this suspect set off
 	local robbery = IncidentService.findBySubject(suspect, "robbery")

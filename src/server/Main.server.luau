@@ -4,6 +4,7 @@
 
 local AcademyService = require(script.Parent.AcademyService)
 local AdminService = require(script.Parent.AdminService)
+local Authorization = require(script.Parent.Authorization)
 local ModerationService = require(script.Parent.ModerationService)
 local CrimeService = require(script.Parent.CrimeService)
 local CustomizationService = require(script.Parent.CustomizationService)
@@ -49,6 +50,7 @@ start("JailService", function()
 end)
 CuffService.onLeftWhileCuffed = JailService.onLeftWhileCuffed
 start("IncidentService", IncidentService.start)
+start("Authorization", Authorization.start)
 start("DispatchService", DispatchService.start)
 start("RadioService", RadioService.start)
 start("ProgressionService", ProgressionService.start)

@@ -6,6 +6,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Authorization = require(script.Parent.Authorization)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -30,6 +31,8 @@ type CuffState = {
 	escortedBy: Player?,
 	savedParts: { SavedPart }?,
 }
+
+local UNCUFF_GRANT_SECONDS = 300
 
 local CuffService = {}
 
@@ -186,6 +189,8 @@ local function clearState(target: Player)
 	end
 	states[target] = nil
 	if target.Parent then
+		-- Grounds stay open for 5 minutes after the cuffs come off
+		Authorization.grant(state.officer, target, "identity", "cuff", Util.now() + UNCUFF_GRANT_SECONDS)
 		target:SetAttribute("Cuffed", nil)
 	end
 end
@@ -206,6 +211,7 @@ local function cuff(officer: Player, target: Player): string?
 		tag = makeTag(character),
 	}
 	states[target] = state
+	Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
 
 	humanoid:UnequipTools()
 	humanoid.WalkSpeed = CUFFED_WALKSPEED

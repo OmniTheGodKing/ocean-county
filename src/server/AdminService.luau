@@ -28,6 +28,7 @@ local BodyCamService = require(script.Parent.BodyCamService)
 local DataService = require(script.Parent.DataService)
 local EventDirector = require(script.Parent.EventDirector)
 local FireService = require(script.Parent.FireService)
+local CrimeService = require(script.Parent.CrimeService)
 local JailService = require(script.Parent.JailService)
 local MedicalService = require(script.Parent.MedicalService)
 local ModerationService = require(script.Parent.ModerationService)
@@ -241,8 +242,7 @@ local function run(admin: Player, message: string)
 	elseif command == "flags" then
 		showLog(admin, "flag", nil)
 	elseif command == "unwant" and need() then
-		(target :: Player):SetAttribute("WantedUntil", nil);
-		(target :: Player):SetAttribute("WantedReason", nil)
+		CrimeService.clearWanted(target :: Player)
 	elseif command == "rank" and need() then
 		-- :rank name Rank Name   (on the agency they're playing now)
 		local t = target :: Player

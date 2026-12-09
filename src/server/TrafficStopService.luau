@@ -10,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Authorization = require(script.Parent.Authorization)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
@@ -112,6 +113,7 @@ local function finish(stop: Stop, resolution: string, cancelled: boolean, save: 
 	end
 	stops[stop.officer] = nil
 	byDriver[stop.driver] = nil
+	Authorization.revoke(stop.officer, stop.driver, "identity", "traffic_stop")
 	if save and stop.driver.Parent == Players then
 		DataService.addStop(stop.driver, {
 			t = os.time(),
@@ -156,7 +158,7 @@ local function onStart(officer: Player, rawReason: unknown)
 		audience = "police",
 		category = "traffic_stop",
 		priority = 3,
-		text = `Traffic stop: {plateText} ({driver.DisplayName})`,
+		text = `Traffic stop: {plateText}`,
 		position = vehicle:GetPivot().Position,
 		caller = officer.Name,
 		subject = driver,
@@ -178,6 +180,7 @@ local function onStart(officer: Player, rawReason: unknown)
 	}
 	stops[officer] = stop
 	byDriver[driver] = stop
+	Authorization.grant(officer, driver, "identity", "traffic_stop", nil) -- until the stop ends
 	notify:FireClient(driver, `Pull over. {officer.DisplayName} is stopping you.`, 5)
 	notify:FireClient(officer, `Stopped {driver.DisplayName} ({plateText}). Write a ticket with T, then pick a resolution.`, 5)
 	sendState(stop, false)

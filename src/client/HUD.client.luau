@@ -12,6 +12,7 @@ local UI = require(script.Parent:WaitForChild("UI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local jobAction = remotes:WaitForChild("JobAction") :: RemoteEvent
 local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
+local privateStatus = remotes:WaitForChild("PrivateStatus") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local gui = UI.screen("HUD", 5)
@@ -130,6 +131,26 @@ markerText.TextSize = 14
 markerText.Parent = markerGui
 UI.corner(markerText)
 
+-- Private status: only the server tells me if I'm wanted (nothing about it is replicated to others)
+local myWanted: { untilTime: number, level: number, reason: string }? = nil
+privateStatus.OnClientEvent:Connect(function(status: unknown)
+	myWanted = nil
+	if typeof(status) ~= "table" then
+		return
+	end
+	local w = (status :: { [string]: unknown }).wanted
+	if typeof(w) == "table" then
+		local info = w :: { [string]: unknown }
+		if typeof(info.untilTime) == "number" and typeof(info.level) == "number" then
+			myWanted = {
+				untilTime = info.untilTime,
+				level = info.level,
+				reason = if typeof(info.reason) == "string" then info.reason else "",
+			}
+		end
+	end
+end)
+
 -- Refresh loop ------------------------------------------------------------------------
 
 while true do
@@ -152,11 +173,10 @@ while true do
 	jobLabel.Visible = job ~= nil
 
 	local now = workspace:GetServerTimeNow()
-	local wantedUntil = player:GetAttribute("WantedUntil")
-	if typeof(wantedUntil) == "number" and wantedUntil > now then
-		local left = math.ceil(wantedUntil - now)
-		local level = player:GetAttribute("WantedLevel")
-		local stars = string.rep("★", if typeof(level) == "number" then level else 1)
+	local wantedInfo = myWanted
+	if wantedInfo and wantedInfo.untilTime > now then
+		local left = math.ceil(wantedInfo.untilTime - now)
+		local stars = string.rep("★", math.max(1, wantedInfo.level))
 		wantedLabel.Text = `WANTED {stars}  {left // 60}:{string.format("%02d", left % 60)}`
 		wantedLabel.Visible = true
 	else

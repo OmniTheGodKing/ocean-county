@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
@@ -79,7 +80,7 @@ local function down(victim: Player, humanoid: Humanoid)
 			audience = "medical",
 			category = "person_down",
 			priority = 1,
-			text = `Person down: {victim.DisplayName}`,
+			text = "Person down",
 			position = root.Position,
 			subject = victim,
 		})
@@ -137,11 +138,7 @@ function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	ModerationService.logDamage(attacker, victim, amount, if tool then tool.Name else nil, victim:GetAttribute("Downed") == true)
 	-- Shooting people makes civilians wanted
 	if attacker and not isLaw(attacker) then
-		local level = attacker:GetAttribute("WantedLevel")
-		local newLevel = math.max(Crime.ASSAULT_LEVEL, if typeof(level) == "number" then level else 0)
-		attacker:SetAttribute("WantedLevel", newLevel)
-		attacker:SetAttribute("WantedUntil", workspace:GetServerTimeNow() + Crime.wantedSeconds(newLevel))
-		attacker:SetAttribute("WantedReason", "Assault with a deadly weapon")
+		CrimeService.makeWanted(attacker, "Assault with a deadly weapon", Crime.ASSAULT_LEVEL)
 	end
 end
 
