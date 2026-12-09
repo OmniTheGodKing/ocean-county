@@ -30,7 +30,8 @@
         "Customize": { "$className": "RemoteFunction" },
         "TrafficStop": { "$className": "RemoteEvent" },
         "VehicleTag": { "$className": "RemoteEvent" },
-        "BodyCam": { "$className": "RemoteEvent" }
+        "BodyCam": { "$className": "RemoteEvent" },
+        "Report": { "$className": "RemoteEvent" }
       }
     },
 

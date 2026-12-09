@@ -11,6 +11,10 @@
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
 --   :bodycam [name]           (last 10 body cam events for them, or overall)
+--   :reports                  (last 10 player reports)
+--   :dmg name                 (last 10 damage log entries involving them)
+--   :money name               (with no amount: last 10 money log entries; with amount: gives cash)
+--   :flags                    (last 10 automatic suspicion flags; nothing is ever auto-punished)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -24,6 +28,7 @@ local DataService = require(script.Parent.DataService)
 local FireService = require(script.Parent.FireService)
 local JailService = require(script.Parent.JailService)
 local MedicalService = require(script.Parent.MedicalService)
+local ModerationService = require(script.Parent.ModerationService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local WeatherService = require(script.Parent.WeatherService)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -134,6 +139,16 @@ end
 
 local rootOf = Util.rootOf
 
+local function showLog(admin: Player, kind: string, userId: number?)
+	local entries = ModerationService.recent(kind, userId, 10)
+	if #entries == 0 then
+		notify:FireClient(admin, `No {kind} entries yet.`)
+	end
+	for _, e in entries do
+		notify:FireClient(admin, ModerationService.describe(kind, e), 10)
+	end
+end
+
 local function run(admin: Player, message: string)
 	local args = string.split(message, " ")
 	local command = string.lower(string.sub(table.remove(args, 1) or "", 2))
@@ -209,9 +224,20 @@ local function run(admin: Player, message: string)
 	elseif command == "release" and need() then
 		JailService.free(target :: Player)
 	elseif command == "money" and need() then
+		if args[2] == nil then
+			-- :money name  -> money log
+			showLog(admin, "money", (target :: Player).UserId)
+			return
+		end
 		local amount = tonumber(args[2]) or 0
-		DataService.addCash(target :: Player, amount)
+		DataService.addCash(target :: Player, amount, "admin")
 		notify:FireClient(admin, `Gave {(target :: Player).DisplayName} ${amount}.`)
+	elseif command == "dmg" and need() then
+		showLog(admin, "damage", (target :: Player).UserId)
+	elseif command == "reports" then
+		showLog(admin, "report", nil)
+	elseif command == "flags" then
+		showLog(admin, "flag", nil)
 	elseif command == "unwant" and need() then
 		(target :: Player):SetAttribute("WantedUntil", nil);
 		(target :: Player):SetAttribute("WantedReason", nil)
@@ -267,6 +293,7 @@ local function run(admin: Player, message: string)
 end
 
 function AdminService.start()
+	ModerationService.setAdminCheck(isAdmin)
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore("Bans_v1")
 	end)

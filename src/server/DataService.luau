@@ -151,28 +151,48 @@ function DataService.cash(player: Player): number
 	return if profile then profile.cash else 0
 end
 
-function DataService.addCash(player: Player, amount: number)
+-- Money audit hook: ModerationService subscribes. (player, delta, reason, newBalance)
+local moneyListeners: { (Player, number, string, number) -> () } = {}
+
+function DataService.onMoney(fn: (Player, number, string, number) -> ())
+	table.insert(moneyListeners, fn)
+end
+
+local function moneyChanged(player: Player, delta: number, reason: string?, balance: number)
+	if delta == 0 then
+		return
+	end
+	for _, fn in moneyListeners do
+		task.spawn(fn, player, delta, reason or "", balance)
+	end
+end
+
+function DataService.addCash(player: Player, amount: number, reason: string?)
 	local profile = profiles[player]
 	if not profile or amount ~= amount then -- nil or NaN
 		return
 	end
+	local before = profile.cash
 	profile.cash = math.floor(profile.cash + amount)
 	publish(player)
+	moneyChanged(player, profile.cash - before, reason, profile.cash)
 end
 
 -- Takes money only if they have enough. Returns whether it went through.
-function DataService.takeCash(player: Player, amount: number): boolean
+function DataService.takeCash(player: Player, amount: number, reason: string?): boolean
 	local profile = profiles[player]
 	if not profile or amount < 0 or profile.cash < amount then
 		return false
 	end
+	local before = profile.cash
 	profile.cash = math.floor(profile.cash - amount)
 	publish(player)
+	moneyChanged(player, profile.cash - before, reason, profile.cash)
 	return true
 end
 
 -- Takes up to `amount`, returns how much was actually taken (fines can't go negative)
-function DataService.takeUpTo(player: Player, amount: number): number
+function DataService.takeUpTo(player: Player, amount: number, reason: string?): number
 	local profile = profiles[player]
 	if not profile then
 		return 0
@@ -180,6 +200,7 @@ function DataService.takeUpTo(player: Player, amount: number): number
 	local taken = math.clamp(math.floor(amount), 0, math.max(profile.cash, 0))
 	profile.cash -= taken
 	publish(player)
+	moneyChanged(player, -taken, reason, profile.cash)
 	return taken
 end
 

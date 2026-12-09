@@ -11,6 +11,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
+local ModerationService = require(script.Parent.ModerationService)
 local Crime = require(ReplicatedStorage.Shared.Crime)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local RateLimit = require(script.Parent.RateLimit)
@@ -139,6 +140,8 @@ function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	else
 		humanoid.Health -= amount
 	end
+	local tool = if attacker and attacker.Character then attacker.Character:FindFirstChildOfClass("Tool") else nil
+	ModerationService.logDamage(attacker, victim, amount, if tool then tool.Name else nil, victim:GetAttribute("Downed") == true)
 	-- Shooting people makes civilians wanted
 	if attacker and not isLaw(attacker) then
 		local level = attacker:GetAttribute("WantedLevel")
