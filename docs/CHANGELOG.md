@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-09
+- Every car you own now has its own permanent plate and registration. Unpaid camera fines can flag or suspend it. Pay fines from the V menu.
+
 ## 2026-12-08
 - Car crashes now happen around the county: police secure the scene, EMS treats the driver, tow hauls the wreck. Any job nobody's doing gets handled by county units.
 - Officers get routine calls (noise, welfare checks, parking, alarms) when it's quiet, so solo patrol has work.

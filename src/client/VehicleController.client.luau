@@ -15,6 +15,8 @@ local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("E
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
 local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
+local privateStatus = remotes:WaitForChild("PrivateStatus") :: RemoteEvent
+local payFines = remotes:WaitForChild("PayFines") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
@@ -344,6 +346,13 @@ local function nearPad(): boolean
 	return false
 end
 
+-- My cars' plates, registration and unpaid camera fines (private, sent by VehicleRecords)
+local myVehicles: { any } = {}
+privateStatus.OnClientEvent:Connect(function(status: unknown)
+	local list = if typeof(status) == "table" then (status :: any).vehicles else nil
+	myVehicles = if typeof(list) == "table" then list else {}
+end)
+
 local spawnMenu, spawnList = UI.panel(gui, "Vehicles")
 local dealerMenu, dealerList = UI.panel(gui, "Greenville Motors")
 
@@ -371,6 +380,25 @@ local function openSpawnMenu()
 		b.Active = not locked and atPad
 		if locked or not atPad then
 			b.TextColor3 = UI.MUTED
+		end
+	end
+	if #myVehicles > 0 then
+		UI.label(spawnList, "Fines", 15, UI.TEXT)
+		local owed = 0
+		for _, v in myVehicles do
+			local unpaid = tonumber(v.unpaid) or 0
+			owed += tonumber(v.owed) or 0
+			local line = `{tostring(v.name)}  {tostring(v.plate)}  {string.upper(tostring(v.registration))}`
+			if unpaid > 0 then
+				line ..= `  ·  {unpaid} camera fine(s), {UI.money(tonumber(v.owed) or 0)}`
+			end
+			UI.label(spawnList, line, 13, if v.registration == "valid" then UI.MUTED else UI.BAD)
+		end
+		if owed > 0 then
+			UI.button(spawnList, `Pay all ({UI.money(owed)})`, function()
+				payFines:FireServer()
+				spawnMenu.Visible = false
+			end, UI.GOOD)
 		end
 	end
 	UI.button(spawnList, "Flip my vehicle", function()

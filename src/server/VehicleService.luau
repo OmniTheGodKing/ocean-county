@@ -14,6 +14,7 @@ local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 local Customization = require(ReplicatedStorage.Shared.Customization)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Registration = require(ReplicatedStorage.Shared.Registration)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
@@ -57,6 +58,9 @@ local usedPlates: { [string]: boolean } = {}
 -- The owner's own client never needs it: V menu actions act on owned[player] server-side.
 type OwnerRecord = { player: Player, userId: number, name: string }
 local ownerRecords: { [Model]: OwnerRecord } = setmetatable({}, { __mode = "k" }) :: any
+-- Vehicle record id (in the owner's profile) of each spawned personal car. Server-only for the same reason.
+-- Job and agency vehicles have no record and aren't in here.
+local recordIds: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 -- Set by CuffService (it requires this module, so it can't be required back): true while escorted
 VehicleService.isEscorted = nil :: ((Player) -> boolean)?
 
@@ -68,21 +72,18 @@ local isLaw = Util.isLaw
 
 local rootOf = Util.rootOf
 
+-- A random plate no spawned vehicle is wearing, claimed right away
 local function newPlate(): string
-	local letters = "ABCDEFGHJKLMNPRSTUVWXYZ"
 	for _ = 1, 50 do
-		local plate = ""
-		for _ = 1, 3 do
-			local i = math.random(1, #letters)
-			plate ..= string.sub(letters, i, i)
-		end
-		plate ..= "-" .. string.format("%04d", math.random(0, 9999))
+		local plate = Registration.newPlate()
 		if not usedPlates[plate] then
 			usedPlates[plate] = true
 			return plate
 		end
 	end
-	return "OC-" .. math.random(10000, 99999)
+	local fallback = "OC" .. math.random(10000, 99999)
+	usedPlates[fallback] = true
+	return fallback
 end
 
 local function weld(a: BasePart, b: BasePart)
@@ -94,7 +95,7 @@ end
 
 -- Building -------------------------------------------------------------------
 
-local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame): Model
+local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, plateText: string): Model
 	local s = SHAPES[config.body]
 	local model = Instance.new("Model")
 	model.Name = config.name -- not the owner's name: Name replicates
@@ -177,7 +178,6 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame):
 	end
 
 	-- Plate
-	local plateText = newPlate()
 	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12), Color3.new(1, 1, 1))
 	bodyPart(plate, false)
 	local surface = Instance.new("SurfaceGui")
@@ -591,7 +591,26 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	despawn(player)
 	local s = SHAPES[config.body]
 	local at = CFrame.new(pad.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * pad.CFrame.Rotation
-	local model = build(config, player, at)
+	-- Personal cars wear their record's permanent plate; job and agency vehicles get a fresh random one
+	local record = if Vehicles.customizable(config) then DataService.ensureRecord(player, config.id) else nil
+	local plateText: string
+	if record then
+		plateText = record.plate
+		if usedPlates[plateText] then
+			-- Another spawned car wears it (a clash between two players' plates): this one gets a new permanent plate
+			plateText = newPlate()
+			record.plate = plateText
+			record.mods.plate = nil
+		else
+			usedPlates[plateText] = true
+		end
+	else
+		plateText = newPlate()
+	end
+	local model = build(config, player, at, plateText)
+	if record then
+		recordIds[model] = record.id
+	end
 	model.Parent = workspace
 	hookSeats(model)
 	owned[player] = model
@@ -779,6 +798,11 @@ function VehicleService.ownerOf(model: Model): Player?
 		return record.player
 	end
 	return nil
+end
+
+-- Id of the spawned car's vehicle record in its owner's profile (nil for job and agency vehicles)
+function VehicleService.recordIdOf(model: Model): string?
+	return recordIds[model]
 end
 
 function VehicleService.ownerIdOf(model: Model): number?

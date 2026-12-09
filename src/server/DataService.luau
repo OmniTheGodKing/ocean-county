@@ -7,12 +7,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local HttpService = game:GetService("HttpService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local CustodyState = require(script.Parent.CustodyState)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Registration = require(ReplicatedStorage.Shared.Registration)
 
 local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
@@ -35,6 +37,19 @@ export type Home = {
 }
 -- ids from Shared.Customization; a missing field means factory paint / stock wheels / generated plate
 export type VehicleMods = { paint: string?, wheels: string?, plate: string? }
+-- A traffic citation on a vehicle record. mailed = camera fine mailed to the owner (counts toward registration);
+-- paid = settled. Officer-written ones are paid at the stop (paid = true from the start).
+export type Citation = { id: string, kind: string, fine: number, mailed: boolean, at: number, paid: boolean, officer: string? }
+-- v8: the vehicle's permanent identity. type = Shared.Vehicles id. registration = "valid" | "flagged" | "suspended".
+export type VehicleRecord = {
+	id: string,
+	type: string,
+	plate: string,
+	mods: VehicleMods,
+	registration: string,
+	unpaidCamera: number,
+	citations: { Citation },
+}
 export type Profile = {
 	version: number, -- schema version, see migrate()
 	cash: number,
@@ -61,9 +76,12 @@ export type Profile = {
 	vehicleMods: { [string]: VehicleMods }, -- Mod Shop choices per vehicle id
 	-- v7
 	progressDay: { day: number, minutes: number }, -- UTC day number and duty minutes counted toward progression that day (daily cap)
+	-- v8: records are the source of truth for owned cars; `vehicles` and `vehicleMods` above stay readable (legacy)
+	vehicleRecords: { [string]: VehicleRecord }, -- keyed by record id
+	identity: { license: string },
 }
 
-local SCHEMA_VERSION = 7
+local SCHEMA_VERSION = 8
 
 local DataService = {}
 
@@ -87,6 +105,8 @@ local TEMPLATE: Profile = {
 	home = { tier = "", rentUntil = 0, spawnAtHome = false, locked = false, guests = {}, furniture = {} },
 	vehicleMods = {},
 	progressDay = { day = 0, minutes = 0 },
+	vehicleRecords = {},
+	identity = { license = "valid" },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -118,6 +138,53 @@ local function migrate(data: any)
 				entry.xp = nil
 			end
 		end
+	end
+	-- v7 -> v8: vehicle records (id, permanent plate, registration, citations) and identity
+	if from < 8 then
+		local records: { [string]: any } = {}
+		local types: { [string]: boolean } = { Sedan = true } -- the free starter car is customizable too
+		if typeof(data.vehicles) == "table" then
+			for vehicleType, have in data.vehicles do
+				if have == true then
+					types[vehicleType] = true
+				end
+			end
+		end
+		local legacyMods: any = if typeof(data.vehicleMods) == "table" then data.vehicleMods else {}
+		for vehicleType, old in legacyMods do
+			if typeof(old) == "table" then
+				types[vehicleType] = true
+			end
+		end
+		local taken: { [string]: boolean } = {}
+		for vehicleType in types do
+			local old: any = legacyMods[vehicleType]
+			local mods: { [string]: any } = {}
+			if typeof(old) == "table" then
+				for _, field in { "paint", "wheels", "plate" } do
+					if typeof(old[field]) == "string" then
+						mods[field] = old[field]
+					end
+				end
+			end
+			local plate: string = if typeof(mods.plate) == "string" then mods.plate else Registration.newPlate()
+			while taken[plate] do
+				plate = Registration.newPlate()
+			end
+			taken[plate] = true
+			local id = HttpService:GenerateGUID(false)
+			records[id] = {
+				id = id,
+				type = vehicleType,
+				plate = plate,
+				mods = mods,
+				registration = "valid",
+				unpaidCamera = 0,
+				citations = {},
+			}
+		end
+		data.vehicleRecords = records
+		data.identity = { license = "valid" }
 	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
@@ -260,6 +327,71 @@ function DataService.addStop(player: Player, record: StopRecord)
 	end
 end
 
+-- Runs fn(player) when a player's vehicle records change in a way their client should see
+-- (a record was created, or a plate changed). VehicleRecords republishes the owner view.
+local recordListeners: { (Player) -> () } = {}
+
+function DataService.onRecordsChanged(fn: (Player) -> ())
+	table.insert(recordListeners, fn)
+end
+
+local function recordsChanged(player: Player)
+	for _, fn in recordListeners do
+		task.spawn(fn, player)
+	end
+end
+
+function DataService.recordForType(player: Player, vehicleType: string): VehicleRecord?
+	local profile = profiles[player]
+	if not profile then
+		return nil
+	end
+	for _, record in profile.vehicleRecords do
+		if record.type == vehicleType then
+			return record
+		end
+	end
+	return nil
+end
+
+-- The record for this vehicle type, created (permanent random plate, legacy mods copied) if the player has none yet
+function DataService.ensureRecord(player: Player, vehicleType: string): VehicleRecord?
+	local profile = profiles[player]
+	if not profile then
+		return nil
+	end
+	local existing = DataService.recordForType(player, vehicleType)
+	if existing then
+		return existing
+	end
+	local mods: VehicleMods = {}
+	local old = profile.vehicleMods[vehicleType]
+	if old then
+		mods = { paint = old.paint, wheels = old.wheels, plate = old.plate }
+	end
+	local taken: { [string]: boolean } = {}
+	for _, record in profile.vehicleRecords do
+		taken[record.plate] = true
+	end
+	local plate = mods.plate or Registration.newPlate()
+	while taken[plate] do
+		plate = Registration.newPlate()
+	end
+	local id = HttpService:GenerateGUID(false)
+	local record: VehicleRecord = {
+		id = id,
+		type = vehicleType,
+		plate = plate,
+		mods = mods,
+		registration = "valid",
+		unpaidCamera = 0,
+		citations = {},
+	}
+	profile.vehicleRecords[id] = record
+	recordsChanged(player)
+	return record
+end
+
 function DataService.ownsVehicle(player: Player, vehicleId: string): boolean
 	local profile = profiles[player]
 	return profile ~= nil and profile.vehicles[vehicleId] == true
@@ -269,6 +401,7 @@ function DataService.giveVehicle(player: Player, vehicleId: string)
 	local profile = profiles[player]
 	if profile then
 		profile.vehicles[vehicleId] = true
+		DataService.ensureRecord(player, vehicleId)
 		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
 	end
 end
@@ -276,8 +409,14 @@ end
 -- Read-only view of a vehicle's Mod Shop choices (empty table = all stock)
 function DataService.getVehicleMods(player: Player, vehicleId: string): VehicleMods
 	local profile = profiles[player]
-	local mods = profile and profile.vehicleMods[vehicleId]
-	return mods or {}
+	if not profile then
+		return {}
+	end
+	local record = DataService.recordForType(player, vehicleId)
+	if record then
+		return record.mods
+	end
+	return profile.vehicleMods[vehicleId] or {} -- legacy, before the player had a record
 end
 
 function DataService.setVehicleMod(player: Player, vehicleId: string, field: "paint" | "wheels" | "plate", value: string?)
@@ -285,12 +424,16 @@ function DataService.setVehicleMod(player: Player, vehicleId: string, field: "pa
 	if not profile then
 		return
 	end
-	local mods = profile.vehicleMods[vehicleId]
-	if not mods then
-		mods = {}
-		profile.vehicleMods[vehicleId] = mods
+	-- Records are the source of truth (the old vehicleMods table is left as it was)
+	local record = DataService.ensureRecord(player, vehicleId)
+	if not record then
+		return
 	end
-	mods[field] = value
+	record.mods[field] = value
+	if field == "plate" and value ~= nil then
+		record.plate = value -- the worn plate; the record keeps its id, citations and registration
+		recordsChanged(player)
+	end
 end
 
 function DataService.ownedList(player: Player): string
@@ -351,6 +494,7 @@ function DataService.start()
 		profiles[player] = session.Data :: Profile
 		publish(player)
 		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
+		DataService.ensureRecord(player, "Sedan") -- the free starter car (new players have no migrated record)
 		for _, fn in loadedCallbacks do
 			task.spawn(fn, player, session.Data :: Profile)
 		end

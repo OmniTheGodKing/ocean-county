@@ -19,6 +19,7 @@
 --   :dmg name                 (last 10 damage log entries involving them)
 --   :money name               (with no amount: last 10 money log entries; with amount: gives cash)
 --   :flags                    (last 10 automatic suspicion flags; nothing is ever auto-punished)
+--   :camfine name amount      (TEST STUB: mails a camera fine to that player's spawned car; 3 unpaid = flagged, 5 = suspended)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -37,6 +38,8 @@ local JailService = require(script.Parent.JailService)
 local MedicalService = require(script.Parent.MedicalService)
 local ModerationService = require(script.Parent.ModerationService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local VehicleRecords = require(script.Parent.VehicleRecords)
+local VehicleService = require(script.Parent.VehicleService)
 local WeatherService = require(script.Parent.WeatherService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -305,6 +308,20 @@ local function run(admin: Player, message: string)
 	elseif command == "director" then
 		for _, line in EventDirector.status() do
 			notify:FireClient(admin, line, 8)
+		end
+	elseif command == "camfine" and need() then
+		-- :camfine name amount  (stub until real cameras exist; for testing registration thresholds)
+		local t = target :: Player
+		local amount = math.clamp(math.floor(tonumber(args[2]) or 0), 0, 10000)
+		local model = VehicleService.ownedBy(t)
+		if amount <= 0 then
+			notify:FireClient(admin, "Usage: :camfine name amount")
+		elseif not model then
+			notify:FireClient(admin, `{t.DisplayName} doesn't have a vehicle out.`)
+		elseif VehicleRecords.addCitation(model, { kind = "Camera test", fine = amount, mailed = true, at = os.time() }) then
+			notify:FireClient(admin, `Mailed a ${amount} camera fine to {t.DisplayName}.`)
+		else
+			notify:FireClient(admin, "That vehicle has no record (only personal cars do).")
 		end
 	elseif command == "announce" then
 		local text = table.concat(args, " ")

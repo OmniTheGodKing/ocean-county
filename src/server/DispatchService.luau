@@ -11,6 +11,7 @@ local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
+local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -292,14 +293,18 @@ local function onLookup(player: Player, query: unknown): { string }
 	if #query < 2 then
 		return { "Type a name or plate." }
 	end
-	-- Plate: vehicle, plate and registered owner name only. Nothing about the owner's wanted state or record.
+	-- Plate: vehicle, plate, registration status, unpaid camera count and registered owner name only.
+	-- That's vehicle info. Nothing about the owner's personal wanted state or record.
 	for _, model in game:GetService("CollectionService"):GetTagged("OCVehicle") do
 		if model:GetAttribute("Plate") == query then
 			ModerationService.logInteraction(player, `MDT plate {query}`, nil)
+			local record = VehicleRecords.recordOf(model)
 			return {
 				`PLATE: {query}`,
 				`VEHICLE: {model.Name}`,
 				`REGISTERED TO: {VehicleService.ownerNameOf(model) or "UNKNOWN"}`,
+				`REGISTRATION: {string.upper(if record then record.registration else "valid")}`,
+				`UNPAID CAMERA FINES: {if record then record.unpaidCamera else 0}`,
 			}
 		end
 	end
