@@ -23,7 +23,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Academy quiz + cert | static | 6c3dcb2 |
 | Bans to `Players:BanAsync`, admin action log | static | 7d1699a |
 | Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | static | 7e4782f |
-| Vehicle abstraction (A-Chassis ready) | todo | |
+| Vehicle abstraction (A-Chassis ready) | todo (models done, code-built chassis kept) | |
 | Road/spline system and terrain blockout | todo | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
 
@@ -79,6 +79,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 ### Phase 5-6
 - [x] Onboarding: path picker, auto-ticking checklist, F1 help with rights page, Controls.luau key list (save v12) (static)
 - [x] Car keys and lending, up to 3 holders, session-only (static)
+- [x] Vehicle models: 21 original Blender models, VehicleDressing loader with box-car fallback, agency liveries, GPD_Truck/OCSO_Truck (static; FBX import into Studio pending) b02554e 2af7aa2
 - [ ] Waiting on Studio tests: supply chains, used car market
 - [x] Investigations: scene evidence (footage, casings, witness), suspect links, BOLO from evidence, warrants from evidence links (static)
 - [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
