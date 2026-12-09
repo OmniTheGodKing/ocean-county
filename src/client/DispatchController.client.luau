@@ -334,6 +334,32 @@ local function newBolo()
 	boloReason.Text = ""
 end
 
+-- Incident evidence (collected items only) with a BOLO button for any getaway plate
+local evidenceRef = UI.textbox(mdtList, "Incident ref for evidence (blank = your call)")
+
+local function drawEvidence(reply: { [string]: any }?)
+	UI.clear(results)
+	if not reply or typeof(reply.evidence) ~= "table" then
+		UI.label(results, "MDT offline. Try again.", 14)
+		return
+	end
+	for _, line in reply.evidence :: { string } do
+		UI.label(results, line, 14, UI.TEXT).Font = Enum.Font.Code
+	end
+	local ref = reply.ref
+	if typeof(reply.plates) == "table" and typeof(ref) == "string" then
+		for _, plate in reply.plates :: { string } do
+			UI.button(results, `BOLO this plate ({plate})`, function()
+				local result = callAction("boloEvidencePlate", ref)
+				Toast.show(if result and typeof(result.text) == "string" then result.text else "MDT offline. Try again.")
+			end, UI.BAD)
+		end
+	end
+end
+
+UI.button(mdtList, "Incident evidence", function()
+	drawEvidence(callAction("incidentEvidence", evidenceRef.Text))
+end, UI.PANEL)
 UI.button(mdtList, "BOLOs (list)", showBolos, UI.PANEL)
 boloKindButtons.plate = UI.button(mdtList, "New BOLO: vehicle plate", function()
 	pickBoloKind("plate")

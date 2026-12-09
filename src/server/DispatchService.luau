@@ -9,6 +9,7 @@ local CustodyState = require(script.Parent.CustodyState)
 local Authorization = require(script.Parent.Authorization)
 local BoloService = require(script.Parent.BoloService)
 local DataService = require(script.Parent.DataService)
+local EvidenceService = require(script.Parent.EvidenceService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
@@ -282,7 +283,7 @@ end
 local NEED_GROUNDS = "You need grounds to run this person (a stop or detention)."
 
 -- Only called once the officer holds an "identity" grant on this person
-local function lookupPlayer(target: Player): { string }
+local function lookupPlayer(officer: Player, target: Player): { string }
 	local lines = { `NAME: {target.DisplayName} (@{target.Name})` }
 	local team = target.Team
 	table.insert(lines, `STATUS: {if team then team.Name else "Unknown"}`)
@@ -307,6 +308,10 @@ local function lookupPlayer(target: Player): { string }
 			table.insert(lines, `  {fmtTime(e.t)}  {e.text} (${e.amount})`)
 		end
 	end
+	-- Only lines for evidence this officer collected; nothing at all when there is no match
+	for _, line in EvidenceService.matchLines(officer, target) do
+		table.insert(lines, line)
+	end
 	return lines
 end
 
@@ -330,7 +335,7 @@ local function onLookup(player: Player, query: unknown): { string }
 			ModerationService.logInteraction(player, `MDT plate {query}`, nil)
 			local record = VehicleRecords.recordOf(model)
 			local bolo = BoloService.forPlate(query)
-			return {
+			local out = {
 				`PLATE: {query}`,
 				`VEHICLE: {model.Name}`,
 				`REGISTERED TO: {VehicleService.ownerNameOf(model) or "UNKNOWN"}`,
@@ -338,6 +343,12 @@ local function onLookup(player: Player, query: unknown): { string }
 				`UNPAID CAMERA FINES: {if record then record.unpaidCamera else 0}`,
 				`BOLO (vehicle only): {if bolo then bolo.reason else "none"}`,
 			}
+			-- Vehicle info only: shown to officers who collected the footage that named this plate
+			local linked = EvidenceService.plateLinkLine(player, query)
+			if linked then
+				table.insert(out, linked)
+			end
+			return out
 		end
 	end
 	-- Name (partial match on username or display name). Matching is only used to find who the officer
@@ -351,7 +362,7 @@ local function onLookup(player: Player, query: unknown): { string }
 	end
 	if match and Authorization.has(player, match, "identity") then
 		ModerationService.logInteraction(player, `MDT person lookup (granted): {query}`, match)
-		return lookupPlayer(match)
+		return lookupPlayer(player, match)
 	end
 	ModerationService.logInteraction(player, `MDT person lookup (refused): {query}`, match)
 	return { NEED_GROUNDS }

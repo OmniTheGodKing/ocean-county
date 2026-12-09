@@ -62,6 +62,15 @@ function Grounds.forDetention(officer: Player, target: Player): (boolean, Reason
 			return true, "incident"
 		end
 	end
+	-- Evidence-linked: the officer collected evidence that points at this person, was shown the match on
+	-- the MDT, and holds an identity grant. A link alone is never grounds (no auto-detention).
+	if Authorization.has(officer, target, "identity") then
+		for _, open in IncidentService.active() do
+			if open.audience == "police" and IncidentService.suspectLinkKnown(open, officer, target) then
+				return true, "incident"
+			end
+		end
+	end
 	if TrafficService.droveSuspendedRecently(target) then
 		return true, "suspended"
 	end

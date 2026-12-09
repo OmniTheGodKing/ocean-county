@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-09
+- Investigations: robberies and shootings leave evidence (store footage, shell casings, witnesses) that officers can collect to identify suspects and get warrants.
 - Traffic lights at the main Greenville intersections. They flash red when the power's out. Officers who see you run a red can pull you over.
 - Rain and snow make roads a little slicker, and crashes happen more often in bad weather.
 - New players get a welcome card and a short checklist for their path. Press F1 for help, including a page on your rights.

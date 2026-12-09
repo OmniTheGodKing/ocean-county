@@ -6,7 +6,8 @@
 -- vehicle only; it says nothing about the owner. A BOLO never grants grounds (Grounds does not read it).
 --
 -- A warrant request is only approved when the officer is assigned to a live robbery / assault / pursuit
--- incident whose subject is the target, and already holds an identity grant on the target. No warrants
+-- incident whose subject is the target (or the officer's own collected evidence links the target and the MDT
+-- already showed them that match), and already holds an identity grant on the target. No warrants
 -- from thin air. Refusals use one text so they reveal nothing about hidden state.
 --
 -- CrimeService is not required here (it would loop through Grounds and TrafficService); Main hands in
@@ -17,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Authorization = require(script.Parent.Authorization)
+local EvidenceService = require(script.Parent.EvidenceService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
@@ -227,8 +229,11 @@ local function requestWarrant(player: Player, query: unknown, ref: unknown): { [
 	local incident: IncidentService.Incident? = nil
 	if target and target ~= player and not Util.isLaw(target) and Authorization.has(player, target, "identity") then
 		for _, candidate in IncidentService.active() do
-			if candidate.units[player] and candidate.audience == "police" and (ref == nil or ref == "" or string.upper(ref :: string) == candidate.ref) then
-				if candidate.subject == target and WARRANT_CATEGORIES[candidate.category] then
+			if candidate.audience == "police" and (ref == nil or ref == "" or string.upper(ref :: string) == candidate.ref) then
+				-- Either the officer is on the call about this person, or the officer's own evidence links
+				-- them and the MDT already showed that match (suspectLinkKnown). No oracle either way.
+				local bySubject = candidate.units[player] ~= nil and candidate.subject == target
+				if (bySubject or IncidentService.suspectLinkKnown(candidate, player, target)) and WARRANT_CATEGORIES[candidate.category] then
 					incident = candidate
 					approved = true
 					break
@@ -246,6 +251,24 @@ local function requestWarrant(player: Player, query: unknown, ref: unknown): { [
 	return reply(player, true, `Warrant issued for {target.DisplayName} ({incident.ref}).`)
 end
 
+-- Evidence shown on the MDT incident view (collected items only; never suspects)
+local function incidentEvidence(player: Player, ref: unknown): { [string]: any }
+	local view = EvidenceService.viewFor(player, if typeof(ref) == "string" then ref else nil)
+	local r = reply(player, true, "")
+	r.evidence = view.lines
+	r.plates = view.plates
+	r.ref = view.ref
+	return r
+end
+
+local function boloEvidencePlate(player: Player, ref: unknown): { [string]: any }
+	local plate = if typeof(ref) == "string" then EvidenceService.plateForRef(ref) else nil
+	if not plate then
+		return reply(player, false, "Nothing to BOLO.")
+	end
+	return createBolo(player, "plate", plate, `Getaway vehicle {string.upper(ref :: string)}`)
+end
+
 local function onAction(player: Player, action: unknown, a: unknown, b: unknown, c: unknown): { [string]: any }
 	if not Util.isLaw(player) then
 		return { ok = false, text = "Access denied.", bolos = {} }
@@ -261,6 +284,10 @@ local function onAction(player: Player, action: unknown, a: unknown, b: unknown,
 		return cancelBolo(player, a)
 	elseif action == "requestWarrant" then
 		return requestWarrant(player, a, b)
+	elseif action == "incidentEvidence" then
+		return incidentEvidence(player, a)
+	elseif action == "boloEvidencePlate" then
+		return boloEvidencePlate(player, a)
 	end
 	return reply(player, false, "Unknown action.")
 end

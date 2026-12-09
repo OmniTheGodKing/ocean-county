@@ -80,6 +80,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Onboarding: path picker, auto-ticking checklist, F1 help with rights page, Controls.luau key list (save v12) (static)
 - [x] Car keys and lending, up to 3 holders, session-only (static)
 - [ ] Waiting on Studio tests: supply chains, used car market
+- [x] Investigations: scene evidence (footage, casings, witness), suspect links, BOLO from evidence, warrants from evidence links (static)
 - [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 
 ## Post-launch

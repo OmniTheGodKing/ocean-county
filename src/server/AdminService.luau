@@ -24,6 +24,7 @@
 --   :camfine name amount      (TEST STUB: mails a camera fine to that player's spawned car; 3 unpaid = flagged, 5 = suspended)
 --   :speed                    (toggle a readout of your own car's speed vs the limit, a toast every 2s)
 --   :signals                  (each traffic signal intersection's current state; flashing red during an outage)
+--   :evidence [name]          (spawn test evidence at your position for a fake incident; the named player is the culprit, default you)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -36,6 +37,7 @@ local BodyCamService = require(script.Parent.BodyCamService)
 local CollisionService = require(script.Parent.CollisionService)
 local DataService = require(script.Parent.DataService)
 local EventDirector = require(script.Parent.EventDirector)
+local EvidenceService = require(script.Parent.EvidenceService)
 local FireService = require(script.Parent.FireService)
 local CrimeService = require(script.Parent.CrimeService)
 local JailService = require(script.Parent.JailService)
@@ -361,6 +363,9 @@ local function run(admin: Player, message: string)
 		for _, line in SignalService.describe() do
 			notify:FireClient(admin, line, 8)
 		end
+	elseif command == "evidence" then
+		local ref = EvidenceService.spawnTest(admin, target or admin)
+		notify:FireClient(admin, if ref then `Test evidence spawned for {ref}.` else "Couldn't spawn evidence (no character).")
 	elseif command == "announce" then
 		local text = table.concat(args, " ")
 		for _, p in Players:GetPlayers() do

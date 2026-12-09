@@ -41,6 +41,10 @@ export type Incident = {
 	generatorId: string?, -- set when the event director (or a generator) produced it
 	origin: Origin, -- report (player 911/panic), automated, officer (self-started), service (service request)
 	sceneId: string?, -- shared scene this incident belongs to (composite events like a collision)
+	-- Investigation state (EvidenceService). SERVER ONLY: never put these in a view or an attribute.
+	suspects: { [number]: boolean }, -- userIds that collected evidence points at
+	evidenceBy: { [number]: boolean }, -- law userIds who collected evidence for this incident
+	linkSeen: { [string]: boolean }, -- "officerId:targetId": the officer was shown the evidence match
 }
 
 export type CreateArgs = {
@@ -124,6 +128,9 @@ function IncidentService.create(args: CreateArgs): Incident
 		generatorId = args.generatorId,
 		origin = args.origin or deriveOrigin(args),
 		sceneId = args.sceneId,
+		suspects = {},
+		evidenceBy = {},
+		linkSeen = {},
 	}
 	nextId += 1
 	table.insert(incidents, 1, incident)
@@ -249,6 +256,14 @@ function IncidentService.findBySubject(subject: Player, category: string): Incid
 		end
 	end
 	return nil
+end
+
+-- True when this officer collected evidence for the incident that links the target AND was shown the
+-- match (MDT person line), so using it as grounds or for a warrant reveals nothing they didn't know.
+function IncidentService.suspectLinkKnown(incident: Incident, officer: Player, target: Player): boolean
+	return incident.suspects[target.UserId] == true
+		and incident.evidenceBy[officer.UserId] == true
+		and incident.linkSeen[`{officer.UserId}:{target.UserId}`] == true
 end
 
 -- True the first time a player claims a reward for an incident, false after that.

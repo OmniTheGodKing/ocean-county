@@ -13,6 +13,7 @@ local CuffService = require(script.Parent.CuffService)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local EvidenceService = require(script.Parent.EvidenceService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local ModerationService = require(script.Parent.ModerationService)
@@ -144,6 +145,21 @@ function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	-- Shooting people makes civilians wanted
 	if attacker and not isLaw(attacker) then
 		CrimeService.makeWanted(attacker, "Assault with a deadly weapon", Crime.ASSAULT_LEVEL)
+		-- Someone shot down: a police call and scene evidence. No subject on the incident, so the victim
+		-- can never read as a suspect; the shooter is only recorded server-side as evidence (casings).
+		local attackerRoot = Util.rootOf(attacker)
+		if victim:GetAttribute("Downed") and attackerRoot then
+			local incident = DispatchService.open({
+				audience = "police",
+				category = "assault",
+				priority = 1,
+				text = "Shots fired, person down",
+				position = attackerRoot.Position,
+				caller = "Witness",
+				origin = "report",
+			})
+			EvidenceService.onAssault(attacker, incident, attackerRoot.Position)
+		end
 	end
 end
 
