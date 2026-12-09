@@ -1,0 +1,26 @@
+{
+ "name": "Calder Sentinel PPV",
+ "length": 15.735,
+ "width": 6.059,
+ "height": 5.676,
+ "frontAxleZ": -4.515,
+ "rearAxleZ": 4.515,
+ "trackHalf": 2.559,
+ "wheelRadius": 1.176,
+ "wheelWidth": 0.824,
+ "frontZ": -7.368,
+ "rearZ": 8.368,
+ "seatRowsZ": [
+  0.132,
+  3.074
+ ],
+ "dualRear": false,
+ "roofY": 5.574,
+ "lightbarZ": 1.603,
+ "liveries": [
+  "bw",
+  "stripe",
+  "slick"
+ ],
+ "tris": 1974
+}

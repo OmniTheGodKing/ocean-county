@@ -1,0 +1,79 @@
+# Vehicle models
+
+Every vehicle is an original low-poly model built by code in Blender, then imported into Studio once. Real police and civilian vehicles are the reference for size and silhouette only. No real brand names, badges, logos or signature grille shapes.
+
+## Pipeline
+1. Specs: `tools/blender/vehicles/<model_id>.py`, one per model, using the `Vehicle` API in `tools/blender/ocv.py`. Units are meters off the spec sheet.
+2. Build (headless, safe to run several at once):
+   ```
+   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python tools/blender/build.py -- <model_id ...|all> [--no-render] [--combined] [--luau]
+   ```
+3. Outputs: `assets/vehicles/fbx/<id>.fbx`, `assets/vehicles/previews/<id>.png`, `assets/vehicles/meta/<id>.json`. `--luau` regenerates `src/shared/VehicleModels.luau` (chassis numbers the server uses). `--combined` writes `assets/vehicles/OceanCountyVehicles.fbx` with everything.
+4. Import (Kendrick, once per model or once for the combined file): Studio > Avatar tab > Import 3D (or File > Import 3D). Set file dimensions to **Studs**, keep "Import as Model". Drag each imported model into `ServerStorage > VehicleModels` (make the folder if it's missing). Model name must stay the model id (e.g. `calder_sentinel`). Save the place.
+5. Until a model is imported the game uses the old code-built boxes, so nothing breaks.
+
+Scale is 0.34 m per stud. Origin is the wheelbase midpoint, ground at 0, front toward -Z in Roblox.
+
+## Parts (one mesh per role, the name is what the server reads)
+| Part | What the server does |
+| --- | --- |
+| `Paint` | config color, Mod Shop paint |
+| `Livery_<name>` | kept only if the config's `livery` matches, colored with the config accent |
+| `Glass`, `Trim`, `Chrome`, `Interior` | fixed colors and materials |
+| `HeadLight`, `TailLight`, `LightWhite`, `LightAmber` | always-on neon |
+| `LightRed`, `LightBlue` | emergency lights, flash in alternation (existing VehicleController code) |
+| `DecalDoorL`, `DecalDoorR`, `DecalHood`, `DecalRear` | invisible, server writes livery text there |
+| `Wheel`, `WheelRim` | cloned onto each physics wheel; Mod Shop wheels recolor the rim |
+| `MarkFront`, `MarkRear` | alignment markers, removed on spawn |
+
+## Liveries
+- `bw`: accent doors and hood (black-and-white)
+- `stripe`: body color with a side band in accent
+- `twotone`: accent on the upper body (highway patrol black and silver)
+- `slick`: no livery parts, unmarked
+- Vehicle-specific ones are fine (`taxi`, `lifeguard`, `chevron` on plow trucks)
+
+## Roster
+| Model id | Name | Reference | Used by (config id) | Liveries |
+| --- | --- | --- | --- | --- |
+| `calder_sentinel` | Calder Sentinel PPV | Chevy Tahoe PPV | GPD_SUV, OCSO_SUV | bw, stripe, slick |
+| `forge_vanguard` | Forge Vanguard Utility | Ford PI Utility | CSHP_SUV | bw, stripe, twotone, slick |
+| `danton_striker` | Danton Striker Pursuit | Dodge Charger Pursuit | GPD_Sedan, CSHP_Interceptor, SBI_Unmarked | bw, stripe, twotone, slick |
+| `forge_marshal` | Forge Marshal | Crown Vic P71 | OCSO_Sedan | bw, stripe, slick |
+| `calder_ridgeback` | Calder Ridgeback 1500 PPV | Silverado 1500 PPV | GPD_Truck (new) | bw, stripe, slick |
+| `granite_2500` | Granite 2500 HD | Ram 2500 crew cab | OCSO_Truck (new) | bw, stripe, slick |
+| `forge_trailhead` | Forge Trailhead | Bronco Sport | SUV (civilian), lifeguard later | lifeguard |
+| `forge_volt` | Forge Volt-E | Mustang Mach-E | model only (community policing) | stripe, slick |
+| `ironclad_bastion` | Ironclad Bastion | Lenco BearCat | model only (SWAT, no team yet) | slick |
+| `brenner_rtp` | Brenner RT-P | BMW R1250RT-P | model only (needs bike physics) | police |
+| `keystone_guardian` | Keystone Guardian Pumper | custom fire pumper | OCFD_Engine | stripe |
+| `forge_medix` | Forge Medix Type III | E-450 ambulance | OCEMS_Ambulance | stripe |
+| `cityline_40` | Cityline 40 | 40 ft transit bus | Bus | stripe |
+| `forge_workline` | Forge Workline 26 | 26 ft box truck | BoxTruck | none |
+| `granite_rollback` | Granite 5500 Rollback | rollback tow truck | TowTruck | stripe |
+| `granite_plow` | Granite 7400 Plow | dump truck with plow | PlowTruck | chevron |
+| `kaido_arc` | Kaido Arc | compact sedan | EconomySedan | none |
+| `kaido_meridian` | Kaido Meridian | midsize sedan | Sedan, FamilySedan, Taxi | taxi |
+| `valen_executive` | Valen Executive | luxury sedan | LuxurySedan | none |
+| `forge_bolt` | Forge Bolt GT | sports coupe | Sports | stripes |
+| `forge_hauler` | Forge Hauler 150 | full-size pickup | Pickup | none |
+
+Fictional brands: Calder (Chevy-like), Forge (Ford-like), Danton (Dodge-like), Granite (Ram-like), Brenner (BMW-like), Ironclad (armored), Keystone (fire apparatus), Kaido (Japanese compacts), Valen (luxury), Cityline (transit).
+
+## Agency looks (config colors)
+| Agency | Look |
+| --- | --- |
+| GPD | white, navy side band (`stripe`), POLICE on the doors |
+| OCSO | black-and-white (`bw`), gold SHERIFF and star on the doors |
+| CSHP | black lower, silver upper (`twotone`), STATE TROOPER |
+| SBI | dark grey `slick`, grille and deck lights only |
+| OCFD | red with a white band, FIRE RESCUE |
+| OCEMS | white with an orange band, AMBULANCE |
+
+## Rules for spec authors
+- Real dimensions from the reference sheet. `front_overhang` = front bumper to front axle.
+- Keep livery bands and door panels clear of the wheel arches (axle x plus or minus tire radius + 0.1 m), or above the arch tops. Liveries aren't cut by the arches.
+- Emergency lights go in `LightRed` / `LightBlue` only. Amber beacons and takedowns use `LightAmber` / `LightWhite` (static).
+- Under 6,000 tris per vehicle, under 9,000 per part.
+- Read the preview PNG and iterate until the vehicle reads at a glance from the three-quarter view.
+- Don't edit `ocv.py` or `build.py`; write local helper functions in the spec file and report anything the library should grow.
