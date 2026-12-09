@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Charges = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Charges"))
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local UI = require(script.Parent:WaitForChild("UI"))
 
 local jailAction = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("JailAction") :: RemoteEvent
 
@@ -57,13 +58,14 @@ local timerPad = Instance.new("UIPadding")
 timerPad.PaddingLeft = UDim.new(0, 18)
 timerPad.PaddingRight = UDim.new(0, 18)
 timerPad.Parent = timer
+UI.fitWidth(timer)
 
 -- Book button -------------------------------------------------------------
 
 local bookButton = Instance.new("TextButton")
 bookButton.AnchorPoint = Vector2.new(0.5, 1)
 bookButton.Position = UDim2.new(0.5, 0, 1, -130)
-bookButton.Size = UDim2.fromOffset(240, 40)
+bookButton.Size = UDim2.fromOffset(240, 44)
 bookButton.BackgroundColor3 = ACCENT
 bookButton.TextColor3 = TEXT
 bookButton.Font = Enum.Font.GothamBold
@@ -90,6 +92,7 @@ menuPad.PaddingBottom = UDim.new(0, 16)
 menuPad.PaddingLeft = UDim.new(0, 16)
 menuPad.PaddingRight = UDim.new(0, 16)
 menuPad.Parent = menu
+UI.fitWidth(menu)
 
 local menuLayout = Instance.new("UIListLayout")
 menuLayout.Padding = UDim.new(0, 6)
@@ -131,17 +134,45 @@ local function refreshTotal()
 	end
 end
 
+-- The charges scroll, so a long list still leaves room for the title and the Book / Cancel row
+local chargeScroll = Instance.new("ScrollingFrame")
+chargeScroll.LayoutOrder = 11
+chargeScroll.Size = UDim2.new(1, 0, 0, 200)
+chargeScroll.BackgroundTransparency = 1
+chargeScroll.BorderSizePixel = 0
+chargeScroll.CanvasSize = UDim2.new()
+chargeScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+chargeScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+chargeScroll.ScrollBarThickness = 4
+chargeScroll.Parent = menu
+local chargeLayout = Instance.new("UIListLayout")
+chargeLayout.Padding = UDim.new(0, 6)
+chargeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+chargeLayout.Parent = chargeScroll
+
+local function fitCharges()
+	local space = gui.AbsoluteSize
+	if space.Y < 100 then
+		space = workspace.CurrentCamera.ViewportSize
+	end
+	local chrome = 32 + 28 + 24 + 44 + 18 -- padding, title, total, buttons, gaps
+	local room = math.max(space.Y - 16 - chrome, 80)
+	chargeScroll.Size = UDim2.new(1, 0, 0, math.min(chargeLayout.AbsoluteContentSize.Y, room))
+end
+chargeLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCharges)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCharges)
+
 for index, charge in Charges.list do
 	local button = Instance.new("TextButton")
 	button.LayoutOrder = 10 + index
-	button.Size = UDim2.new(1, 0, 0, 30)
+	button.Size = UDim2.new(1, 0, 0, 36)
 	button.BackgroundColor3 = DARK
 	button.TextColor3 = TEXT
 	button.Font = Enum.Font.Gotham
 	button.TextSize = 14
 	button.TextXAlignment = Enum.TextXAlignment.Left
 	button.Text = `   {charge.name}   ({formatTime(charge.seconds)})`
-	button.Parent = menu
+	button.Parent = chargeScroll
 	corner(button, 6)
 	chargeButtons[charge.id] = button
 	button.Activated:Connect(function()
@@ -152,7 +183,7 @@ end
 
 local actions = Instance.new("Frame")
 actions.LayoutOrder = 1000
-actions.Size = UDim2.new(1, 0, 0, 38)
+actions.Size = UDim2.new(1, 0, 0, 44)
 actions.BackgroundTransparency = 1
 actions.Parent = menu
 

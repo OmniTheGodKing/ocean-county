@@ -44,7 +44,7 @@ categoryBox.AutomaticSize = Enum.AutomaticSize.Y
 categoryBox.BackgroundTransparency = 1
 categoryBox.Parent = list
 local grid = Instance.new("UIGridLayout")
-grid.CellSize = UDim2.new(0.333, -4, 0, 30)
+grid.CellSize = UDim2.new(0.333, -4, 0, 40)
 grid.CellPadding = UDim2.fromOffset(4, 4)
 grid.SortOrder = Enum.SortOrder.LayoutOrder
 grid.Parent = categoryBox
@@ -71,7 +71,8 @@ for i, name in CATEGORIES do
 	b.Text = name
 	b.TextColor3 = UI.TEXT
 	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 12
+	b.TextSize = 14
+	b.TextWrapped = true
 	b.Parent = categoryBox
 	UI.corner(b, 6)
 	b.Activated:Connect(function()

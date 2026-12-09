@@ -8,6 +8,7 @@ local Toast = {}
 
 local label: TextLabel? = nil
 local showId = 0
+local limit: UISizeConstraint? = nil
 
 local function getLabel(): TextLabel
 	if label and label.Parent then
@@ -23,7 +24,8 @@ local function getLabel(): TextLabel
 	l.AnchorPoint = Vector2.new(0.5, 0)
 	l.Position = UDim2.new(0.5, 0, 0, 12)
 	l.Size = UDim2.fromOffset(0, 36)
-	l.AutomaticSize = Enum.AutomaticSize.X
+	l.AutomaticSize = Enum.AutomaticSize.XY
+	l.TextWrapped = true
 	l.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
 	l.TextColor3 = Color3.fromRGB(235, 238, 245)
 	l.Font = Enum.Font.GothamMedium
@@ -34,11 +36,17 @@ local function getLabel(): TextLabel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 16)
 	pad.PaddingRight = UDim.new(0, 16)
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
 	pad.Parent = l
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, 8)
 	c.Parent = l
 
+	local constraint = Instance.new("UISizeConstraint")
+	limit = constraint
+	constraint.MinSize = Vector2.new(0, 36)
+	constraint.Parent = l
 	label = l
 	return l
 end
@@ -48,6 +56,9 @@ function Toast.show(text: string, duration: number?)
 	showId += 1
 	local myId = showId
 	l.Text = text
+	if limit then
+		limit.MaxSize = Vector2.new(math.max(workspace.CurrentCamera.ViewportSize.X - 24, 200), math.huge)
+	end
 	l.BackgroundTransparency = 0.1
 	l.TextTransparency = 0
 	l.Visible = true

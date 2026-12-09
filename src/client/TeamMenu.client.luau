@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local UI = require(script.Parent:WaitForChild("UI"))
 local chooseTeam = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ChooseTeam") :: RemoteFunction
 
 local player = Players.LocalPlayer
@@ -49,12 +50,17 @@ backdrop.BackgroundColor3 = DARK
 backdrop.BackgroundTransparency = 0.25
 backdrop.Parent = gui
 
-local panel = Instance.new("Frame")
+-- Scrolls when there are more teams than the screen has room for (phones)
+local panel = Instance.new("ScrollingFrame")
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
-panel.Size = UDim2.new(0, 420, 0, 0)
-panel.AutomaticSize = Enum.AutomaticSize.Y
+panel.Size = UDim2.new(0, 420, 0, 400)
 panel.BackgroundColor3 = PANEL
+panel.BorderSizePixel = 0
+panel.CanvasSize = UDim2.new()
+panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+panel.ScrollingDirection = Enum.ScrollingDirection.Y
+panel.ScrollBarThickness = 4
 panel.Parent = backdrop
 corner(panel, 12)
 
@@ -69,6 +75,18 @@ local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 10)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = panel
+
+-- Height follows the content, capped to the screen; width never wider than the screen
+local function fitPanel()
+	local space = gui.AbsoluteSize
+	if space.X < 100 or space.Y < 100 then
+		space = workspace.CurrentCamera.ViewportSize
+	end
+	local wanted = layout.AbsoluteContentSize.Y + 40
+	panel.Size = UDim2.fromOffset(math.max(math.min(420, space.X - 16), 200), math.min(wanted, space.Y - 16))
+end
+layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitPanel)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
 
 local title = label(panel, "Ocean County", 28, TEXT, Enum.Font.GothamBold)
 title.LayoutOrder = 1
@@ -102,6 +120,7 @@ openButton.TextSize = 14
 openButton.Font = Enum.Font.GothamMedium
 openButton.Parent = gui
 corner(openButton, 8)
+UI.dockInBar(openButton, 40) -- phones: joins the Menu grid instead of sitting under the thumbstick
 
 local busy = false
 
@@ -125,7 +144,7 @@ for index, config in TeamConfig.list do
 
 	local button = Instance.new("TextButton")
 	button.LayoutOrder = 10 + index
-	button.Size = UDim2.new(1, 0, 0, 64)
+	button.Size = UDim2.new(1, 0, 0, 68)
 	button.BackgroundColor3 = DARK
 	button.AutoButtonColor = true
 	button.Text = ""
@@ -141,15 +160,15 @@ for index, config in TeamConfig.list do
 
 	local text = Instance.new("Frame")
 	text.BackgroundTransparency = 1
-	text.Position = UDim2.new(0, 18, 0, 10)
-	text.Size = UDim2.new(1, -28, 1, -20)
+	text.Position = UDim2.new(0, 18, 0, 8)
+	text.Size = UDim2.new(1, -28, 1, -16)
 	text.Parent = button
 	local textLayout = Instance.new("UIListLayout")
 	textLayout.Padding = UDim.new(0, 2)
 	textLayout.Parent = text
 
 	label(text, config.name, 17, TEXT, Enum.Font.GothamBold)
-	label(text, config.description, 13, MUTED, Enum.Font.Gotham)
+	label(text, config.description, 14, MUTED, Enum.Font.Gotham)
 
 	button.Activated:Connect(function()
 		if busy then

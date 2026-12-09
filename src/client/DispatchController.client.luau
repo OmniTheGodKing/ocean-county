@@ -212,19 +212,140 @@ end)
 
 -- Buttons and keys -------------------------------------------------------------------
 
-local bar = Instance.new("Frame")
-bar.Name = "ActionBar" -- RadioController adds its button here too
-bar.AnchorPoint = Vector2.new(0, 1)
-bar.Position = UDim2.new(0, 312, 1, -16)
-bar.Size = UDim2.fromOffset(640, 36)
+-- Other scripts parent their buttons to "ActionBar" (Radio, Academy, Stop, Tag, Cam, Home, Report...)
+-- and just set Size / LayoutOrder / Visible. Here it has two looks:
+--   desktop: a horizontal row along the bottom (buttons keep their own size)
+--   compact (phone, or a window under 900px wide): hidden until the "Menu" button is tapped, then
+--   a grid panel above that button. The grid sets every cell to the same size (at least 44px tall).
+local bar = Instance.new("ScrollingFrame")
+bar.Name = "ActionBar"
+bar.BackgroundColor3 = UI.PANEL
 bar.BackgroundTransparency = 1
+bar.BorderSizePixel = 0
+bar.CanvasSize = UDim2.new()
+bar.ScrollBarThickness = 0
 bar.Parent = gui
+UI.corner(bar, 10)
+
+local barPad = Instance.new("UIPadding")
+barPad.Parent = bar
+
 local barLayout = Instance.new("UIListLayout")
 barLayout.FillDirection = Enum.FillDirection.Horizontal
+barLayout.SortOrder = Enum.SortOrder.LayoutOrder
 barLayout.Padding = UDim.new(0, 8)
 barLayout.Parent = bar
 
-local function barButton(text: string, color: Color3, callback: () -> ()): TextButton
+local barGrid = Instance.new("UIGridLayout")
+barGrid.SortOrder = Enum.SortOrder.LayoutOrder
+barGrid.CellPadding = UDim2.fromOffset(6, 6)
+barGrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+-- parented only while compact
+
+local menuButton = Instance.new("TextButton")
+menuButton.Name = "MenuToggle"
+menuButton.AnchorPoint = Vector2.new(0.5, 1)
+menuButton.Position = UDim2.new(0.5, 0, 1, -8)
+menuButton.Size = UDim2.fromOffset(104, 44)
+menuButton.BackgroundColor3 = UI.ACCENT
+menuButton.Text = "Menu"
+menuButton.TextColor3 = UI.TEXT
+menuButton.Font = Enum.Font.GothamBold
+menuButton.TextSize = 16
+menuButton.Visible = false
+menuButton.Parent = gui
+UI.corner(menuButton)
+
+local menuOpen = false
+
+local MENU_BUTTON_SPACE = 60 -- menu button height plus gaps
+
+local function layoutBar()
+	if not UI.isCompact() then
+		bar.AnchorPoint = Vector2.new(0, 1)
+		bar.Position = UDim2.new(0, 312, 1, -16)
+		bar.Size = UDim2.new(1, -328, 0, 36)
+		return
+	end
+	local space = gui.AbsoluteSize
+	if space.X < 100 or space.Y < 100 then
+		space = (workspace.CurrentCamera :: Camera).ViewportSize
+	end
+	local panelWidth = math.min(space.X - 16, 520)
+	local inner = panelWidth - 16
+	local columns = math.clamp(math.floor((inner + 6) / 110), 2, 4)
+	local cellWidth = math.floor((inner - 6 * (columns - 1)) / columns)
+	barGrid.CellSize = UDim2.fromOffset(cellWidth, 44)
+	local height = math.min(barGrid.AbsoluteContentSize.Y + 16, space.Y - MENU_BUTTON_SPACE - 8)
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.new(0.5, 0, 1, -MENU_BUTTON_SPACE)
+	bar.Size = UDim2.fromOffset(panelWidth, math.max(height, 60))
+end
+
+local function applyBarMode()
+	local compact = UI.isCompact()
+	if compact then
+		barLayout.Parent = nil
+		barGrid.Parent = bar
+		bar.BackgroundTransparency = 0.05
+		bar.ScrollingDirection = Enum.ScrollingDirection.Y
+		bar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		bar.ScrollBarThickness = 4
+		bar.Visible = menuOpen
+		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+			(barPad :: any)[side] = UDim.new(0, 8)
+		end
+	else
+		barGrid.Parent = nil
+		barLayout.Parent = bar
+		bar.BackgroundTransparency = 1
+		bar.ScrollingDirection = Enum.ScrollingDirection.X
+		bar.AutomaticCanvasSize = Enum.AutomaticSize.X
+		bar.ScrollBarThickness = 0
+		bar.Visible = true
+		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+			(barPad :: any)[side] = UDim.new(0, 0)
+		end
+	end
+	menuButton.Text = if menuOpen then "Close" else "Menu"
+	layoutBar()
+end
+
+local function setMenuOpen(open: boolean)
+	menuOpen = open
+	applyBarMode()
+end
+
+menuButton.Activated:Connect(function()
+	setMenuOpen(not menuOpen)
+end)
+
+-- Buttons other scripts add: wrap long labels, and close the menu after a tap so whatever
+-- the button opened isn't hidden behind the grid
+local hookedButtons: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function hookBarChild(child: Instance)
+	if child:IsA("TextButton") and not hookedButtons[child] then
+		hookedButtons[child] = true
+		child.TextWrapped = true
+		child.Activated:Connect(function()
+			if UI.isCompact() and menuOpen then
+				setMenuOpen(false)
+			end
+		end)
+	end
+end
+for _, child in bar:GetChildren() do
+	hookBarChild(child)
+end
+bar.ChildAdded:Connect(hookBarChild)
+
+barGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(layoutBar)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBar)
+UI.onViewportChanged(layoutBar)
+UI.onCompactChanged(applyBarMode)
+applyBarMode()
+
+local function barButton(text: string, color: Color3, order: number, callback: () -> ()): TextButton
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.fromOffset(100, 36)
 	b.BackgroundColor3 = color
@@ -232,6 +353,7 @@ local function barButton(text: string, color: Color3, callback: () -> ()): TextB
 	b.TextColor3 = UI.TEXT
 	b.Font = Enum.Font.GothamMedium
 	b.TextSize = 14
+	b.LayoutOrder = order
 	b.Parent = bar
 	UI.corner(b)
 	b.Activated:Connect(callback)
@@ -245,16 +367,16 @@ local function toggle(frame: Frame, onOpen: (() -> ())?)
 	end
 end
 
-local b911 = barButton("911 (N)", UI.BAD, function()
+local b911 = barButton("911 (N)", UI.BAD, 1, function()
 	toggle(callMenu)
 end)
-local bCalls = barButton("Calls (C)", UI.PANEL, function()
+local bCalls = barButton("Calls (C)", UI.PANEL, 2, function()
 	toggle(board, refreshBoard)
 end)
-local bMdt = barButton("MDT (J)", UI.PANEL, function()
+local bMdt = barButton("MDT (J)", UI.PANEL, 3, function()
 	toggle(mdt)
 end)
-local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), function()
+local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), 4, function()
 	dispatchAction:FireServer("panic")
 	Toast.show("Panic button pressed. Units notified.")
 end)
@@ -285,6 +407,7 @@ task.spawn(function()
 		bCalls.Visible = alive and isResponder()
 		bMdt.Visible = alive and isLaw()
 		bPanic.Visible = alive and isLaw()
+		menuButton.Visible = alive and UI.isCompact()
 
 		local target: CallInfo? = nil
 		for _, c in calls do

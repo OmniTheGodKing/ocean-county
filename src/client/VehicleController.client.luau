@@ -51,23 +51,50 @@ hint.Size = UDim2.fromOffset(170, 22)
 hint.BackgroundTransparency = 1
 hint.TextColor3 = UI.MUTED
 hint.Font = Enum.Font.Gotham
-hint.TextSize = 13
+hint.TextSize = 14
 hint.TextXAlignment = Enum.TextXAlignment.Right
 hint.Text = "L lights   H siren"
 hint.Visible = false
 hint.Parent = gui
 
+local currentCar: () -> (VehicleSeat?, Model?)
+
+-- Lights / siren buttons next to the speedometer (police cars only). The keys still work.
+local function carButton(text: string, action: string): TextButton
+	local b = Instance.new("TextButton")
+	b.AnchorPoint = Vector2.new(1, 1)
+	b.Size = UDim2.fromOffset(64, 44)
+	b.BackgroundColor3 = UI.DARK
+	b.BackgroundTransparency = 0.2
+	b.Text = text
+	b.TextColor3 = UI.TEXT
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.Visible = false
+	b.Parent = gui
+	UI.corner(b)
+	b.Activated:Connect(function()
+		local _, car = currentCar()
+		if car and car:GetAttribute("Police") then
+			vehicleAction:FireServer(action)
+		end
+	end)
+	return b
+end
+local lightsButton = carButton("Lights", "lights")
+local sirenButton = carButton("Siren", "siren")
+
 -- Fuel bar and health line (only for cars with Fuel / Health attributes)
 local care = Instance.new("Frame")
 care.AnchorPoint = Vector2.new(1, 1)
 care.Position = UDim2.new(1, -20, 1, -106)
-care.Size = UDim2.fromOffset(170, 40)
+care.Size = UDim2.fromOffset(200, 44)
 care.BackgroundTransparency = 1
 care.Visible = false
 care.Parent = gui
 
 local fuelBack = Instance.new("Frame")
-fuelBack.Size = UDim2.new(1, 0, 0, 14)
+fuelBack.Size = UDim2.new(1, 0, 0, 18)
 fuelBack.BackgroundColor3 = UI.DARK
 fuelBack.BackgroundTransparency = 0.2
 fuelBack.Parent = care
@@ -85,19 +112,41 @@ fuelText.Size = UDim2.fromScale(1, 1)
 fuelText.BackgroundTransparency = 1
 fuelText.TextColor3 = UI.TEXT
 fuelText.Font = Enum.Font.GothamBold
-fuelText.TextSize = 11
+fuelText.TextSize = 14
 fuelText.ZIndex = 2
 fuelText.Parent = fuelBack
 
 local healthText = Instance.new("TextLabel")
-healthText.Position = UDim2.fromOffset(0, 18)
+healthText.Position = UDim2.fromOffset(0, 22)
 healthText.Size = UDim2.new(1, 0, 0, 20)
 healthText.BackgroundTransparency = 1
 healthText.TextColor3 = UI.MUTED
 healthText.Font = Enum.Font.GothamBold
-healthText.TextSize = 13
+healthText.TextSize = 14
 healthText.TextXAlignment = Enum.TextXAlignment.Right
 healthText.Parent = care
+
+-- Desktop keeps the corner stack. On a phone it moves up so the jump button (bottom right) stays
+-- clear, and the lights / siren buttons sit in a row to the left of the speedometer.
+local function layoutDash()
+	if UI.isCompact() then
+		local bottom = -130
+		speedo.Size = UDim2.fromOffset(150, 52)
+		speedo.Position = UDim2.new(1, -16, 1, bottom)
+		sirenButton.Position = UDim2.new(1, -16 - 150 - 6, 1, bottom)
+		lightsButton.Position = UDim2.new(1, -16 - 150 - 6 - 64 - 6, 1, bottom)
+		care.Position = UDim2.new(1, -16, 1, bottom - 52 - 6)
+		hint.Visible = false
+	else
+		speedo.Size = UDim2.fromOffset(170, 56)
+		speedo.Position = UDim2.new(1, -20, 1, -20)
+		sirenButton.Position = UDim2.new(1, -20 - 170 - 6, 1, -20)
+		lightsButton.Position = UDim2.new(1, -20 - 170 - 6 - 64 - 6, 1, -20)
+		care.Position = UDim2.new(1, -20, 1, -106)
+	end
+end
+layoutDash()
+UI.onCompactChanged(layoutDash)
 
 local function updateCare(car: Model)
 	local fuel = car:GetAttribute("Fuel")
@@ -125,7 +174,7 @@ local function updateCare(car: Model)
 	healthText.TextColor3 = color
 end
 
-local function currentCar(): (VehicleSeat?, Model?)
+function currentCar(): (VehicleSeat?, Model?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
@@ -218,11 +267,18 @@ RunService.Heartbeat:Connect(function()
 	if seat and car then
 		drive(seat, car)
 		speedo.Visible = true
-		hint.Visible = car:GetAttribute("Police") == true
+		local police = car:GetAttribute("Police") == true
+		hint.Visible = police and not UI.isCompact()
+		lightsButton.Visible = police
+		sirenButton.Visible = police
+		lightsButton.BackgroundColor3 = if car:GetAttribute("Lights") == true then UI.ACCENT else UI.DARK
+		sirenButton.BackgroundColor3 = if car:GetAttribute("Siren") == true then UI.ACCENT else UI.DARK
 		updateCare(car)
 	else
 		speedo.Visible = false
 		hint.Visible = false
+		lightsButton.Visible = false
+		sirenButton.Visible = false
 		care.Visible = false
 	end
 end)
@@ -385,6 +441,7 @@ vButton.TextSize = 14
 vButton.Font = Enum.Font.GothamMedium
 vButton.Parent = gui
 UI.corner(vButton)
+UI.dockInBar(vButton, 8) -- phones: joins the Menu grid instead of sitting under the thumbstick
 vButton.Activated:Connect(function()
 	if spawnMenu.Visible then
 		spawnMenu.Visible = false

@@ -56,6 +56,21 @@ local feedLayout = Instance.new("UIListLayout")
 feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
 feedLayout.Parent = feed
 
+-- Bottom left is the thumbstick on a phone, so the feed moves to the top left (under the REC badge)
+local function layoutFeed()
+	if UI.isCompact() then
+		feed.AnchorPoint = Vector2.new(0, 0)
+		feed.Position = UDim2.new(0, 8, 0, 64)
+		feed.Size = UDim2.fromOffset(280, 0)
+	else
+		feed.AnchorPoint = Vector2.new(0, 1)
+		feed.Position = UDim2.new(0, 16, 1, -64)
+		feed.Size = UDim2.fromOffset(360, 0)
+	end
+end
+layoutFeed()
+UI.onCompactChanged(layoutFeed)
+
 local function lineText(line: Line): string
 	local c = Radio.channelById[line.channel]
 	local tag = if c then c.name else line.channel
@@ -114,7 +129,7 @@ local function buildPanel()
 	row.LayoutOrder = 1
 	row.Parent = list
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(124, 30)
+	grid.CellSize = UDim2.fromOffset(124, 36)
 	grid.CellPadding = UDim2.fromOffset(6, 6)
 	grid.Parent = row
 	for _, c in Radio.channels do
@@ -124,7 +139,7 @@ local function buildPanel()
 			b.Text = c.name
 			b.TextColor3 = UI.TEXT
 			b.Font = Enum.Font.GothamMedium
-			b.TextSize = 13
+			b.TextSize = 14
 			b.Parent = row
 			UI.corner(b, 6)
 			b.Activated:Connect(function()
@@ -151,7 +166,7 @@ local function buildPanel()
 	presetRow.LayoutOrder = 3
 	presetRow.Parent = list
 	local presetGrid = Instance.new("UIGridLayout")
-	presetGrid.CellSize = UDim2.fromOffset(124, 30)
+	presetGrid.CellSize = UDim2.fromOffset(124, 36)
 	presetGrid.CellPadding = UDim2.fromOffset(6, 6)
 	presetGrid.Parent = presetRow
 	for _, p in Radio.presets do
@@ -161,7 +176,7 @@ local function buildPanel()
 		b.Text = p.label
 		b.TextColor3 = UI.TEXT
 		b.Font = Enum.Font.Gotham
-		b.TextSize = 13
+		b.TextSize = 14
 		b.Parent = presetRow
 		UI.corner(b, 6)
 		local stroke = Instance.new("UIStroke")

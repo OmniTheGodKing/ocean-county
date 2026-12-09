@@ -102,8 +102,8 @@ end
 local ticket, ticketList, ticketTitle = UI.panel(gui, "Write a ticket")
 local ticketTarget: Player? = nil
 
-local function openTicket()
-	ticketTarget = playerUnderMouse(14) or nearest(14)
+local function openTicket(nearOnly: boolean?)
+	ticketTarget = if nearOnly then nearest(14) else (playerUnderMouse(14) or nearest(14))
 	if not ticketTarget or ticketTarget == player then
 		Toast.show("Stand next to someone to write a ticket.")
 		return
@@ -129,6 +129,35 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		else
 			openTicket()
 		end
+	end
+end)
+
+-- "Ticket" button in the Menu for phones (no T key). It uses the nearest player.
+task.spawn(function()
+	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
+	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
+	if not bar then
+		return
+	end
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(100, 36)
+	b.BackgroundColor3 = UI.PANEL
+	b.Text = "Ticket"
+	b.TextColor3 = UI.TEXT
+	b.Font = Enum.Font.GothamMedium
+	b.TextSize = 14
+	b.LayoutOrder = 28
+	b.Visible = false
+	b.Parent = bar
+	UI.corner(b)
+	b.Activated:Connect(function()
+		if isLaw() then
+			openTicket(true)
+		end
+	end)
+	while true do
+		b.Visible = UI.isCompact() and player.Character ~= nil and isLaw()
+		task.wait(0.5)
 	end
 end)
 

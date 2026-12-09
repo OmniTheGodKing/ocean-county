@@ -71,7 +71,7 @@ local function grid(columns: number): Frame
 	local frame = row()
 	local layout = Instance.new("UIGridLayout")
 	layout.CellPadding = UDim2.fromOffset(6, 6)
-	layout.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 52)
+	layout.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 56)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	return frame
@@ -82,7 +82,7 @@ local function swatch(parent: Instance, order: number, title: string, price: num
 	b.LayoutOrder = order
 	b.BackgroundColor3 = color
 	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 13
+	b.TextSize = 14
 	b.TextWrapped = true
 	b.TextColor3 = textColor
 	b.Text = if current then `{title}\n(on car)` else `{title}\n{UI.money(price)}`
@@ -139,7 +139,7 @@ function render()
 		b.LayoutOrder = i
 		b.BackgroundColor3 = if selected then UI.ACCENT else UI.DARK
 		b.Font = Enum.Font.GothamMedium
-		b.TextSize = 13
+		b.TextSize = 14
 		b.TextWrapped = true
 		b.TextColor3 = UI.TEXT
 		b.Text = if v.plate ~= "" then `{v.name}\n{v.plate}` else v.name

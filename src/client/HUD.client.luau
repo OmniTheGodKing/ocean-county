@@ -45,6 +45,20 @@ local jobLabel = UI.label(card, "", 13)
 local wantedLabel = UI.label(card, "", 14, Color3.fromRGB(255, 100, 90))
 wantedLabel.Font = Enum.Font.GothamBold
 
+-- On a phone the status card moves to the top right corner so it stays out of the way of
+-- the vehicle HUD and the thumbstick / jump button areas
+local function layoutCard()
+	if UI.isCompact() then
+		card.Position = UDim2.new(1, -8, 0, 4)
+		card.Size = UDim2.fromOffset(180, 0)
+	else
+		card.Position = UDim2.new(1, -16, 0.4, 0)
+		card.Size = UDim2.fromOffset(220, 0)
+	end
+end
+layoutCard()
+UI.onCompactChanged(layoutCard)
+
 -- Job menu ------------------------------------------------------------------------
 
 local jobMenu, jobList = UI.panel(gui, "Job Center", 420)
@@ -112,7 +126,7 @@ markerText.BackgroundColor3 = Color3.fromRGB(200, 120, 20)
 markerText.BackgroundTransparency = 0.2
 markerText.TextColor3 = UI.TEXT
 markerText.Font = Enum.Font.GothamBold
-markerText.TextSize = 13
+markerText.TextSize = 14
 markerText.Parent = markerGui
 UI.corner(markerText)
 

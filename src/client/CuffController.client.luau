@@ -8,6 +8,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local UI = require(script.Parent:WaitForChild("UI"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local cuffAction = remotes:WaitForChild("CuffAction") :: RemoteEvent
@@ -42,6 +43,7 @@ hint.Parent = hintGui
 local hintCorner = Instance.new("UICorner")
 hintCorner.CornerRadius = UDim.new(0, 6)
 hintCorner.Parent = hint
+UI.fitWidth(hint)
 
 local function playerFromPart(part: Instance): Player?
 	local model = part:FindFirstAncestorOfClass("Model")
@@ -75,7 +77,7 @@ local function playerUnderMouse(): Player?
 	return playerFromPart(result.Instance)
 end
 
-local function nearestPlayer(): Player?
+local function nearestPlayer(cuffedOnly: boolean?): Player?
 	local root = myRoot()
 	if not root then
 		return nil
@@ -83,7 +85,7 @@ local function nearestPlayer(): Player?
 	local best: Player? = nil
 	local bestDistance = NEAR_RANGE
 	for _, other in Players:GetPlayers() do
-		if other ~= player and other.Character then
+		if other ~= player and other.Character and (not cuffedOnly or other:GetAttribute("Cuffed")) then
 			local otherRoot = other.Character:FindFirstChild("HumanoidRootPart")
 			if otherRoot and otherRoot:IsA("BasePart") then
 				local distance = (otherRoot.Position - root.Position).Magnitude
@@ -97,12 +99,15 @@ local function nearestPlayer(): Player?
 	return best
 end
 
-local function pickTarget(): Player?
+local function pickTarget(nearOnly: boolean?, cuffedOnly: boolean?): Player?
+	if nearOnly then
+		return nearestPlayer(cuffedOnly) -- button taps: the touch point is on the button, not in the world
+	end
 	return playerUnderMouse() or nearestPlayer()
 end
 
-local function onActivated()
-	local target = pickTarget()
+local function onActivated(nearOnly: boolean?)
+	local target = pickTarget(nearOnly)
 	if not target then
 		Toast.show("Aim at a player.")
 		return
@@ -111,7 +116,7 @@ local function onActivated()
 	cuffAction:FireServer(action, target)
 end
 
-local function onEscortKey()
+local function onEscortKey(nearOnly: boolean?)
 	-- Already escorting someone? Let go.
 	for _, other in Players:GetPlayers() do
 		if other:GetAttribute("EscortedBy") == player.UserId then
@@ -119,7 +124,7 @@ local function onEscortKey()
 			return
 		end
 	end
-	local target = pickTarget()
+	local target = pickTarget(nearOnly, true)
 	if not target then
 		Toast.show("Aim at a cuffed player.")
 		return
@@ -136,7 +141,9 @@ local function hookTool(tool: Instance)
 		return
 	end
 	hookedTools[tool] = true
-	tool.Activated:Connect(onActivated)
+	tool.Activated:Connect(function()
+		onActivated(false)
+	end)
 	tool.Equipped:Connect(function()
 		cuffsOut = true
 		hint.Visible = true
@@ -170,9 +177,67 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.E then
-		onEscortKey()
+		onEscortKey(false)
 	elseif input.KeyCode == Enum.KeyCode.G then
 		cuffAction:FireServer("seat")
+	end
+end)
+
+-- Phones have no E / G keys: while the cuffs are out, the Menu gets Cuff, Escort and Seat buttons.
+-- They act on the nearest player (the touch point is on the button, not in the world).
+local touchButtons: { TextButton } = {}
+local escortButton: TextButton? = nil
+task.spawn(function()
+	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
+	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
+	if not bar then
+		return
+	end
+	local function addButton(text: string, order: number, color: Color3, callback: () -> ()): TextButton
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.fromOffset(100, 36)
+		b.BackgroundColor3 = color
+		b.Text = text
+		b.TextColor3 = UI.TEXT
+		b.Font = Enum.Font.GothamMedium
+		b.TextSize = 14
+		b.LayoutOrder = order
+		b.Visible = false
+		b.Parent = bar
+		UI.corner(b)
+		b.Activated:Connect(callback)
+		table.insert(touchButtons, b)
+		return b
+	end
+	addButton("Cuff / Uncuff", 25, UI.ACCENT, function()
+		onActivated(true)
+	end)
+	escortButton = addButton("Escort", 26, UI.PANEL, function()
+		onEscortKey(true)
+	end)
+	addButton("Put in car", 27, UI.PANEL, function()
+		cuffAction:FireServer("seat")
+	end)
+end)
+
+task.spawn(function()
+	while true do
+		local show = cuffsOut and UI.isCompact()
+		for _, b in touchButtons do
+			b.Visible = show
+		end
+		local escort = escortButton
+		if escort and show then
+			local escorting = false
+			for _, other in Players:GetPlayers() do
+				if other:GetAttribute("EscortedBy") == player.UserId then
+					escorting = true
+				end
+			end
+			escort.Text = if escorting then "Release" else "Escort"
+		end
+		hint.Text = if UI.isCompact() then "Menu: cuff, escort, put in car" else "Click: cuff/uncuff   E: escort   G: put in car"
+		task.wait(0.3)
 	end
 end)
 

@@ -46,6 +46,8 @@ banner.TextSize = 15
 banner.Visible = false
 banner.Parent = gui
 UI.corner(banner)
+UI.fitWidth(banner)
+banner.TextTruncate = Enum.TextTruncate.AtEnd
 
 local function applyState(state: unknown)
 	panel.Visible = false
@@ -60,7 +62,7 @@ local function applyState(state: unknown)
 		UI.label(list, `Driver: {tostring(s.other)}`, 15, UI.TEXT)
 		UI.label(list, `Plate: {tostring(s.plate)}`, 15, UI.TEXT)
 		UI.label(list, `Reason: {tostring(s.reason)}`, 14)
-		UI.label(list, "Write tickets with T.", 13)
+		UI.label(list, if UI.isCompact() then "Write tickets from the Menu." else "Write tickets with T.", 14)
 		resolveButton("Warning", "warning")
 		resolveButton("Citation", "citation", UI.ACCENT)
 		resolveButton("Assist", "assist", UI.GOOD)

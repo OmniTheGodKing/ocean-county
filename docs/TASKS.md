@@ -42,7 +42,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Fire categories + rescue (static)
 - [x] Body cam (static, a03d8e7)
 - [x] Weather + day/night (static, 1cd82f9)
-- [ ] Mobile UI pass
+- [x] Mobile UI pass (static, needs visual review)
 - [x] Moderation reports + logs (static; VDM and interaction hooks later)
 - [x] Economy pass (static, Council)
 - [ ] Closed multiplayer test
