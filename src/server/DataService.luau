@@ -79,9 +79,11 @@ export type Profile = {
 	-- v8: records are the source of truth for owned cars; `vehicles` and `vehicleMods` above stay readable (legacy)
 	vehicleRecords: { [string]: VehicleRecord }, -- keyed by record id
 	identity: { license: string },
+	-- v9: warrants that ended (cleared by staff, booked, expired). History only: never makes anyone wanted or grounded.
+	clearedHistory: { Entry }, -- text = how it ended, amount = warrant level
 }
 
-local SCHEMA_VERSION = 8
+local SCHEMA_VERSION = 9
 
 local DataService = {}
 
@@ -107,6 +109,7 @@ local TEMPLATE: Profile = {
 	progressDay = { day = 0, minutes = 0 },
 	vehicleRecords = {},
 	identity = { license = "valid" },
+	clearedHistory = {},
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -185,6 +188,10 @@ local function migrate(data: any)
 		end
 		data.vehicleRecords = records
 		data.identity = { license = "valid" }
+	end
+	-- v8 -> v9: clearedHistory (warrant history). Convictions are the existing arrests/record fields.
+	if from < 9 and typeof(data.clearedHistory) ~= "table" then
+		data.clearedHistory = {}
 	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
@@ -300,6 +307,14 @@ function DataService.addArrest(player: Player, charges: string, seconds: number)
 	if profile then
 		profile.arrests += 1
 		pushHistory(profile.record, { t = os.time(), text = charges, amount = seconds })
+	end
+end
+
+-- A warrant ended: keep a short history line (shown on the MDT as "Cleared")
+function DataService.addCleared(player: Player, text: string, level: number)
+	local profile = profiles[player]
+	if profile then
+		pushHistory(profile.clearedHistory, { t = os.time(), text = string.sub(text, 1, 100), amount = level })
 	end
 end
 

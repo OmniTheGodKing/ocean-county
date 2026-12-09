@@ -21,6 +21,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Authorization = require(script.Parent.Authorization)
+local BoloService = require(script.Parent.BoloService)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Traffic = require(ReplicatedStorage.Shared.Traffic)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -40,6 +41,7 @@ local lastSample: { [Model]: { position: Vector3, clock: number } } = {}
 local observations: { Observation } = {} -- audit trail, bounded
 local observeToast: { [Player]: { [Model]: number } } = {}
 local alprToast: { [Player]: { [Model]: number } } = {}
+local boloToast: { [Player]: { [Model]: number } } = {}
 local cameraHits: { [Model]: { [BasePart]: number } } = setmetatable({}, { __mode = "k" }) :: any
 local lastSuspendedDrive: { [Player]: number } = {}
 local debugUntil: { [Player]: number } = {} -- admin id -> next toast time (presence = enabled)
@@ -202,6 +204,15 @@ local function alprPass(officers: { Player })
 				and rememberToast(alprToast, officer, vehicle, Traffic.ALPR_COOLDOWN) then
 				notify:FireClient(officer, `Plate {plateOf(vehicle)}: registration suspended`, 6)
 			end
+			-- Plate BOLO: about the vehicle only, says nothing about whoever is driving it
+			if vehicle ~= own and vehicle:IsA("Model") and vehicle:IsDescendantOf(workspace)
+				and (vehicle:GetPivot().Position - origin).Magnitude <= Traffic.ALPR_RANGE then
+				local plate = vehicle:GetAttribute("Plate")
+				if typeof(plate) == "string" and BoloService.forPlate(string.upper(plate)) ~= nil
+					and rememberToast(boloToast, officer, vehicle, Traffic.ALPR_COOLDOWN) then
+					notify:FireClient(officer, `Plate {plate}: BOLO on this vehicle. Check the MDT.`, 6)
+				end
+			end
 		end
 	end
 end
@@ -296,6 +307,7 @@ function TrafficService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		observeToast[player] = nil
 		alprToast[player] = nil
+		boloToast[player] = nil
 		lastSuspendedDrive[player] = nil
 		debugUntil[player] = nil
 	end)

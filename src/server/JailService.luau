@@ -293,7 +293,7 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	h.release(suspect)
 	jail(suspect, total, reason)
 
-	CrimeService.clearWanted(suspect)
+	CrimeService.resolveWarrant(suspect, "Booked")
 	Authorization.grant(officer, suspect, "identity", "booking", Util.now() + BOOKING_GRANT_SECONDS)
 	DataService.addArrest(suspect, reason, total)
 	-- Close any open robbery this suspect set off

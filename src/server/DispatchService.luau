@@ -7,6 +7,7 @@ local TextService = game:GetService("TextService")
 
 local CustodyState = require(script.Parent.CustodyState)
 local Authorization = require(script.Parent.Authorization)
+local BoloService = require(script.Parent.BoloService)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
@@ -261,16 +262,19 @@ local function lookupPlayer(target: Player): { string }
 	table.insert(lines, `STATUS: {if team then team.Name else "Unknown"}`)
 	local wanted = wantedLookup(target)
 	if wanted then
-		table.insert(lines, `*** WANTED: {wanted.reason} ***`)
+		table.insert(lines, `*** WARRANT: {wanted.reason} ***`)
 	end
 	if CustodyState.isJailed(target) then
 		table.insert(lines, "IN CUSTODY")
 	end
 	local profile = DataService.get(target)
 	if profile then
-		table.insert(lines, `ARRESTS: {profile.arrests}`)
+		table.insert(lines, `CONVICTIONS: {profile.arrests}`)
 		for _, e in profile.record do
 			table.insert(lines, `  {fmtTime(e.t)}  {e.text} ({e.amount}s)`)
+		end
+		for _, e in profile.clearedHistory do
+			table.insert(lines, `CLEARED: {e.text} {fmtTime(e.t)}`)
 		end
 		table.insert(lines, `CITATIONS: {#profile.citations}`)
 		for _, e in profile.citations do
@@ -299,12 +303,14 @@ local function onLookup(player: Player, query: unknown): { string }
 		if model:GetAttribute("Plate") == query then
 			ModerationService.logInteraction(player, `MDT plate {query}`, nil)
 			local record = VehicleRecords.recordOf(model)
+			local bolo = BoloService.forPlate(query)
 			return {
 				`PLATE: {query}`,
 				`VEHICLE: {model.Name}`,
 				`REGISTERED TO: {VehicleService.ownerNameOf(model) or "UNKNOWN"}`,
 				`REGISTRATION: {string.upper(if record then record.registration else "valid")}`,
 				`UNPAID CAMERA FINES: {if record then record.unpaidCamera else 0}`,
+				`BOLO (vehicle only): {if bolo then bolo.reason else "none"}`,
 			}
 		end
 	end

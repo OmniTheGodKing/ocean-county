@@ -119,6 +119,17 @@ function CrimeService.clearWanted(player: Player)
 	end
 end
 
+-- A warrant ends for a stated reason ("Booked", "Expired", "Cleared by staff"): clears it and keeps a
+-- history line. Reads the raw state so an expired warrant still gets its line. History is display only.
+function CrimeService.resolveWarrant(player: Player, reason: string)
+	local info = wanted[player]
+	if not info then
+		return
+	end
+	DataService.addCleared(player, `{reason}: {info.reason}`, info.level)
+	setWanted(player, nil)
+end
+
 local function addRep(player: Player, amount: number)
 	local profile = DataService.get(player)
 	if not profile then
@@ -407,7 +418,7 @@ function CrimeService.start()
 			local t = now()
 			for p, info in wanted do
 				if info and info.untilTime <= t then
-					CrimeService.clearWanted(p)
+					CrimeService.resolveWarrant(p, "Expired")
 					notify:FireClient(p, "You're no longer wanted.")
 				end
 			end

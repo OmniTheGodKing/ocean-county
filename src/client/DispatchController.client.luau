@@ -224,6 +224,19 @@ local resultsLayout = Instance.new("UIListLayout")
 resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 resultsLayout.Parent = results
 
+local mdtAction = remotes:WaitForChild("MDTAction") :: RemoteFunction
+local drawBolos: ({ [string]: any }?) -> ()
+
+local function callAction(...: any): { [string]: any }?
+	local ok, result = pcall(function(...)
+		return mdtAction:InvokeServer(...)
+	end, ...)
+	if ok and typeof(result) == "table" then
+		return result :: { [string]: any }
+	end
+	return nil
+end
+
 local function runLookup()
 	UI.clear(results)
 	local ok, lines = pcall(function()
@@ -234,11 +247,84 @@ local function runLookup()
 		return
 	end
 	for _, line in lines :: { string } do
-		local color = if string.find(line, "WANTED") then Color3.fromRGB(255, 110, 100) else UI.TEXT
+		local color = if string.find(line, "WARRANT") then Color3.fromRGB(255, 110, 100) else UI.TEXT
 		UI.label(results, line, 14, color).Font = Enum.Font.Code
+	end
+	-- Warrant requests only appear after a granted person lookup (first line is NAME:)
+	local personLines = lines :: { string }
+	if string.sub(personLines[1] or "", 1, 5) == "NAME:" then
+		local lookedUp = query.Text
+		local refBox = UI.textbox(results, "Incident ref (blank = your current call)")
+		UI.button(results, "Request warrant", function()
+			local reply = callAction("requestWarrant", lookedUp, refBox.Text)
+			Toast.show(if reply and typeof(reply.text) == "string" then reply.text else "MDT offline. Try again.")
+		end, UI.BAD)
 	end
 end
 UI.button(mdtList, "Search", runLookup, UI.ACCENT)
+-- BOLOs and warrant requests (all validated by the server) --------------------------
+
+
+type BoloView = { id: number, kind: string, text: string, reason: string, issuer: string, minutesLeft: number, canCancel: boolean }
+
+local boloKind = "plate"
+local boloKindButtons: { [string]: TextButton } = {}
+local boloValue = UI.textbox(mdtList, "BOLO: plate (ABC-1234) or description")
+local boloReason = UI.textbox(mdtList, "BOLO reason")
+local showBolos: () -> ()
+
+local function pickBoloKind(kind: string)
+	boloKind = kind
+	for k, b in boloKindButtons do
+		b.BackgroundColor3 = if k == kind then UI.ACCENT else UI.DARK
+	end
+end
+
+function drawBolos(reply: { [string]: any }?)
+	UI.clear(results)
+	if not reply then
+		UI.label(results, "MDT offline. Try again.", 14)
+		return
+	end
+	if typeof(reply.text) == "string" and reply.text ~= "" then
+		UI.label(results, reply.text, 14, UI.TEXT)
+	end
+	local list = reply.bolos
+	if typeof(list) ~= "table" or #(list :: { any }) == 0 then
+		UI.label(results, "No active BOLOs.", 14)
+		return
+	end
+	for _, b in list :: { BoloView } do
+		UI.label(results, `BOLO #{b.id}: {b.text}`, 14, Color3.fromRGB(255, 200, 90)).Font = Enum.Font.Code
+		UI.label(results, `  {b.reason} ({b.issuer}, {b.minutesLeft}m left)`, 13)
+		if b.canCancel then
+			UI.button(results, `Cancel BOLO #{b.id}`, function()
+				drawBolos(callAction("cancelBolo", b.id))
+			end, UI.DARK)
+		end
+	end
+end
+
+function showBolos()
+	drawBolos(callAction("list"))
+end
+
+local function newBolo()
+	drawBolos(callAction("createBolo", boloKind, boloValue.Text, boloReason.Text))
+	boloValue.Text = ""
+	boloReason.Text = ""
+end
+
+UI.button(mdtList, "BOLOs (list)", showBolos, UI.PANEL)
+boloKindButtons.plate = UI.button(mdtList, "New BOLO: vehicle plate", function()
+	pickBoloKind("plate")
+end)
+boloKindButtons.description = UI.button(mdtList, "New BOLO: description", function()
+	pickBoloKind("description")
+end)
+UI.button(mdtList, "Issue BOLO", newBolo, UI.ACCENT)
+pickBoloKind("plate")
+
 query.FocusLost:Connect(function(enter)
 	if enter then
 		runLookup()

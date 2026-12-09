@@ -6,7 +6,7 @@
 --   :kick name [reason]       :ban name [reason]      :unban userId
 --   :tp name (go to them)     :bring name             :team name teamId
 --   :jail name seconds        :release name           :money name amount
---   :unwant name              :fire (start a fire)     :announce message
+--   :unwant name (or :clear name)           :fire (start a fire)     :announce message
 --   :rank name Rank Name      :cert name academy
 --   :hours name minutes       (adjust their duty minutes in their current agency, can be negative; logged)
 --   :stats name               (per-agency duty hours, rank, certs and service stats)
@@ -250,8 +250,9 @@ local function run(admin: Player, message: string)
 		showLog(admin, "report", nil)
 	elseif command == "flags" then
 		showLog(admin, "flag", nil)
-	elseif command == "unwant" and need() then
-		CrimeService.clearWanted(target :: Player)
+	elseif (command == "unwant" or command == "clear") and need() then
+		-- Ends the warrant and records "Cleared by staff" in their history
+		CrimeService.resolveWarrant(target :: Player, "Cleared by staff")
 	elseif command == "rank" and need() then
 		-- :rank name Rank Name   (on the agency they're playing now)
 		local t = target :: Player

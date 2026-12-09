@@ -97,6 +97,11 @@ function ModerationService.setAdminCheck(fn: (Player) -> boolean)
 	adminChecks[1] = fn
 end
 
+function ModerationService.isAdmin(player: Player): boolean
+	local check = adminChecks[1]
+	return check ~= nil and check(player)
+end
+
 local function notifyAdmins(text: string)
 	local check = adminChecks[1]
 	if not check then

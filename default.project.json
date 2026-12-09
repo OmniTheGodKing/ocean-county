@@ -11,6 +11,7 @@
         "$className": "Folder",
         "ChooseTeam": { "$className": "RemoteFunction" },
         "MDTLookup": { "$className": "RemoteFunction" },
+        "MDTAction": { "$className": "RemoteFunction" },
         "CuffAction": { "$className": "RemoteEvent" },
         "JailAction": { "$className": "RemoteEvent" },
         "Notify": { "$className": "RemoteEvent" },
