@@ -22,13 +22,16 @@ Updated: 2026-12-08
 - Basic housing: apartment ($500/week), small house ($12k), suburban ($25k), luxury ($60k). You own a house type and each server gives a free plot. Realty office, door lock with guest list (police always enter), spawn at home, private parking pad (save schema v5).
 - Fire categories and rescue: brush, vehicle, structure, dumpster. One at a time every 8 min while OCFD is on. Fires spread if ignored. Big structure fires need the engine within 60 studs. Trapped victim rescue +$150. Admin `:fire [category]`.
 - Tow job: Tow Operator job and Tow Truck. Wreck calls every 4 min, abandoned civilian cars become calls. Hook with F, drop at the impound lot for $250. Agency cars never towed.
+- Moderation: Report button (player, category, note). Reports go to admins with a damage snapshot, plus damage and money logs and flags for unprovoked downs and money spikes. Never auto-punishes. Admin `:reports`, `:dmg`, `:flags`, `:money`.
+- Economy pass: every agency paid $400, arrest bonus $100 (+$50 if wanted), $100 for clearing a call someone else made (anti-farming limits), traffic stops and pursuits give XP only, every money change logged with a reason.
+- Money sinks: personal cars use fuel ($50 refill at gas pumps), hard crashes damage the car (limp mode, wrecked), repairs $100/$300 at the Repair Bay, stuck car recovery $150 (free for agency cars). Agency and job vehicles skip fuel.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
 ## Blockers (need Kendrick)
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Moderation reports and logs (in progress). Then the economy pass (needs an LLM Council review), then the mobile UI pass. Map work (vehicle abstraction, roads, terrain) and runtime tests wait on the Studio MCP connection.
+Mobile UI pass (in progress). After that, everything left needs Studio: runtime tests R1-R32, map blockout, vehicle abstraction for A-Chassis, art direction. Waiting on Kendrick to connect the Roblox Studio MCP.
 
 ## Tests run this session
 | Check | Result |

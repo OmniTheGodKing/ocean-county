@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-08
+- Money sinks: personal cars use fuel, refill for $50 at the gas pumps. Hard crashes damage your car: limp mode, or wrecked. Repairs are $100 or $300 at the Repair Bay. Recover a stuck car for $150 (free for agency cars). Agency and job vehicles skip fuel.
+- Moderation: Report button on players (pick a category, add a note). Reports go to admins with a damage snapshot. Admins get damage and money logs, plus flags for unprovoked downs and money spikes. Nothing is punished automatically. Admin `:reports`, `:dmg`, `:flags`, `:money`.
 - Economy pass: every agency paid $400, smaller arrest bonus, $100 for clearing a real call, money log shows where cash comes from.
 - Cars: Economy Sedan ($3.5k), Family Sedan LX ($5k) and Luxury Sedan ($35k). Mod Shop at Greenville Auto Repair: paint ($250), wheels ($500), custom plate ($750). Mods save to each car.
 - Housing: rent an apartment ($500 a week) or buy a small house ($12k), suburban ($25k) or luxury ($60k). Own a house and each server gives you a free plot. Realty office sells them. Lock your door and add guests. Police can always get in. Spawn at home, and there's a private parking pad.
