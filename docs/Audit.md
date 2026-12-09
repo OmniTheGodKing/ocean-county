@@ -2,7 +2,7 @@
 
 Date: 2026-12-08. Checked by reading every server file plus the shared configs (about 6,000 lines). Nothing here was tested in Roblox Studio.
 
-Blueprint: `docs/Blueprint v1.txt`. Checklist: `docs/Checklist.md`.
+Blueprint: `docs/Blueprint v1.txt`. Checklist: `docs/TASKS.md`.
 
 ## 1. What's actually built
 

@@ -1,0 +1,50 @@
+# Ocean County: Tasks
+
+Ordered backlog. Statuses: **impl** (code written), **static** (build + lint + type check pass), **runtime** (tested in Studio), **visual** (screenshots reviewed), **multi** (tested with 2+ players), **blocked**.
+
+Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
+
+## Foundation
+| Task | Status | Commit |
+| --- | --- | --- |
+| Code audit (`Audit.md`) | done | 3c7355d |
+| Local Git, pinned tools (Rokit), `scripts/check.sh` | static | bc3c107 |
+| `RateLimit` module on every client-to-server remote | static | bc3c107 |
+| 20s vehicle spawn cooldown, purchase limit | static | bc3c107 |
+| Farming fixes: no ticket pay, arrest and revive pair cooldowns | static | bc3c107 |
+| Dispatch: only responders clear calls, MDT limit | static | bc3c107 |
+| AFK check on paychecks | static | bc3c107 |
+| Save data v2: jail and wanted in profile, migration, load/leave hooks | static | 0412980 |
+| **Runtime test of everything above in Studio** | blocked: Studio MCP not connected | |
+| Bans to `Players:BanAsync`, admin action log | todo | |
+| `IncidentService` (IDs, P1-P3, statuses, completion IDs); Dispatch on top | **next** | |
+| Unit status + radio channels | todo | |
+| `ProgressionService` (XP, ranks per agency) | todo | |
+| Certifications + academy | todo | |
+| Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | todo | |
+| Vehicle abstraction (A-Chassis ready) | todo | |
+| Road/spline system and terrain blockout | todo | |
+| Art direction guide, references, asset inventory | todo (before map art) | |
+
+## V1 launch
+- [ ] Greenville roads, highways, five communities, core facilities (vertical slice first: downtown + GPD HQ)
+- [ ] Original fleet + dealership expansion
+- [ ] Traffic stops
+- [ ] Wanted levels 1-4, robbery tiers, criminal reputation
+- [ ] Dart-tag pursuit
+- [ ] Tow job
+- [ ] Housing (basic)
+- [ ] Vehicle customization, fuel, repairs
+- [ ] NPC medical calls, 90s downed window
+- [ ] Fire categories + rescue
+- [ ] Body cam
+- [ ] Weather + day/night
+- [ ] Mobile UI pass
+- [ ] Moderation reports + logs
+- [ ] Economy pass (salary equalization etc., Council review)
+- [ ] Closed multiplayer test
+
+## Post-launch
+- [ ] Specialties, K9, drone/RTCC, SBI cases
+- [ ] Expanded housing, businesses, coastline
+- [ ] Seasonal events, more vehicles, bigger county

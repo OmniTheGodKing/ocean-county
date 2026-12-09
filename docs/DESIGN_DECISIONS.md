@@ -1,0 +1,13 @@
+# Design decisions
+
+Claude's calls under the autonomy directive, plus deviations from the blueprint. Kendrick's own decisions are in the vault (`Claude/Logs/Decisions.md`).
+
+| Date | Decision | Why | Council? |
+| --- | --- | --- | --- |
+| 2026-12-08 | Keep the flat `src/server`, `src/shared`, `src/client` layout instead of the blueprint's `Services/`, `Controllers/`, `Config/` folders | 22 files, config already separate; a move touches every require for no gameplay gain. Blueprint says adapt to the actual repo. | No |
+| 2026-12-08 | Officers no longer earn money from tickets | Blueprint 11.3, and it was a farming exploit | No |
+| 2026-12-08 | Arrest bonus paid once per officer/suspect pair per 20 min, revive pay once per pair per 15 min. Amounts unchanged for now. | Stops farming without changing the economy before the economy pass | No |
+| 2026-12-08 | Salary equalization, lower arrest bonuses, robbery tiers: **deferred** to the economy pass | Those are balance calls that need real play data; Council review then | Planned |
+| 2026-12-08 | Wanted time left freezes while offline instead of ticking down | Blueprint 8: disconnecting must not clear unresolved status | No |
+| 2026-12-08 | Old `JailTime_v1` store is read once and left in place, not deleted | No destructive data operations; the flag in the profile stops double reads | No |
+| 2026-12-08 | StyLua installed but not enforced | Reformatting every file now would bury real diffs | No |
