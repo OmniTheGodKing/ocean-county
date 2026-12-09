@@ -61,6 +61,7 @@ return {
 	byId = byId,
 	allowed = allowed,
 	SPAWN_RANGE = 50, -- how close to a vehicle pad you must be
+	SPAWN_COOLDOWN = 20, -- seconds between spawns per player
 	-- Paste a siren sound id here (rbxassetid://...) to turn sirens on. Empty = lights only.
 	SIREN_SOUND = "",
 }

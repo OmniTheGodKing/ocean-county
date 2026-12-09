@@ -126,12 +126,12 @@ local function refreshBoard()
 				dispatchAction:FireServer("respond", c.id)
 			end
 		end, if mine then UI.DARK else UI.ACCENT)
-		UI.button(boardList, "Clear call", function()
-			if respondingTo == c.id then
+		if mine then
+			UI.button(boardList, "Clear call", function()
 				respondingTo = nil
-			end
-			dispatchAction:FireServer("clear", c.id)
-		end)
+				dispatchAction:FireServer("clear", c.id)
+			end)
+		end
 	end
 end
 

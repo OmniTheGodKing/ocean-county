@@ -1,0 +1,6 @@
+std = "roblox"
+exclude = ["vendor/**"]
+
+[lints]
+shadowing = "allow"
+roblox_manual_fromscale_or_fromoffset = "allow"

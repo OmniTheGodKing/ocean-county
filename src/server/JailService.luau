@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local DataService = require(script.Parent.DataService)
+local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
@@ -277,16 +278,23 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	suspect:SetAttribute("WantedUntil", nil)
 	DataService.addArrest(suspect, reason, total)
 	DataService.addBooking(officer)
-	local bonus = Economy.ARREST_BONUS + (if wasWanted then Economy.WANTED_ARREST_BONUS else 0)
-	DataService.addCash(officer, bonus)
+	-- Pay once per officer/suspect pair per window, so booking a friend over and over earns nothing
+	local bonus = 0
+	if RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN) then
+		bonus = Economy.ARREST_BONUS + (if wasWanted then Economy.WANTED_ARREST_BONUS else 0)
+		DataService.addCash(officer, bonus)
+	end
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)
-	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}. +${bonus}`)
+	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.{if bonus > 0 then ` +${bonus}` else " (no bonus: you booked them recently)"}`)
 	notify:FireClient(suspect, `Booked by {officer.DisplayName}: {reason}`, 5)
 	print(`[Jail] {officer.Name} booked {suspect.Name} for {total}s: {reason}`)
 end
 
 local function onJailAction(officer: Player, action: unknown, target: unknown, chargeIds: unknown)
+	if not RateLimit.allow(officer, "JailAction", 2) then
+		return
+	end
 	if action ~= "book" then
 		return
 	end

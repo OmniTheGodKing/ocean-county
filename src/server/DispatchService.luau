@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local DataService = require(script.Parent.DataService)
+local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
 local CALL_LIFETIME = 300
@@ -129,6 +130,9 @@ local function filter(text: string, player: Player): string?
 end
 
 local function on911(player: Player, kind: unknown, text: unknown)
+	if not RateLimit.allow(player, "Call911", 2) then
+		return
+	end
 	if typeof(text) ~= "string" or (kind ~= "police" and kind ~= "fire" and kind ~= "medical") then
 		return
 	end
@@ -157,6 +161,9 @@ local function on911(player: Player, kind: unknown, text: unknown)
 end
 
 local function onDispatchAction(player: Player, action: unknown, id: unknown)
+	if not RateLimit.allow(player, "DispatchAction", 5) then
+		return
+	end
 	local teamId = teamIdOf(player)
 	if action == "panic" then
 		local config = teamId and TeamConfig.byId[teamId]
@@ -189,6 +196,11 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 	elseif action == "unrespond" and index then
 		table.remove(c.responders, index)
 	elseif action == "clear" then
+		-- Only someone working the call can close it (stops people wiping the board)
+		if not index then
+			notify:FireClient(player, "Respond to the call before clearing it.")
+			return
+		end
 		local i = table.find(calls, c)
 		if i then
 			table.remove(calls, i)
@@ -234,7 +246,10 @@ local function onLookup(player: Player, query: unknown): { string }
 	if not config or not config.isLaw or typeof(query) ~= "string" then
 		return { "Access denied." }
 	end
-	query = string.upper(string.gsub(query, "^%s+", ""))
+	if not RateLimit.allow(player, "MDTLookup", 2) then
+		return { "Too many lookups. Wait a second." }
+	end
+	query = string.upper((string.gsub(string.sub(query, 1, 40), "^%s+", "")))
 	if #query < 2 then
 		return { "Type a name or plate." }
 	end

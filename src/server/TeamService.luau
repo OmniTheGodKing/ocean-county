@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Teams = game:GetService("Teams")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local RateLimit = require(script.Parent.RateLimit)
 
 local RESPAWN_DELAY = 5 -- seconds after death
 local SWITCH_COOLDOWN = 10 -- seconds between team changes
@@ -107,6 +108,9 @@ local function onCharacterAdded(player: Player, character: Model)
 end
 
 local function onChooseTeam(player: Player, teamId: unknown): (boolean, string?)
+	if not RateLimit.allow(player, "ChooseTeam", 3) then
+		return false, "Slow down."
+	end
 	if typeof(teamId) ~= "string" then
 		return false, "Invalid team."
 	end

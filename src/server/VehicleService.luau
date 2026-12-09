@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
@@ -476,6 +477,12 @@ local function spawnVehicle(player: Player, vehicleId: string)
 		return
 	end
 
+	local ready, wait = RateLimit.cooldown(player, "VehicleSpawn", Vehicles.SPAWN_COOLDOWN)
+	if not ready then
+		notify:FireClient(player, `Wait {math.ceil(wait)}s before spawning another vehicle.`)
+		return
+	end
+
 	despawn(player)
 	local s = SHAPES[config.body]
 	local at = CFrame.new(pad.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * pad.CFrame.Rotation
@@ -508,6 +515,12 @@ local function buyVehicle(player: Player, vehicleId: string)
 end
 
 local function onVehicleAction(player: Player, action: unknown, arg: unknown)
+	if not RateLimit.allow(player, "VehicleAction", 5) then
+		return
+	end
+	if action == "buy" and not RateLimit.allow(player, "VehicleBuy", 2) then
+		return
+	end
 	if action == "spawn" and typeof(arg) == "string" then
 		spawnVehicle(player, arg)
 	elseif action == "buy" and typeof(arg) == "string" then

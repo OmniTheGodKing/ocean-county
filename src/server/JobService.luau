@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local RateLimit = require(script.Parent.RateLimit)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
 
 local remotes = ReplicatedStorage.Remotes
@@ -161,6 +162,9 @@ function JobService.start()
 	end
 
 	jobAction.OnServerEvent:Connect(function(player, action: unknown, arg: unknown)
+		if not RateLimit.allow(player, "JobAction", 3) then
+			return
+		end
 		if action == "take" and typeof(arg) == "string" then
 			takeJob(player, arg)
 		elseif action == "quit" then

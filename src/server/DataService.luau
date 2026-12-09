@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local RateLimit = require(script.Parent.RateLimit)
 
 local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
@@ -207,6 +208,33 @@ function DataService.start()
 		end
 	end)
 
+	-- Activity: sample positions every 10s so paychecks skip AFK players
+	local lastPos: { [Player]: Vector3 } = {}
+	local lastMoved: { [Player]: number } = {}
+	task.spawn(function()
+		while true do
+			task.wait(10)
+			for _, player in Players:GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") then
+					local before = lastPos[player]
+					if not before or (root.Position - before).Magnitude > 4 then
+						lastMoved[player] = os.clock()
+					end
+					lastPos[player] = root.Position
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastPos[player] = nil
+		lastMoved[player] = nil
+	end)
+	local function isActive(player: Player): boolean
+		local last = math.max(lastMoved[player] or 0, RateLimit.lastAction(player))
+		return os.clock() - last <= Economy.ACTIVE_WINDOW
+	end
+
 	local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 	task.spawn(function()
 		while true do
@@ -216,8 +244,12 @@ function DataService.start()
 				local id = team and team:GetAttribute("TeamId")
 				local pay = if typeof(id) == "string" then Economy.PAYCHECKS[id] else nil
 				if pay and player.Character and not player:GetAttribute("JailUntil") then
-					DataService.addCash(player, pay)
-					notify:FireClient(player, `Paycheck: +${pay}`)
+					if isActive(player) then
+						DataService.addCash(player, pay)
+						notify:FireClient(player, `Paycheck: +${pay}`)
+					else
+						notify:FireClient(player, "No paycheck: you've been AFK.")
+					end
 				end
 			end
 		end

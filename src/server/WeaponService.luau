@@ -10,6 +10,8 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
 local DAMAGE = 22
@@ -97,8 +99,12 @@ local function down(victim: Player, humanoid: Humanoid)
 				return
 			end
 			revive(victim)
-			DataService.addCash(medic, REVIVE_PAY)
-			notify:FireClient(medic, `Revived {victim.DisplayName}. +${REVIVE_PAY}`)
+			if RateLimit.pair(`revive:{medic.UserId}:{victim.UserId}`, Economy.REVIVE_PAIR_COOLDOWN) then
+				DataService.addCash(medic, REVIVE_PAY)
+				notify:FireClient(medic, `Revived {victim.DisplayName}. +${REVIVE_PAY}`)
+			else
+				notify:FireClient(medic, `Revived {victim.DisplayName}. (No pay: you revived them recently.)`)
+			end
 			notify:FireClient(victim, `{medic.DisplayName} got you back up.`)
 		end)
 	end
@@ -125,7 +131,7 @@ function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	end
 	-- Shooting people makes civilians wanted
 	if attacker and not isLaw(attacker) then
-		attacker:SetAttribute("WantedUntil", workspace:GetServerTimeNow() + 300)
+		attacker:SetAttribute("WantedUntil", workspace:GetServerTimeNow() + Economy.WANTED_TIME)
 		attacker:SetAttribute("WantedReason", "Assault with a deadly weapon")
 	end
 end
@@ -146,6 +152,9 @@ local function tracer(from: Vector3, to: Vector3)
 end
 
 local function onFire(shooter: Player, direction: unknown)
+	if not RateLimit.allow(shooter, "WeaponFire", 5) then
+		return
+	end
 	if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.5 then
 		return
 	end

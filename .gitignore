@@ -4,3 +4,6 @@
 *.rbxl.lock
 *.rbxlx.lock
 sourcemap.json
+
+# Local tool cache (type definitions, analyzer output)
+.tools/

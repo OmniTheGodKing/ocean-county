@@ -11,13 +11,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
 local ROBBERY_COOLDOWN = 300 -- per store
 local MIN_POLICE_TO_ROB = 1 -- ignored in Studio so you can test alone
 local CITATION_RANGE = 14
-local CITATION_PAY = 50 -- officer, per ticket
+local CITATION_TARGET_COOLDOWN = 60 -- one ticket per person per minute, from any officer
 local TASER_RANGE = 40
 local TASER_COOLDOWN = 5
 local TASER_STUN = 4
@@ -29,7 +30,6 @@ local notify = remotes.Notify :: RemoteEvent
 local CrimeService = {}
 
 local lastTase: { [Player]: number } = {}
-local lastCite: { [string]: number } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -120,15 +120,14 @@ local function cite(officer: Player, target: Player, violationId: string)
 		notify:FireClient(officer, "Get closer to write a ticket.")
 		return
 	end
-	local key = `{officer.UserId}:{target.UserId}`
-	if (lastCite[key] or 0) > now() - 10 then
+	-- Officers don't get paid for tickets (no farming), and one person can't be stacked with fines
+	if not RateLimit.pair(`cite:{target.UserId}`, CITATION_TARGET_COOLDOWN) then
+		notify:FireClient(officer, `{target.DisplayName} was just ticketed. Give it a minute.`)
 		return
 	end
-	lastCite[key] = now()
 	local paid = DataService.takeUpTo(target, violation.fine)
 	DataService.addCitation(target, violation.name, violation.fine)
-	DataService.addCash(officer, CITATION_PAY)
-	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name}. +${CITATION_PAY}`)
+	notify:FireClient(officer, `Cited {target.DisplayName}: {violation.name}.`)
 	notify:FireClient(target, `Ticket from {officer.DisplayName}: {violation.name}. Fine ${violation.fine} (paid ${paid}).`, 5)
 end
 
@@ -208,6 +207,9 @@ end
 -- Wiring ---------------------------------------------------------------------------------
 
 local function onCrimeAction(player: Player, action: unknown, target: unknown, arg: unknown)
+	if not RateLimit.allow(player, "CrimeAction", 5) then
+		return
+	end
 	if not isLaw(player) or typeof(target) ~= "Instance" or not target:IsA("Player") then
 		return
 	end
