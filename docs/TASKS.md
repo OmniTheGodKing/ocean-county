@@ -69,7 +69,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Siren tones (Q) + horn (hold X), always manual (static; silent until Kendrick picks audio IDs)
 - [x] ID requests (I): compulsory only with grounds, voluntary decline has no effect; cuffing free, MDT/booking need grounds; warrant counts only once identity is legitimately known (static)
 ### Phase 3: civilian services
-- [ ] **next** Tow contract queue (player requests, police impounds, NPC fallback); mechanic repair orders; impound release
+- [x] Tow contract queue: roadside requests, grounded police impounds, generated wrecks, county fallback, impound release (save v10) (static)
+- [ ] **next** Mechanic repair orders; civilian phone (bank, mail, fines, vehicles, jobs, 911)
 - [ ] Civilian phone (bank, mail, fines, vehicles, jobs, requests, 911)
 - [ ] Tune civilian earnings above emergency pay (addendum 5 targets)
 ### Phase 4: living county

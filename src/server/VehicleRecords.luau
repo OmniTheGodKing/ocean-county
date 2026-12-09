@@ -50,10 +50,16 @@ function VehicleRecords.isWantedVehicle(model: Model): boolean
 	return record ~= nil and record.registration == "suspended"
 end
 
+-- Citations the owner still has to pay: mailed camera fines, and tow bills (kind "tow_bill", never mailed, so
+-- they don't count toward registration)
+local function payable(c: DataService.Citation): boolean
+	return not c.paid and (c.mailed or c.kind == "tow_bill")
+end
+
 local function owedOn(record: DataService.VehicleRecord): number
 	local total = 0
 	for _, c in record.citations do
-		if c.mailed and not c.paid then
+		if payable(c) then
 			total += c.fine
 		end
 	end
@@ -80,6 +86,8 @@ local function publish(player: Player)
 			registration = record.registration,
 			unpaid = record.unpaidCamera,
 			owed = owedOn(record),
+			impounded = record.impounded == true,
+			towedTo = record.towedTo,
 		})
 	end
 	table.sort(list, function(a, b)
@@ -172,12 +180,42 @@ function VehicleRecords.addCitation(model: Model, info: CitationInfo): boolean
 	return true
 end
 
+-- Tow states (TowService, VehicleService). Each republishes the owner's private view.
+function VehicleRecords.setImpounded(player: Player, record: DataService.VehicleRecord, impounded: boolean)
+	record.impounded = impounded
+	if impounded then
+		record.towedTo = nil
+	end
+	publish(player)
+end
+
+function VehicleRecords.setTowedTo(player: Player, record: DataService.VehicleRecord, place: string?)
+	record.towedTo = place
+	publish(player)
+end
+
+-- An unpaid tow bill on this car's record (the requester couldn't pay at completion). Not mailed, so it never
+-- touches registration; it is paid with the other fines in the V menu.
+function VehicleRecords.addTowBill(player: Player, record: DataService.VehicleRecord, fine: number, at: number)
+	table.insert(record.citations, {
+		id = HttpService:GenerateGUID(false),
+		kind = "tow_bill",
+		fine = math.floor(fine),
+		mailed = false,
+		at = at,
+		paid = false,
+		officer = nil,
+	})
+	recompute(player, record)
+	publish(player)
+end
+
 -- Pays one mailed citation by its position in the record's list. Idempotent: a paid one can't be paid twice.
 function VehicleRecords.pay(player: Player, vehicleId: string, index: number): (boolean, number)
 	local profile = DataService.get(player)
 	local record = profile and profile.vehicleRecords[vehicleId]
 	local citation = record and record.citations[index]
-	if not record or not citation or not citation.mailed or citation.paid then
+	if not record or not citation or not payable(citation) then
 		return false, 0
 	end
 	if not DataService.takeCash(player, citation.fine, "fine") then
@@ -207,7 +245,7 @@ function VehicleRecords.payAll(player: Player): (boolean, number)
 	end
 	for _, record in profile.vehicleRecords do
 		for _, c in record.citations do
-			if c.mailed then
+			if payable(c) then
 				c.paid = true
 			end
 		end
@@ -240,11 +278,11 @@ function VehicleRecords.start()
 		end
 		local ok, total = VehicleRecords.payAll(player)
 		if ok then
-			notify:FireClient(player, `Paid ${total} in camera fines.`)
+			notify:FireClient(player, `Paid ${total} in fines and tow bills.`)
 		elseif total > 0 then
-			notify:FireClient(player, `You need ${total} to pay your camera fines.`)
+			notify:FireClient(player, `You need ${total} to pay your fines and tow bills.`)
 		else
-			notify:FireClient(player, "You have no camera fines to pay.")
+			notify:FireClient(player, "You have no fines or tow bills to pay.")
 		end
 	end)
 end

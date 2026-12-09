@@ -183,6 +183,15 @@ local function on911(player: Player, kind: unknown, text: unknown)
 	notify:FireClient(player, "911: Help is on the way.")
 end
 
+-- A service can refuse a responder before they get assigned (TowService: own-car contracts, one tow at a time).
+-- Returns the refusal text, or nil to allow.
+type RespondGate = (Player, IncidentService.Incident) -> string?
+local respondGate: RespondGate? = nil
+
+function DispatchService.setRespondGate(fn: RespondGate)
+	respondGate = fn
+end
+
 local UNIT_STATUSES = { enroute = true, onscene = true, transporting = true }
 
 local function onDispatchAction(player: Player, action: unknown, id: unknown)
@@ -224,6 +233,12 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 	end
 	local onIt = incident.units[player] ~= nil
 	if action == "respond" and not onIt then
+		local gate = respondGate
+		local refusal = if gate then gate(player, incident) else nil
+		if refusal then
+			notify:FireClient(player, refusal)
+			return
+		end
 		IncidentService.assign(player, incident.id)
 	elseif action == "unrespond" and onIt then
 		IncidentService.unassign(player, incident.id)

@@ -15,6 +15,8 @@ local call911 = remotes:WaitForChild("Call911") :: RemoteEvent
 local dispatchAction = remotes:WaitForChild("DispatchAction") :: RemoteEvent
 local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
 local mdtLookup = remotes:WaitForChild("MDTLookup") :: RemoteFunction
+local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
+local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 
 local player = Players.LocalPlayer
 local gui = UI.screen("Dispatch")
@@ -65,6 +67,11 @@ UI.button(callList, "Call", function()
 	callMenu.Visible = false
 end, UI.BAD)
 pickService("police")
+-- Roadside tow for your own spawned car (price is taken on delivery; the server validates everything)
+UI.button(callList, `Request tow ({UI.money(Economy.TOW_REQUEST_PRICE)}, paid on delivery)`, function()
+	towRequest:FireServer("request")
+	callMenu.Visible = false
+end, UI.PANEL)
 
 -- Calls board ---------------------------------------------------------------------
 
@@ -249,6 +256,16 @@ local function runLookup()
 	for _, line in lines :: { string } do
 		local color = if string.find(line, "WARRANT") then Color3.fromRGB(255, 110, 100) else UI.TEXT
 		UI.label(results, line, 14, color).Font = Enum.Font.Code
+	end
+	-- A plate result can lead to an impound order (the server checks the grounds and refuses without them)
+	local plateLine = (lines :: { string })[1] or ""
+	if string.sub(plateLine, 1, 6) == "PLATE:" then
+		local plate = string.match(plateLine, "^PLATE:%s*(%S+)")
+		if plate then
+			UI.button(results, "Order impound", function()
+				towRequest:FireServer("impound", plate)
+			end, UI.DARK)
+		end
 	end
 	-- Warrant requests only appear after a granted person lookup (first line is NAME:)
 	local personLines = lines :: { string }

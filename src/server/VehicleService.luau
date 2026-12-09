@@ -582,13 +582,30 @@ local function spawnVehicle(player: Player, vehicleId: string)
 		notify:FireClient(player, "Buy it at Greenville Motors first.")
 		return
 	end
-	local pad = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
-		return padAllows(candidate, player, teamId)
-	end)
-	if not pad then
-		notify:FireClient(player, "Go to one of your vehicle pads.")
+	-- Tow states on a personal car's record (TowService sets them)
+	local existing = if Vehicles.customizable(config) then DataService.recordForType(player, config.id) else nil
+	if existing and existing.impounded == true then
+		notify:FireClient(player, `Your {config.name} is impounded. Pay the ${Economy.IMPOUND_FEE} release fee at the Impound Lot.`)
 		return
 	end
+	local atRepair = existing ~= nil and existing.towedTo == "repair"
+	local found: BasePart?
+	if atRepair then
+		-- Towed to Greenville Auto Repair: it waits there, free to take back
+		found = nearestTagged("RepairBay", root.Position, 80)
+	else
+		found = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
+			return padAllows(candidate, player, teamId)
+		end)
+	end
+	if not found then
+		notify:FireClient(
+			player,
+			if atRepair then `Your {config.name} is at Greenville Auto Repair. Go to the Repair Bay to take it back.` else "Go to one of your vehicle pads."
+		)
+		return
+	end
+	local pad: BasePart = found
 
 	-- Don't spawn on top of another car
 	if padBlocked(pad, owned[player]) then
@@ -607,6 +624,10 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	local at = CFrame.new(pad.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * pad.CFrame.Rotation
 	-- Personal cars wear their record's permanent plate; job and agency vehicles get a fresh random one
 	local record = if Vehicles.customizable(config) then DataService.ensureRecord(player, config.id) else nil
+	if record and record.towedTo ~= nil then
+		record.towedTo = nil -- taken back from the repair bay
+		DataService.notifyRecordsChanged(player)
+	end
 	local plateText: string
 	if record then
 		plateText = record.plate

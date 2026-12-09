@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-09
+- Towing is a real job: request a tow from the V menu, police can impound cars when they have a reason, and county tow covers it when no operator is around.
 - MDT: officers can post BOLOs for a plate or a description and request warrants tied to a real call. Records now show convictions and cleared warrants separately.
 - Officers can ask for ID (I). You only have to show it if they have a real reason; otherwise you can say no and nothing happens.
 - Siren tones (Q: wail, yelp, phaser, hi-lo for fire and EMS) and a horn for every car (hold X). Silent until sound files are picked.

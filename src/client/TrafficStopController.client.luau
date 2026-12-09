@@ -66,6 +66,7 @@ local function applyState(state: unknown)
 		resolveButton("Warning", "warning")
 		resolveButton("Citation", "citation", UI.ACCENT)
 		resolveButton("Assist", "assist", UI.GOOD)
+		resolveButton("Order impound", "impound", UI.DARK)
 		resolveButton("End", "close", UI.BAD)
 		panel.Visible = true
 	elseif s.role == "driver" then

@@ -1,60 +1,101 @@
 --!strict
--- Tow operator job (blueprint: "Tow: vehicles + dispatch"). Tow operators get real work from dispatch.
+-- Tow operator job (blueprint: "Tow: vehicles + dispatch"; addendum s2: towing is a real civilian profession).
 --
--- Two sources of tow calls:
---   * abandoned vehicles: an OCVehicle nobody has sat in for ABANDON_AFTER seconds whose owner is
---     gone or more than ABANDON_OWNER_RANGE studs away
---   * generated wrecks: the event director (generator "tow_wreck") spawns one while a tow operator is online and no wreck is open, at most once every
---     WRECK_INTERVAL seconds at a DropPoint / BusStop (tagged "TowTarget")
+-- Contract sources (all are tow incidents on the calls board for tow operators, with an `origin` chip):
+--   * generated (origin "automated"): abandoned vehicles (an OCVehicle nobody has sat in for ABANDON_AFTER seconds
+--     whose owner is gone or more than ABANDON_OWNER_RANGE studs away) and wrecks (the event director's
+--     "tow_wreck" generator, at a DropPoint / BusStop tagged "TowTarget"). Delivered to the Impound.
+--   * player roadside request (origin "service", source "player"): the owner asks for a tow of their own spawned
+--     personal car (V menu / 911 menu, remote TowRequest "request"). Delivered to the Repair Bay (tag RepairBay).
+--     The requester pays Economy.TOW_REQUEST_PRICE on delivery only; the operator is paid what was collected. A
+--     requester who can't pay owes it as an unpaid "tow_bill" on that car's record (never affects registration).
+--   * police-authorized impound (origin "officer", source "player"): TowService.orderImpound, only with grounds
+--     (suspended registration, abandoned / wrecked car, or a grounded traffic stop). Delivered to the Impound; the
+--     car's record gets impounded = true and the owner pays Economy.IMPOUND_FEE at the Impound lot to release it.
 --
--- Calls go out as incidents with audience "tow" (civilians whose Job is "Tow" see them on the
--- calls board, C). Lifecycle: call -> drive a TowTruck within HOOK_RANGE -> "Hook up" (hold F) ->
--- the target is hidden and the truck gets attribute Towing = incident id (plus a TowLoad block on
--- the bed) -> drive within DROP_RANGE of an "Impound" part -> paid, incident resolved, an abandoned
--- vehicle is despawned through VehicleService, a wreck is destroyed. Unhooked calls cancel after
--- EXPIRE_AFTER seconds.
+-- Lifecycle: call -> a tow operator accepts it on the board (or just hooks it up, which accepts it) -> drive a
+-- TowTruck within HOOK_RANGE -> "Hook up" (hold F) -> the target is hidden and the truck gets attribute
+-- Towing = incident id (plus a TowLoad block on the bed) -> drive within DROP_RANGE of the destination zone ->
+-- paid, incident resolved, the car is despawned through VehicleService (record flags set), a wreck is destroyed.
+-- Unhooked generated calls cancel after EXPIRE_AFTER seconds.
 --
--- The HUD waypoint (JobTarget / JobTargetName) points tow operators at the nearest open call, or
--- at the impound lot while towing.
+-- County tow (NPC fallback, requests and impounds only): if no tow operator is on duty, or nobody accepts within
+-- Economy.TOW_ACCEPT_TIMEOUT, County tow is dispatched and arrives Economy.TOW_COUNTY_DELAY seconds later (an
+-- operator accepting in the meantime stands it down). It despawns the car into its destination state: a request
+-- leaves it "at Greenville Auto Repair" (the owner respawns it there free) and charges the higher county price; an
+-- impound sets impounded = true. An operator who accepts but never hooks up is released after ASSIGN_GRACE.
 --
--- Map hooks (CollectionService tags): Impound (drop zone part), DropPoint / BusStop (wreck spots).
+-- Anti-farm: an operator can't take a contract on their own car; one open request per requester plus a cooldown;
+-- the reward is claimed once per incident (IncidentService.claimReward); officers are rate limited and capped.
+--
+-- The HUD waypoint (JobTarget / JobTargetName) points tow operators at the contract they accepted (else the nearest
+-- open call), or at the destination while towing.
+--
+-- Map hooks (CollectionService tags): Impound (drop zone and "Release vehicle" prompt), RepairBay (request drop
+-- zone), DropPoint / BusStop (wreck spots).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
+local ModerationService = require(script.Parent.ModerationService)
+local PrivateStatus = require(script.Parent.PrivateStatus)
+local RateLimit = require(script.Parent.RateLimit)
+local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
+local Roles = require(ReplicatedStorage.Shared.Roles)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local ABANDON_AFTER = 300 -- seconds with nobody in the vehicle
 local ABANDON_OWNER_RANGE = 500 -- owner this far away counts as gone
 local WRECK_INTERVAL = 240
-local EXPIRE_AFTER = 600 -- unhooked calls cancel after this
+local EXPIRE_AFTER = 600 -- unhooked generated calls cancel after this
+local CONTRACT_LIFETIME = 1500 -- incident lifetime for requests and impounds (County tow resolves them well before)
 local HOOK_RANGE = 20
 local HOOK_SLACK = 4 -- server tolerance on top of HOOK_RANGE (prompt range is measured from the player)
 local HOOK_HOLD = 3
 local DROP_RANGE = 40
-local MAX_VEHICLE_CALLS = 4 -- open abandoned-vehicle calls at once
+local MAX_VEHICLE_CALLS = 4 -- open generated abandoned-vehicle calls at once
 local RECALL_DELAY = 600 -- a vehicle whose call lapsed isn't called in again for this long
 local HIDE_Y = -300 -- hooked targets wait here, anchored and out of sight
+local ASSIGN_GRACE = 360 -- an operator who accepted but hasn't hooked up by now is released
+local COUNTY_BUSY_RETRY = 30 -- County tow waits this long when someone is still in the car
+local ORDER_RANGE = 250 -- an officer ordering an impound must be this close to the vehicle
+local ORDER_COOLDOWN = 10 -- seconds between one officer's impound orders
+local MAX_OFFICER_OPEN = 3 -- open impound contracts per officer
+local RELEASE_COOLDOWN = 2
+local REPAIR_NAME = "Greenville Auto Repair"
+local NO_GROUNDS = "No grounds to impound this vehicle."
 
-local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
+local remotes = ReplicatedStorage.Remotes
+local notify = remotes.Notify :: RemoteEvent
+local towRequest = remotes.TowRequest :: RemoteEvent
 
 local TowService = {}
+
+type Contract = "generated" | "request" | "officer"
+type Dest = "impound" | "repair"
 
 type Call = {
 	incidentId: number,
 	kind: "wreck" | "vehicle",
+	contract: Contract,
+	dest: Dest,
 	target: Model,
 	label: string, -- plate, or "Wreck"
 	vehicleName: string,
 	ownerId: number?,
+	requesterId: number?, -- request: who asked and pays
+	orderedBy: number?, -- officer: who ordered it
+	price: number, -- what the operator is paid on delivery
 	created: number,
 	hooked: boolean,
 	done: boolean,
@@ -65,6 +106,23 @@ type Call = {
 	anchored: { [BasePart]: boolean }, -- original Anchored values, restored on release
 	prompt: ProximityPrompt?,
 	lastTouch: number,
+	-- County tow fallback (requests and impounds)
+	waitingSince: number, -- since when nobody has been working this contract
+	assignedSince: number, -- 0 while nobody is assigned
+	county: boolean, -- County tow dispatched
+	countyAt: number, -- when it arrives
+}
+
+type Extra = {
+	contract: Contract,
+	dest: Dest,
+	requesterId: number?,
+	orderedBy: number?,
+	price: number,
+	text: string,
+	caller: string,
+	source: IncidentService.Source,
+	origin: IncidentService.Origin,
 }
 
 local calls: { Call } = {}
@@ -72,6 +130,9 @@ local byTarget: { [Model]: Call } = {}
 local idleSince: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local ignoreUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local hasTarget: { [Player]: boolean } = {}
+local openRequests: { [number]: Call } = {} -- requester user id -> their open request
+local lastRequest: { [number]: number } = {} -- requester user id -> os.clock when they last asked (cooldown)
+local lastOrder: { [number]: number } = {} -- officer user id -> os.clock of the last impound order
 
 -- Helpers ------------------------------------------------------------------
 
@@ -114,10 +175,10 @@ local function nearestSpotName(position: Vector3): string
 	return best
 end
 
-local function nearestImpound(position: Vector3): BasePart?
+local function nearestZone(tagName: string, position: Vector3): BasePart?
 	local best: BasePart? = nil
 	local bestDistance = math.huge
-	for _, zone in taggedParts("Impound") do
+	for _, zone in taggedParts(tagName) do
 		local d = (zone.Position - position).Magnitude
 		if d < bestDistance then
 			best = zone
@@ -127,8 +188,17 @@ local function nearestImpound(position: Vector3): BasePart?
 	return best
 end
 
-local function atImpound(position: Vector3): boolean
-	local zone = nearestImpound(position)
+-- Where a call's car gets dropped: the Impound, or the Repair Bay for roadside requests
+local function destZone(call: Call, position: Vector3): BasePart?
+	return nearestZone(if call.dest == "repair" then "RepairBay" else "Impound", position)
+end
+
+local function destName(call: Call): string
+	return if call.dest == "repair" then REPAIR_NAME else "the Impound lot"
+end
+
+local function atDest(call: Call, position: Vector3): boolean
+	local zone = destZone(call, position)
 	return zone ~= nil and (zone.Position - position).Magnitude <= DROP_RANGE
 end
 
@@ -169,6 +239,25 @@ local function occupied(model: Model): boolean
 	return false
 end
 
+local function callOfIncident(id: number): Call?
+	for _, call in calls do
+		if call.incidentId == id and not call.done then
+			return call
+		end
+	end
+	return nil
+end
+
+-- Sends a requester their private "open request" state (the V menu shows Cancel while it is open)
+local function pushRequestState(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	if not player then
+		return
+	end
+	local call = openRequests[userId]
+	PrivateStatus.set(player, { tow = if call then { open = true, price = call.price } else false })
+end
+
 local function removeCall(call: Call)
 	local i = table.find(calls, call)
 	if i then
@@ -180,6 +269,11 @@ local function removeCall(call: Call)
 	if call.prompt then
 		call.prompt:Destroy()
 		call.prompt = nil
+	end
+	local requesterId = call.requesterId
+	if requesterId and openRequests[requesterId] == call then
+		openRequests[requesterId] = nil
+		pushRequestState(requesterId)
 	end
 end
 
@@ -264,6 +358,8 @@ local function release(call: Call, reason: string)
 	clearHook(call)
 	call.hooked = false
 	call.hooker = nil
+	call.waitingSince = os.clock()
+	call.assignedSince = 0
 	if hooker and hooker.Parent == Players then
 		IncidentService.unassign(hooker, call.incidentId)
 		notify:FireClient(hooker, reason, 4)
@@ -280,6 +376,7 @@ local function hook(call: Call, player: Player, truck: Model)
 	call.hooker = player
 	call.truck = truck
 	call.lastTouch = os.clock()
+	call.county = false -- an operator has it: County tow stands down
 	if call.prompt then
 		call.prompt:Destroy()
 		call.prompt = nil
@@ -322,10 +419,10 @@ local function hook(call: Call, player: Player, truck: Model)
 	truck:SetAttribute("Towing", call.incidentId)
 	IncidentService.assign(player, call.incidentId)
 	IncidentService.setStatus(player, "transporting")
-	if nearestImpound(chassis.Position) then
-		notify:FireClient(player, `Hooked up {call.label}. Drive to the Impound lot.`, 5)
+	if destZone(call, chassis.Position) then
+		notify:FireClient(player, `Hooked up {call.label}. Drive to {destName(call)}.`, 5)
 	else
-		notify:FireClient(player, "Hooked up, but this map has no Impound lot yet.", 5)
+		notify:FireClient(player, "Hooked up, but this map has no drop zone for it yet.", 5)
 	end
 end
 
@@ -352,6 +449,10 @@ local function addPrompt(call: Call)
 			notify:FireClient(player, "Take the Tow Operator job at the Job Center first.")
 			return
 		end
+		if call.ownerId == player.UserId then
+			notify:FireClient(player, "You can't tow your own vehicle. Ask another operator.")
+			return
+		end
 		local truck = towTruckOf(player)
 		if not truck or not truck.PrimaryPart or truck == call.target then
 			notify:FireClient(player, "Drive a Tow Truck up to it to hook up.")
@@ -365,43 +466,69 @@ local function addPrompt(call: Call)
 			notify:FireClient(player, "Pull the truck closer.")
 			return
 		end
+		if call.kind == "vehicle" and occupied(call.target) then
+			notify:FireClient(player, "Somebody is still in that vehicle.")
+			return
+		end
 		hook(call, player, truck)
 	end)
 end
 
 -- Calls ---------------------------------------------------------------------------
 
-local function openCall(kind: "wreck" | "vehicle", target: Model, label: string, vehicleName: string, ownerId: number?, caller: string, generatorId: string?, sceneId: string?): Call?
+local function openCall(
+	kind: "wreck" | "vehicle",
+	target: Model,
+	label: string,
+	vehicleName: string,
+	ownerId: number?,
+	caller: string,
+	generatorId: string?,
+	sceneId: string?,
+	extra: Extra?
+): Call?
 	local anchor = target.PrimaryPart
 	if not anchor then
 		return nil
 	end
 	local position = anchor.Position
+	local job = Jobs.byId["Tow"]
+	local contract: Contract = if extra then extra.contract else "generated"
 	local incident = DispatchService.open({
 		audience = "tow",
 		category = "tow",
 		priority = 3,
-		text = `Tow: {label} at {nearestSpotName(position)}`,
+		text = if extra then extra.text else `Tow: {label} at {nearestSpotName(position)}`,
 		position = position,
-		caller = caller,
-		lifetime = EXPIRE_AFTER,
-		source = "environment",
+		caller = if extra then extra.caller else caller,
+		lifetime = if contract == "generated" then EXPIRE_AFTER else CONTRACT_LIFETIME,
+		source = if extra then extra.source else "environment",
 		generatorId = generatorId,
 		sceneId = sceneId,
-		origin = "automated",
+		origin = if extra then extra.origin else "automated",
 	})
+	local t = os.clock()
 	local call: Call = {
 		incidentId = incident.id,
 		kind = kind,
+		contract = contract,
+		dest = if extra then extra.dest else "impound",
 		target = target,
 		label = label,
 		vehicleName = vehicleName,
 		ownerId = ownerId,
-		created = os.clock(),
+		requesterId = if extra then extra.requesterId else nil,
+		orderedBy = if extra then extra.orderedBy else nil,
+		price = if extra then extra.price else (if job then job.pay else 250),
+		created = t,
 		hooked = false,
 		done = false,
 		anchored = {},
-		lastTouch = os.clock(),
+		lastTouch = t,
+		waitingSince = t,
+		assignedSince = 0,
+		county = false,
+		countyAt = 0,
 	}
 	table.insert(calls, call)
 	byTarget[target] = call
@@ -412,7 +539,7 @@ end
 local function countCalls(kind: "wreck" | "vehicle"): number
 	local n = 0
 	for _, call in calls do
-		if call.kind == kind and not call.done then
+		if call.kind == kind and call.contract == "generated" and not call.done then
 			n += 1
 		end
 	end
@@ -526,6 +653,175 @@ function TowService.cancelCall(incidentId: number, resolution: string): boolean
 	return false
 end
 
+-- Player requests and police impounds --------------------------------------------------
+
+local function vehicleLabel(model: Model): (string, string)
+	local plate = model:GetAttribute("Plate")
+	local config = Vehicles.byId[tostring(model:GetAttribute("VehicleId"))]
+	return if typeof(plate) == "string" then plate else "NO PLATE", if config then config.name else "vehicle"
+end
+
+-- Roadside request: tow the requester's own spawned personal car to the Repair Bay. The price is taken on delivery.
+local function requestTow(player: Player)
+	if CustodyState.isJailed(player) then
+		return
+	end
+	local model = VehicleService.ownedBy(player)
+	if not model or not model.Parent or not model.PrimaryPart or not VehicleService.recordIdOf(model) then
+		notify:FireClient(player, "Spawn your own car first. Tow requests are for your personal cars.")
+		return
+	end
+	if openRequests[player.UserId] then
+		notify:FireClient(player, "You already have a tow request open.")
+		return
+	end
+	if byTarget[model] or model:GetAttribute("Towing") ~= nil then
+		notify:FireClient(player, "That car already has a tow on the way.")
+		return
+	end
+	local t = os.clock()
+	local readyAt = (lastRequest[player.UserId] or -math.huge) + Economy.TOW_REQUEST_COOLDOWN
+	if t < readyAt then
+		notify:FireClient(player, `You can request another tow in {math.ceil(readyAt - t)}s.`)
+		return
+	end
+
+	local plate, name = vehicleLabel(model)
+	local price = Economy.TOW_REQUEST_PRICE
+	local call = openCall(
+		"vehicle",
+		model,
+		plate,
+		name,
+		player.UserId,
+		player.DisplayName,
+		nil,
+		nil,
+		{
+			contract = "request",
+			dest = "repair",
+			requesterId = player.UserId,
+			price = price,
+			text = `Tow request: {plate} ({name}) at {nearestSpotName(model.PrimaryPart.Position)}. Pays ${price}. To {REPAIR_NAME}.`,
+			caller = player.DisplayName,
+			source = "player",
+			origin = "service",
+		}
+	)
+	if not call then
+		return
+	end
+	lastRequest[player.UserId] = t
+	openRequests[player.UserId] = call
+	pushRequestState(player.UserId)
+	notify:FireClient(
+		player,
+		`Tow requested for {plate}: ${price}, taken only when it's delivered to {REPAIR_NAME}. If no operator takes it, County tow comes (${Economy.TOW_COUNTY_PRICE}).`,
+		8
+	)
+end
+
+local function cancelRequest(player: Player)
+	local call = openRequests[player.UserId]
+	if not call or call.done then
+		notify:FireClient(player, "You have no open tow request.")
+		return
+	end
+	if call.hooked then
+		notify:FireClient(player, "An operator already has your car hooked up.")
+		return
+	end
+	cancel(call, "Cancelled by requester")
+	notify:FireClient(player, "Tow request cancelled.")
+end
+
+-- True if this spawned car counts as abandoned or wrecked (grounds for an officer-ordered impound)
+local function abandonedOrWrecked(model: Model): boolean
+	local health = model:GetAttribute("Health")
+	if typeof(health) == "number" and health <= 0 then
+		return true
+	end
+	local since = idleSince[model]
+	return since ~= nil and not occupied(model) and os.clock() - since >= ABANDON_AFTER
+end
+
+-- An officer orders an impound. Server-validated: needs grounds (suspended registration, abandoned / wrecked car,
+-- or `fromGroundedStop` = the car of a grounded traffic stop). Creates an Impound tow contract. Returns ok, text.
+function TowService.orderImpound(officer: Player, model: Model, fromGroundedStop: boolean): (boolean, string)
+	if not Util.isLaw(officer) or not CollectionService:HasTag(model, "OCVehicle") or not model.Parent or not model.PrimaryPart then
+		return false, NO_GROUNDS
+	end
+	if model:GetAttribute("Police") == true then
+		return false, NO_GROUNDS -- agency cars aren't impounded
+	end
+	local grounded = fromGroundedStop or VehicleRecords.isWantedVehicle(model) or abandonedOrWrecked(model)
+	if not grounded then
+		return false, NO_GROUNDS
+	end
+	local root = Util.rootOf(officer)
+	if not root or (root.Position - model.PrimaryPart.Position).Magnitude > ORDER_RANGE then
+		return false, "Get closer to the vehicle."
+	end
+	if byTarget[model] or model:GetAttribute("Towing") ~= nil then
+		return false, "That vehicle already has a tow call."
+	end
+	local open = 0
+	for _, call in calls do
+		if call.orderedBy == officer.UserId then
+			open += 1
+		end
+	end
+	if open >= MAX_OFFICER_OPEN then
+		return false, "You already have several impounds waiting. Let those finish first."
+	end
+	local t = os.clock()
+	if t - (lastOrder[officer.UserId] or -math.huge) < ORDER_COOLDOWN then
+		return false, "Wait a moment before ordering another impound."
+	end
+
+	local plate, name = vehicleLabel(model)
+	local call = openCall(
+		"vehicle",
+		model,
+		plate,
+		name,
+		VehicleService.ownerIdOf(model),
+		officer.DisplayName,
+		nil,
+		nil,
+		{
+			contract = "officer",
+			dest = "impound",
+			orderedBy = officer.UserId,
+			price = (Jobs.byId["Tow"] and Jobs.byId["Tow"].pay) or 250,
+			text = `Impound: {plate} ({name}) at {nearestSpotName(model.PrimaryPart.Position)}`,
+			caller = officer.DisplayName,
+			source = "player",
+			origin = "officer",
+		}
+	)
+	if not call then
+		return false, NO_GROUNDS
+	end
+	lastOrder[officer.UserId] = t
+	ModerationService.logInteraction(officer, `Impound ordered {plate}`, VehicleService.ownerOf(model))
+	return true, `Impound ordered for {plate}. A tow operator will pick it up.`
+end
+
+-- Charges the requester when their car is delivered. If they can't pay, it becomes an unpaid tow bill on the car.
+-- Returns true if the price was actually collected (the operator is paid only what was collected).
+local function chargeRequester(owner: Player, record: DataService.VehicleRecord, price: number, name: string): boolean
+	local collected = DataService.takeCash(owner, price, "tow_request")
+	if collected then
+		notify:FireClient(owner, `Your {name} is at {REPAIR_NAME}. Tow paid: -${price}. Take it back from the Repair Bay (V menu), free.`, 7)
+	else
+		VehicleRecords.addTowBill(owner, record, price, os.time())
+		notify:FireClient(owner, `Your {name} is at {REPAIR_NAME}. You couldn't pay the ${price} tow, so it's an unpaid tow bill on that car. Pay it in the V menu.`, 8)
+	end
+	VehicleRecords.setTowedTo(owner, record, "repair")
+	return collected
+end
+
 -- Finishing -----------------------------------------------------------------------
 
 local function complete(call: Call, driver: Player)
@@ -536,26 +832,128 @@ local function complete(call: Call, driver: Player)
 	removeCall(call)
 	clearHook(call)
 
-	local job = Jobs.byId["Tow"]
-	local pay = if job then job.pay else 250
 	-- Same pay path as the other jobs (DataService.addCash). Job pay has no AFK gate; a driver
-	-- who just reached the lot with a load is active by definition.
-	if IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
-		DataService.addCash(driver, pay, "tow")
-		notify:FireClient(driver, `Towed to impound: +${pay}`, 4)
+	-- who just reached the drop zone with a load is active by definition. One claim per incident.
+	-- Player requests: charge the requester first and pay the operator only what was collected,
+	-- so a broke requester plus a friendly operator can't mint money.
+	local requestCharged = false
+	local collected = true
+	if call.contract == "request" and call.kind == "vehicle" then
+		local record, owner = VehicleRecords.recordOf(call.target)
+		if record and owner then
+			requestCharged = true
+			collected = chargeRequester(owner, record, call.price, call.vehicleName)
+		else
+			collected = false
+		end
+	end
+	local paid = 0
+	if collected and IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
+		paid = call.price
+		local reason = if call.contract == "request" then "tow_request" elseif call.contract == "officer" then "tow_impound" else "tow_generated"
+		DataService.addCash(driver, paid, reason)
+		notify:FireClient(driver, `Delivered {call.label} to {destName(call)}: +${paid}`, 4)
+	elseif not collected then
+		notify:FireClient(driver, `Delivered {call.label}. The customer couldn't pay, so there was no fee.`, 5)
 	end
 
 	if call.kind == "vehicle" then
-		VehicleService.impound(call.target)
-		local ownerId = call.ownerId
-		local owner = if ownerId then Players:GetPlayerByUserId(ownerId) else nil
-		if owner then
-			notify:FireClient(owner, `Your {call.vehicleName} was towed to impound.`, 5)
+		local record, owner = VehicleRecords.recordOf(call.target)
+		if call.contract == "request" then
+			if not requestCharged and record and owner then
+				chargeRequester(owner, record, call.price, call.vehicleName)
+			end
+		elseif call.contract == "officer" and record and owner then
+			VehicleRecords.setImpounded(owner, record, true)
+			notify:FireClient(owner, `Your {call.vehicleName} was impounded. Pay ${Economy.IMPOUND_FEE} at the Impound Lot to release it.`, 7)
+		elseif call.contract == "generated" then
+			local ownerId = call.ownerId
+			local who = if ownerId then Players:GetPlayerByUserId(ownerId) else nil
+			if who then
+				notify:FireClient(who, `Your {call.vehicleName} was towed to impound.`, 5)
+			end
 		end
+		VehicleService.impound(call.target)
 	else
 		call.target:Destroy()
 	end
-	IncidentService.resolve(call.incidentId, "Towed to impound", false)
+	IncidentService.resolve(call.incidentId, if call.dest == "repair" then `Delivered to {REPAIR_NAME}` else "Towed to impound", false)
+end
+
+-- County tow: nobody (or nobody in time) took a request or impound. The car is despawned into its destination state.
+local function countyTow(call: Call)
+	if call.done or call.hooked then
+		return
+	end
+	local target = call.target
+	if not target.Parent or not target.PrimaryPart then
+		cancel(call, "Vehicle gone")
+		return
+	end
+	if occupied(target) then
+		call.countyAt = os.clock() + COUNTY_BUSY_RETRY -- never drop somebody out of their car
+		return
+	end
+	call.done = true
+	removeCall(call)
+	clearHook(call)
+	local record, owner = VehicleRecords.recordOf(target)
+	if call.contract == "request" and record and owner then
+		chargeRequester(owner, record, Economy.TOW_COUNTY_PRICE, call.vehicleName)
+	elseif call.contract == "officer" then
+		if record and owner then
+			VehicleRecords.setImpounded(owner, record, true)
+			notify:FireClient(owner, `County tow impounded your {call.vehicleName}. Pay ${Economy.IMPOUND_FEE} at the Impound Lot to release it.`, 7)
+		end
+		local officer = if call.orderedBy then Players:GetPlayerByUserId(call.orderedBy) else nil
+		if officer then
+			notify:FireClient(officer, `County tow impounded {call.label}.`, 5)
+		end
+	end
+	VehicleService.impound(target)
+	IncidentService.resolve(call.incidentId, "County tow", false)
+end
+
+-- Decides whether County tow should be dispatched for a not-yet-hooked service contract
+local function serviceTick(call: Call, incident: IncidentService.Incident)
+	local t = os.clock()
+	if next(incident.units) ~= nil then
+		if call.assignedSince == 0 then
+			call.assignedSince = t
+		end
+		if t - call.assignedSince < ASSIGN_GRACE then
+			call.county = false -- an operator has accepted: County tow stands down
+			call.waitingSince = t
+			return
+		end
+		-- Accepted but never hooked up: let go of it so the contract can't sit forever
+		local units = {}
+		for unit in incident.units do
+			table.insert(units, unit)
+		end
+		for _, unit in units do
+			IncidentService.unassign(unit, call.incidentId)
+			notify:FireClient(unit, "Tow contract released: no hook-up in time.", 4)
+		end
+		call.assignedSince = 0
+		call.waitingSince = t - Economy.TOW_ACCEPT_TIMEOUT -- County tow may start right away
+	end
+	call.assignedSince = 0
+	if not call.county then
+		-- With nobody on duty County tow is dispatched at once; otherwise operators get TOW_ACCEPT_TIMEOUT first
+		local grace = if #Roles.onDuty("tow") == 0 then 0 else Economy.TOW_ACCEPT_TIMEOUT
+		if t - call.waitingSince >= grace then
+			call.county = true
+			call.countyAt = t + Economy.TOW_COUNTY_DELAY
+			local requesterId = call.requesterId
+			local requester = if requesterId then Players:GetPlayerByUserId(requesterId) else nil
+			if requester then
+				notify:FireClient(requester, `County tow is on the way ({Economy.TOW_COUNTY_DELAY}s). Price ${Economy.TOW_COUNTY_PRICE}.`, 6)
+			end
+		end
+	elseif t >= call.countyAt then
+		countyTow(call)
+	end
 end
 
 local function tickCall(call: Call)
@@ -569,12 +967,15 @@ local function tickCall(call: Call)
 			cancel(call, "Vehicle gone")
 		elseif not incident or incident.status == "resolved" or incident.status == "cancelled" then
 			cancel(call, "Call closed")
-		elseif os.clock() - call.created >= EXPIRE_AFTER then
+		elseif call.contract == "generated" and os.clock() - call.created >= EXPIRE_AFTER then
 			cancel(call, "Expired")
-		elseif call.kind == "vehicle" and occupied(target) then
+		elseif call.contract == "generated" and call.kind == "vehicle" and occupied(target) then
 			cancel(call, "Owner came back")
 		elseif not call.prompt then
 			addPrompt(call) -- reopened after a release
+		end
+		if not call.done and call.contract ~= "generated" and incident then
+			serviceTick(call, incident)
 		end
 		return
 	end
@@ -597,15 +998,15 @@ local function tickCall(call: Call)
 		IncidentService.setStatus(hooker, "transporting")
 	end
 
-	if atImpound(chassis.Position) then
+	if atDest(call, chassis.Position) then
 		local driver = driverOf(truck)
-		if driver and isTow(driver) then
+		if driver and isTow(driver) and driver.UserId ~= call.ownerId then
 			complete(call, driver)
 		end
 	end
 end
 
--- Waypoint: nearest open call, or the impound lot while towing
+-- Waypoint: the destination while towing, else the contract you accepted, else the nearest open call
 local function updateWaypoint(player: Player)
 	if not isTow(player) then
 		hasTarget[player] = nil
@@ -613,24 +1014,39 @@ local function updateWaypoint(player: Player)
 	end
 	local position: Vector3? = nil
 	local name = ""
-	local truck = towTruckOf(player)
 	local root = Util.rootOf(player)
-	if truck and truck.PrimaryPart and truck:GetAttribute("Towing") ~= nil then
-		local zone = nearestImpound(truck.PrimaryPart.Position)
+	local hooked: Call? = nil
+	for _, call in calls do
+		if call.hooked and call.hooker == player and not call.done then
+			hooked = call
+			break
+		end
+	end
+	if hooked then
+		local truck = towTruckOf(player)
+		local from = if truck and truck.PrimaryPart then truck.PrimaryPart.Position elseif root then root.Position else nil
+		local zone = if from then destZone(hooked, from) else nil
 		if zone then
 			position = zone.Position
-			name = "Impound Lot"
+			name = if hooked.dest == "repair" then "Repair Bay" else "Impound Lot"
 		end
 	elseif root then
-		local bestDistance = math.huge
-		for _, call in calls do
-			local anchor = call.target.PrimaryPart
-			if not call.hooked and not call.done and anchor then
-				local d = (anchor.Position - root.Position).Magnitude
-				if d < bestDistance then
-					bestDistance = d
-					position = anchor.Position
-					name = `Tow: {call.label}`
+		local accepted = IncidentService.assignedTo(player)
+		local mine = if accepted then callOfIncident(accepted.id) else nil
+		if mine and mine.target.PrimaryPart then
+			position = mine.target.PrimaryPart.Position
+			name = `Tow: {mine.label}`
+		else
+			local bestDistance = math.huge
+			for _, call in calls do
+				local anchor = call.target.PrimaryPart
+				if not call.hooked and not call.done and anchor and call.ownerId ~= player.UserId then
+					local d = (anchor.Position - root.Position).Magnitude
+					if d < bestDistance then
+						bestDistance = d
+						position = anchor.Position
+						name = `Tow: {call.label}`
+					end
 				end
 			end
 		end
@@ -646,9 +1062,96 @@ local function updateWaypoint(player: Player)
 	end
 end
 
+-- Impound lot: the owner pays the release fee here to spawn a police-impounded car again --------------
+
+local function releaseVehicle(player: Player)
+	if CustodyState.isJailed(player) then
+		return
+	end
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+	local list: { DataService.VehicleRecord } = {}
+	for _, record in profile.vehicleRecords do
+		if record.impounded == true then
+			table.insert(list, record)
+		end
+	end
+	if #list == 0 then
+		notify:FireClient(player, "You have no impounded vehicles.")
+		return
+	end
+	table.sort(list, function(a, b)
+		return a.plate < b.plate
+	end)
+	local record = list[1]
+	local ready = RateLimit.cooldown(player, "ImpoundRelease", RELEASE_COOLDOWN)
+	if not ready then
+		return
+	end
+	local fee = Economy.IMPOUND_FEE
+	if not DataService.takeCash(player, fee, "impound_fee") then
+		notify:FireClient(player, `Releasing {record.plate} costs ${fee}.`)
+		return
+	end
+	VehicleRecords.setImpounded(player, record, false)
+	local config = Vehicles.byId[record.type]
+	local name = if config then config.name else record.type
+	local text = `Released your {name} ({record.plate}): -${fee}. Spawn it from a vehicle pad.`
+	if #list > 1 then
+		text ..= ` {#list - 1} more impounded.`
+	end
+	notify:FireClient(player, text, 6)
+end
+
+local function addReleasePrompt(zone: Instance)
+	if not zone:IsA("BasePart") or zone:FindFirstChild("ReleasePrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ReleasePrompt"
+	prompt.ActionText = `Release vehicle (${Economy.IMPOUND_FEE})`
+	prompt.ObjectText = "Impound Lot"
+	prompt.HoldDuration = 1
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.RequiresLineOfSight = false
+	prompt.MaxActivationDistance = 30
+	prompt.Parent = zone
+	prompt.Triggered:Connect(releaseVehicle)
+end
+
+-- Remote ----------------------------------------------------------------------------
+
+local function onTowRequest(player: Player, action: unknown, arg: unknown)
+	if not RateLimit.allow(player, "TowRequest", 2) then
+		return
+	end
+	if action == "request" then
+		requestTow(player)
+	elseif action == "cancel" then
+		cancelRequest(player)
+	elseif action == "impound" and typeof(arg) == "string" then
+		if not Util.isLaw(player) then
+			return
+		end
+		local plate = string.upper(string.sub(arg, 1, 12))
+		local model = VehicleService.findByPlate(plate)
+		if not model then
+			notify:FireClient(player, NO_GROUNDS)
+			return
+		end
+		local _, text = TowService.orderImpound(player, model, false)
+		notify:FireClient(player, text, 5)
+	end
+end
+
 function TowService.start()
+	towRequest.OnServerEvent:Connect(onTowRequest)
+
 	Players.PlayerRemoving:Connect(function(player)
 		hasTarget[player] = nil
+		lastOrder[player.UserId] = nil
 		-- Driver left mid-tow: the target goes back where it was
 		for _, call in calls do
 			if call.hooked and call.hooker == player then
@@ -656,6 +1159,29 @@ function TowService.start()
 			end
 		end
 	end)
+
+	-- Operators can't take contracts on their own car, and work one tow at a time
+	DispatchService.setRespondGate(function(player, incident)
+		if incident.audience ~= "tow" then
+			return nil
+		end
+		local call = callOfIncident(incident.id)
+		if call and call.ownerId == player.UserId then
+			return "You can't take a tow contract on your own vehicle."
+		end
+		for _, other in calls do
+			if other.hooked and other.hooker == player and other ~= call then
+				return "Finish your current tow first."
+			end
+		end
+		return nil
+	end)
+
+	-- Impound lot release prompt
+	for _, zone in CollectionService:GetTagged("Impound") do
+		addReleasePrompt(zone)
+	end
+	CollectionService:GetInstanceAddedSignal("Impound"):Connect(addReleasePrompt)
 
 	-- Generated wrecks (the event director decides when)
 	EventDirector.register({
@@ -679,7 +1205,7 @@ function TowService.start()
 		end
 	end)
 
-	-- Hooks, drops, expiry, waypoints
+	-- Hooks, drops, expiry, County tow, waypoints
 	task.spawn(function()
 		while true do
 			task.wait(1)

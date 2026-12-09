@@ -49,6 +49,10 @@ export type VehicleRecord = {
 	registration: string,
 	unpaidCamera: number,
 	citations: { Citation },
+	-- v10: tow states. nil / false = normal. impounded: police impound, the owner pays Economy.IMPOUND_FEE at the
+	-- Impound lot before spawning it. towedTo = "repair": left at Greenville Auto Repair, respawned there for free.
+	impounded: boolean?,
+	towedTo: string?,
 }
 export type Profile = {
 	version: number, -- schema version, see migrate()
@@ -83,7 +87,7 @@ export type Profile = {
 	clearedHistory: { Entry }, -- text = how it ended, amount = warrant level
 }
 
-local SCHEMA_VERSION = 9
+local SCHEMA_VERSION = 10
 
 local DataService = {}
 
@@ -184,6 +188,7 @@ local function migrate(data: any)
 				registration = "valid",
 				unpaidCamera = 0,
 				citations = {},
+				impounded = false,
 			}
 		end
 		data.vehicleRecords = records
@@ -192,6 +197,14 @@ local function migrate(data: any)
 	-- v8 -> v9: clearedHistory (warrant history). Convictions are the existing arrests/record fields.
 	if from < 9 and typeof(data.clearedHistory) ~= "table" then
 		data.clearedHistory = {}
+	end
+	-- v9 -> v10: tow states on vehicle records (impounded, towedTo). Missing means normal; just make the flag explicit.
+	if from < 10 and typeof(data.vehicleRecords) == "table" then
+		for _, record in data.vehicleRecords do
+			if typeof(record) == "table" and record.impounded == nil then
+				record.impounded = false
+			end
+		end
 	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
@@ -356,6 +369,11 @@ local function recordsChanged(player: Player)
 	end
 end
 
+-- For systems that edit a record directly (towing) and want the owner's private view refreshed
+function DataService.notifyRecordsChanged(player: Player)
+	recordsChanged(player)
+end
+
 function DataService.recordForType(player: Player, vehicleType: string): VehicleRecord?
 	local profile = profiles[player]
 	if not profile then
@@ -401,6 +419,7 @@ function DataService.ensureRecord(player: Player, vehicleType: string): VehicleR
 		registration = "valid",
 		unpaidCamera = 0,
 		citations = {},
+		impounded = false,
 	}
 	profile.vehicleRecords[id] = record
 	recordsChanged(player)

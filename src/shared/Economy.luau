@@ -31,4 +31,13 @@ return {
 	REPAIR_MAJOR_BELOW = 50,
 	RECOVERY_PRICE = 150,
 	RECOVERY_COOLDOWN = 60, -- seconds per player
+
+	-- Towing as a profession (TowService). Civilian job pay is fine (tow is civilian work); the requester
+	-- pays the price on completion only, and the operator is paid that same price.
+	TOW_REQUEST_PRICE = 200, -- player roadside request, taken from the requester when the car is delivered
+	TOW_COUNTY_PRICE = 260, -- same request handled by County tow (NPC fallback), a bit higher
+	TOW_REQUEST_COOLDOWN = 300, -- per requester, one open request at a time
+	TOW_ACCEPT_TIMEOUT = 180, -- no operator accepted in this long: County tow steps in
+	TOW_COUNTY_DELAY = 90, -- County tow arrives this long after it is dispatched
+	IMPOUND_FEE = 300, -- owner pays this at the Impound lot to release a police-impounded car
 }

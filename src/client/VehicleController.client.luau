@@ -18,6 +18,7 @@ local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
 local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
 local privateStatus = remotes:WaitForChild("PrivateStatus") :: RemoteEvent
 local payFines = remotes:WaitForChild("PayFines") :: RemoteEvent
+local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
@@ -421,9 +422,12 @@ end
 
 -- My cars' plates, registration and unpaid camera fines (private, sent by VehicleRecords)
 local myVehicles: { any } = {}
+local towOpen = false -- I have a tow request open (sent by TowService)
 privateStatus.OnClientEvent:Connect(function(status: unknown)
 	local list = if typeof(status) == "table" then (status :: any).vehicles else nil
 	myVehicles = if typeof(list) == "table" then list else {}
+	local tow = if typeof(status) == "table" then (status :: any).tow else nil
+	towOpen = typeof(tow) == "table" and (tow :: any).open == true
 end)
 
 local spawnMenu, spawnList = UI.panel(gui, "Vehicles")
@@ -464,8 +468,17 @@ local function openSpawnMenu()
 			local line = `{tostring(v.name)}  {tostring(v.plate)}  {string.upper(tostring(v.registration))}`
 			if unpaid > 0 then
 				line ..= `  ·  {unpaid} camera fine(s), {UI.money(tonumber(v.owed) or 0)}`
+			elseif (tonumber(v.owed) or 0) > 0 then
+				line ..= `  ·  {UI.money(tonumber(v.owed) or 0)} owed (tow bill)`
 			end
-			UI.label(spawnList, line, 13, if v.registration == "valid" then UI.MUTED else UI.BAD)
+			local flagged = v.registration ~= "valid"
+			if v.impounded == true then
+				line ..= `  ·  IMPOUNDED (release {UI.money(Economy.IMPOUND_FEE)} at the Impound Lot)`
+				flagged = true
+			elseif v.towedTo == "repair" then
+				line ..= "  ·  at Greenville Auto Repair (free to take back)"
+			end
+			UI.label(spawnList, line, 13, if flagged then UI.BAD else UI.MUTED)
 		end
 		if owed > 0 then
 			UI.button(spawnList, `Pay all ({UI.money(owed)})`, function()
@@ -481,6 +494,17 @@ local function openSpawnMenu()
 		vehicleAction:FireServer("recover")
 		spawnMenu.Visible = false
 	end)
+	if towOpen then
+		UI.button(spawnList, "Cancel tow request", function()
+			towRequest:FireServer("cancel")
+			spawnMenu.Visible = false
+		end, UI.DARK)
+	else
+		UI.button(spawnList, `Request tow ({UI.money(Economy.TOW_REQUEST_PRICE)}, paid on delivery)`, function()
+			towRequest:FireServer("request")
+			spawnMenu.Visible = false
+		end)
+	end
 	UI.button(spawnList, "Despawn my vehicle", function()
 		vehicleAction:FireServer("despawn")
 		spawnMenu.Visible = false

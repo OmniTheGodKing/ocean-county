@@ -2,7 +2,7 @@
 -- Civilian jobs. Pick one at the Job Center.
 --   spot jobs:  hold F at a work spot (WorkSpot tag with matching Job attribute), get paid, spot cools down
 --   route jobs: drive the job vehicle to each stop the game gives you
---   tow job:    calls come from TowService (wrecks, abandoned cars); hook up and drop at the Impound lot
+--   tow job:    contracts come from TowService (wrecks, abandoned cars, player requests, police impounds); hook up and drop at the Impound lot or Repair Bay
 
 export type Job = {
 	id: string,
@@ -19,7 +19,7 @@ local list: { Job } = {
 	{ id = "Trucker", name = "Trucker", kind = "route", pay = 350, vehicle = "BoxTruck", stops = "DropPoint", description = "Deliver freight around the county. Spawn a Box Truck." },
 	{ id = "Bus", name = "Bus Driver", kind = "route", pay = 140, vehicle = "Bus", stops = "BusStop", description = "Run the Greenville bus route. Spawn a City Bus." },
 	{ id = "Taxi", name = "Taxi Driver", kind = "route", pay = 220, vehicle = "Taxi", stops = "DropPoint", description = "Pick up fares and drop them off. Spawn a Taxi." },
-	{ id = "Tow", name = "Tow Operator", kind = "tow", pay = 250, vehicle = "TowTruck", description = "Clear wrecks and abandoned cars. Spawn a Tow Truck." },
+	{ id = "Tow", name = "Tow Operator", kind = "tow", pay = 250, vehicle = "TowTruck", description = "Clear wrecks, abandoned cars, police impounds and player tow requests. Spawn a Tow Truck." },
 	{ id = "Stocker", name = "Store Stocker", kind = "spot", pay = 60, hold = 3, description = "Stock shelves at Quik Mart." },
 	{ id = "Mechanic", name = "Mechanic", kind = "spot", pay = 95, hold = 5, description = "Fix cars at Greenville Auto Repair." },
 	{ id = "Construction", name = "Construction Worker", kind = "spot", pay = 85, hold = 4, description = "Work the construction site downtown." },

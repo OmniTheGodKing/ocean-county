@@ -38,6 +38,7 @@
         "DutyPing": { "$className": "RemoteEvent" },
         "PrivateStatus": { "$className": "RemoteEvent" },
         "PayFines": { "$className": "RemoteEvent" },
+        "TowRequest": { "$className": "RemoteEvent" },
         "IDRequest": { "$className": "RemoteEvent" }
       }
     },

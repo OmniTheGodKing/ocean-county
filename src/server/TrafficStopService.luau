@@ -22,6 +22,7 @@ local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local TowService = require(script.Parent.TowService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleRecords = require(script.Parent.VehicleRecords)
@@ -65,6 +66,7 @@ local KINDS: { [string]: { label: string, resolution: string } } = {
 	citation = { label = "Citation", resolution = "Citation" },
 	assist = { label = "Assistance", resolution = "Assistance" },
 	close = { label = "Closed", resolution = "Closure" },
+	impound = { label = "Impound ordered", resolution = "Impound" }, -- grounded stops only
 }
 
 local function sendState(stop: Stop, clear: boolean)
@@ -238,6 +240,18 @@ local function onResolve(officer: Player, kind: unknown)
 	if kind == "citation" and #stop.citations == 0 then
 		notify:FireClient(officer, "Write a ticket first (T).")
 		return
+	end
+	if kind == "impound" then
+		-- Only a grounded stop can end in an impound; the tow contract itself is validated by TowService
+		if not stop.grounded then
+			notify:FireClient(officer, "No grounds to impound this vehicle.")
+			return
+		end
+		local ok, text = TowService.orderImpound(officer, stop.vehicle, true)
+		if not ok then
+			notify:FireClient(officer, text)
+			return
+		end
 	end
 	local driver = stop.driver
 	finish(stop, info.resolution, false, stop.grounded) -- voluntary contacts leave no record on the driver
