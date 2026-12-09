@@ -1,7 +1,12 @@
 --!strict
--- Owns the county clock and weather. Clients render it (WeatherController).
+-- Owns the county clock and weather. Clients render it (WeatherController); PowerService and RoadService
+-- turn weather rolls into work (Phase 4) through WeatherService.onChanged.
 --   workspace attributes: Weather (kind), ClockOffset (seconds, for admin :time)
 -- The server also keeps Lighting.ClockTime roughly right for anything server-side that reads it.
+--
+--   WeatherService.set(kind, rolled?)      -- rolled = true only for the timed random roll (admin sets pass nothing)
+--   WeatherService.onChanged(fn(kind, rolled))
+--   WeatherService.kind() / isRaining() / isSnowing() / isCalm()
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,10 +16,23 @@ local Weather = require(ReplicatedStorage.Shared.Weather)
 local WeatherService = {}
 
 local rng = Random.new()
+local changedCallbacks: { (Weather.Kind, boolean) -> () } = {}
 
-function WeatherService.set(kind: Weather.Kind)
+function WeatherService.kind(): string
+	local kind = workspace:GetAttribute("Weather")
+	return if typeof(kind) == "string" then kind else "clear"
+end
+
+function WeatherService.onChanged(fn: (Weather.Kind, boolean) -> ())
+	table.insert(changedCallbacks, fn)
+end
+
+function WeatherService.set(kind: Weather.Kind, rolled: boolean?)
 	if Weather.looks[kind] then
 		workspace:SetAttribute("Weather", kind)
+		for _, fn in changedCallbacks do
+			task.spawn(fn, kind, rolled == true)
+		end
 	end
 end
 
@@ -27,6 +45,16 @@ function WeatherService.isRaining(): boolean
 	return kind == "light_rain" or kind == "heavy_rain"
 end
 
+function WeatherService.isSnowing(): boolean
+	return workspace:GetAttribute("Weather") == "snow"
+end
+
+-- Calm enough for routine road work: no heavy rain, no snow
+function WeatherService.isCalm(): boolean
+	local kind = WeatherService.kind()
+	return kind ~= "heavy_rain" and kind ~= "snow"
+end
+
 function WeatherService.start()
 	workspace:SetAttribute("ClockOffset", workspace:GetAttribute("ClockOffset") or 0)
 	WeatherService.set("clear")
@@ -34,7 +62,7 @@ function WeatherService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Weather.CHANGE_INTERVAL)
-			WeatherService.set(Weather.roll(rng))
+			WeatherService.set(Weather.roll(rng), true)
 		end
 	end)
 

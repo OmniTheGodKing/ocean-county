@@ -12,7 +12,7 @@
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
 --   BusStop, Dealership, ModShop, FuelPump, RepairBay, RepairStation, RepairDesk, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
---   PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   Streetlight, BuildingLight (PowerService), RoadSegment (road parts, RoadService), EssentialFacility (keeps backup power), PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -79,11 +79,16 @@ local function road(x1: number, z1: number, x2: number, z2: number, width: numbe
 	local horizontal = z1 == z2
 	local length = if horizontal then math.abs(x2 - x1) + width else math.abs(z2 - z1) + width
 	local size = if horizontal then Vector3.new(length, 0.2, width) else Vector3.new(width, 0.2, length)
-	part("Road", size, Vector3.new((x1 + x2) / 2, 0.1, (z1 + z2) / 2), color or ASPHALT, Enum.Material.Asphalt)
+	local piece = part("Road", size, Vector3.new((x1 + x2) / 2, 0.1, (z1 + z2) / 2), color or ASPHALT, Enum.Material.Asphalt)
+	CollectionService:AddTag(piece, "RoadSegment") -- RoadService splits these into segments
 end
 
 local function building(position: Vector3, size: Vector3, color: Color3, label: string?): Part
 	local b = part(label or "Building", size, position + Vector3.new(0, size.Y / 2, 0), color, Enum.Material.Concrete)
+	-- Backup power (PowerService skips lights near these): stations, the hospital and the sheriff's office
+	if label and (string.find(label, "Police") or string.find(label, "OCFD") or string.find(label, "Medical") or string.find(label, "Investigation") or string.find(label, "CSHP") or string.find(label, "Sheriff")) then
+		CollectionService:AddTag(b, "EssentialFacility")
+	end
 	-- Window bands so they read as buildings from the street
 	if size.Y > 14 then
 		for y = 8, size.Y - 4, 10 do
@@ -107,6 +112,19 @@ local function tree(position: Vector3)
 	part("Trunk", Vector3.new(1.5, 10, 1.5), position + Vector3.new(0, 5, 0), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
 	local leaves = part("Leaves", Vector3.new(9, 9, 9), position + Vector3.new(0, 12, 0), Color3.fromRGB(50, 100, 45), Enum.Material.Grass)
 	leaves.Shape = Enum.PartType.Ball
+end
+
+-- Street lamp (PowerService switches the PointLight and the lamp material during an outage in its district)
+local function streetlight(position: Vector3)
+	part("LampPole", Vector3.new(0.8, 16, 0.8), position + Vector3.new(0, 8, 0), Color3.fromRGB(80, 80, 85), Enum.Material.Metal)
+	local head = part("Lamp", Vector3.new(3, 0.6, 3), position + Vector3.new(0, 16.3, 0), Color3.fromRGB(255, 235, 170), Enum.Material.Neon)
+	head.CanCollide = false
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 225, 160)
+	glow.Range = 45
+	glow.Brightness = 1.2
+	glow.Parent = head
+	tag(head, "Streetlight", {})
 end
 
 local function spawnPad(teamId: string, position: Vector3)
@@ -178,6 +196,7 @@ local function propertyPlot(id: string, tierId: string, bx: number, bz: number)
 	glow.Range = 40
 	glow.Brightness = 1.5
 	glow.Parent = lamp
+	tag(lamp, "BuildingLight", {}) -- PowerService: off in an outage
 
 	-- Where you land inside, and the mat you leave from
 	local inside = piece("Inside", Vector3.new(2, 0.2, 2), Vector3.new(0, floorTop + 0.1, -6 - 7), Color3.new(1, 1, 1))
@@ -248,6 +267,14 @@ local function buildRoads()
 	for i = -300, 300, 100 do
 		road(i, -300, i, 300, 24)
 		road(-300, i, 300, i, 24)
+	end
+	-- Street lamps on every other intersection corner
+	for i = -300, 300, 100 do
+		for j = -300, 300, 100 do
+			if ((i + j) / 100) % 2 == 0 then
+				streetlight(Vector3.new(i + 15, 0.4, j + 15))
+			end
+		end
 	end
 	-- Sidewalk pads under every block so it reads as a city
 	for bx = -250, 250, 100 do
@@ -346,6 +373,11 @@ local function buildLocations()
 	reserve(-50, 50)
 	building(Vector3.new(-50, 0.4, 35), Vector3.new(50, 16, 30), Color3.fromRGB(160, 140, 110), "Job Center")
 	prompt("JobBoard", Vector3.new(8, 6, 1), Vector3.new(-50, 0.4, 55), Color3.fromRGB(90, 60, 30), "JobBoard", {})
+
+	-- Public Works depot: the plow truck pad (Job PublicWorks). Work itself comes from PowerService / RoadService. -----
+	reserve(-50, -50)
+	building(Vector3.new(-50, 0.4, -70), Vector3.new(50, 14, 26), Color3.fromRGB(200, 150, 40), "Public Works Depot")
+	vehiclePad("Civilian", Vector3.new(-50, 0.4, -30), math.pi)
 
 	-- Dealership -------------------------------------------------------------
 	reserve(250, -50)
@@ -494,7 +526,7 @@ local function buildLocations()
 	-- Jail compound: walled yard with a transparent roof, cells inside
 	local jx, jz = 80, 680
 	local grey = Color3.fromRGB(125, 125, 130)
-	part("JailFloor", Vector3.new(70, 1, 60), Vector3.new(jx, 0.5, jz), grey, Enum.Material.Concrete, jail)
+	tag(part("JailFloor", Vector3.new(70, 1, 60), Vector3.new(jx, 0.5, jz), grey, Enum.Material.Concrete, jail), "EssentialFacility", {})
 	part("JailRoof", Vector3.new(70, 1, 60), Vector3.new(jx, 17, jz), grey, Enum.Material.Glass, jail).Transparency = 0.7
 	part("JailWall", Vector3.new(70, 16, 2), Vector3.new(jx, 9, jz - 30), grey, Enum.Material.Concrete, jail)
 	part("JailWall", Vector3.new(70, 16, 2), Vector3.new(jx, 9, jz + 30), grey, Enum.Material.Concrete, jail)
@@ -520,6 +552,9 @@ local function buildLocations()
 				local offset = if roadAxis == "x" then Vector3.new(i * 40 + 20, 0, side * 32) else Vector3.new(side * 32, 0, i * 40 + 20)
 				house(center + offset, if roadAxis == "x" then (if side > 0 then 0 else math.pi) else side * math.pi / 2)
 			end
+		end
+		for _, spot in { { -60, 16 }, { 60, 16 }, { -20, -16 }, { 20, -16 } } do
+			streetlight(center + (if roadAxis == "x" then Vector3.new(spot[1], 0.2, spot[2]) else Vector3.new(spot[2], 0.2, spot[1])))
 		end
 		prompt("DropPoint", Vector3.new(6, 0.4, 6), center + Vector3.new(0, 0, 0), Color3.fromRGB(255, 140, 0), "DropPoint", { DisplayName = name }).CanCollide = false
 	end

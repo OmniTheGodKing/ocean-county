@@ -1,6 +1,6 @@
 --!strict
 -- One place that answers "what role is this player working right now?".
--- Roles: "police" (any law team), "fire" (OCFD), "ems" (OCEMS), "tow" (Civilian with Job == "Tow"), "mechanic" (Civilian with Job == "Mechanic").
+-- Roles: "police" (any law team), "fire" (OCFD), "ems" (OCEMS), "tow" (Civilian with Job == "Tow"), "mechanic" (Civilian with Job == "Mechanic"), "publicworks" (Civilian with Job == "PublicWorks").
 
 local Players = game:GetService("Players")
 
@@ -23,6 +23,8 @@ function Roles.roleOf(player: Player): string?
 		return "tow"
 	elseif teamId == "Civilian" and player:GetAttribute("Job") == "Mechanic" then
 		return "mechanic"
+	elseif teamId == "Civilian" and player:GetAttribute("Job") == "PublicWorks" then
+		return "publicworks"
 	end
 	return nil
 end

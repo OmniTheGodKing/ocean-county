@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 ## State
 - All systems from before the blueprint still in place (teams, cuffs, jail, tickets, jobs, robbery, guns/downed/revive, dispatch, fire, vehicles, admin, placeholder map).
@@ -33,9 +33,9 @@ Updated: 2026-12-08
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-In progress: composite collision event (police/EMS/tow parts with AI fallbacks). After that, Phase 1 identity and vehicle records (stable vehicle IDs, registration), then Phase 2 ID interactions and traffic cameras.
+In progress: Phase 4 living county (districts, weather-driven power outages and road debris/snow, Public Works job with plow truck, county fallbacks). Done since the addendum (static): duty pay, event director (medical/fire/tow/police/collisions/mechanic customers), hidden suspect state, duty-hour ranks, vehicle records (save v8-v10), traffic cameras and grounded stops, ID requests, BOLOs/warrants (v9), tow contracts, mechanic orders, phone and mail (v11), civilian pay retune. Then Phase 5 (businesses, supply chains, used cars, recreation).
 
-**Studio runtime testing is required** before anything is called working: R1-R40 in `TESTING.md`, starting with join, the v7 save migration, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
+**Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
 
 ## Tests run this session
 | Check | Result |

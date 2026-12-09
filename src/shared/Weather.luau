@@ -2,13 +2,14 @@
 -- Day/night and weather rules (blueprint 10.10). Server picks the weather; every client works out
 -- the clock from server time, so the sky moves smoothly without sending updates.
 
-export type Kind = "clear" | "cloudy" | "light_rain" | "heavy_rain" | "fog"
+export type Kind = "clear" | "cloudy" | "light_rain" | "heavy_rain" | "fog" | "snow"
 
 export type Look = {
 	cloudCover: number, -- Clouds.Cover 0..1
 	density: number, -- Atmosphere.Density
 	haze: number, -- Atmosphere.Haze
 	rain: number, -- raindrops per second around the camera (0 = none)
+	snow: number, -- snowflakes per second around the camera (0 = none)
 	brightness: number, -- multiplier on Lighting.Brightness
 }
 
@@ -22,14 +23,16 @@ local weights: { { kind: Kind, weight: number } } = {
 	{ kind = "light_rain", weight = 12 },
 	{ kind = "heavy_rain", weight = 5 },
 	{ kind = "fog", weight = 3 },
+	{ kind = "snow", weight = 0 }, -- seasonal, see weightOf()
 }
 
 local looks: { [string]: Look } = {
-	clear = { cloudCover = 0.45, density = 0.25, haze = 0.5, rain = 0, brightness = 1 },
-	cloudy = { cloudCover = 0.8, density = 0.3, haze = 1.2, rain = 0, brightness = 0.8 },
-	light_rain = { cloudCover = 0.88, density = 0.35, haze = 1.8, rain = 300, brightness = 0.65 },
-	heavy_rain = { cloudCover = 0.95, density = 0.42, haze = 2.4, rain = 900, brightness = 0.5 },
-	fog = { cloudCover = 0.7, density = 0.6, haze = 3, rain = 0, brightness = 0.7 },
+	clear = { cloudCover = 0.45, density = 0.25, haze = 0.5, rain = 0, snow = 0, brightness = 1 },
+	cloudy = { cloudCover = 0.8, density = 0.3, haze = 1.2, rain = 0, snow = 0, brightness = 0.8 },
+	light_rain = { cloudCover = 0.88, density = 0.35, haze = 1.8, rain = 300, snow = 0, brightness = 0.65 },
+	heavy_rain = { cloudCover = 0.95, density = 0.42, haze = 2.4, rain = 900, snow = 0, brightness = 0.5 },
+	fog = { cloudCover = 0.7, density = 0.6, haze = 3, rain = 0, snow = 0, brightness = 0.7 },
+	snow = { cloudCover = 0.9, density = 0.4, haze = 2.2, rain = 0, snow = 220, brightness = 0.75 },
 }
 
 local names: { [string]: string } = {
@@ -38,6 +41,7 @@ local names: { [string]: string } = {
 	light_rain = "Light rain",
 	heavy_rain = "Heavy rain",
 	fog = "Fog",
+	snow = "Snow",
 }
 
 -- Game clock (0-24) for a server time. offset shifts the whole cycle (admin :time).
@@ -62,14 +66,26 @@ local function offsetFor(serverTime: number, hour: number): number
 	return (target - serverTime % CYCLE) % CYCLE
 end
 
+-- Snow is rare on the coast: only in winter months, and even then about 1 roll in 25
+local WINTER_MONTHS: { [number]: boolean } = { [12] = true, [1] = true, [2] = true }
+local WINTER_SNOW_WEIGHT = 4
+
+local function weightOf(w: { kind: Kind, weight: number }): number
+	if w.kind == "snow" then
+		local month = tonumber(os.date("!%m") :: string) or 0
+		return if WINTER_MONTHS[month] then WINTER_SNOW_WEIGHT else 0
+	end
+	return w.weight
+end
+
 local function roll(rng: Random): Kind
 	local total = 0
 	for _, w in weights do
-		total += w.weight
+		total += weightOf(w)
 	end
 	local pick = rng:NextNumber() * total
 	for _, w in weights do
-		pick -= w.weight
+		pick -= weightOf(w)
 		if pick <= 0 then
 			return w.kind
 		end
@@ -77,8 +93,28 @@ local function roll(rng: Random): Kind
 	return "clear"
 end
 
+-- What a weather roll can break (Phase 4). Chances are per roll (every CHANGE_INTERVAL), applied when that
+-- weather is the one just rolled. Admin :weather does not roll consequences. The caps below apply to
+-- everything, admin commands included.
+export type Consequence = {
+	outageChance: number, -- a district power outage
+	debrisChance: number, -- fallen branches on one road segment
+	snowSegments: number, -- road segments that get snow
+}
+
+local consequences: { [string]: Consequence } = {
+	light_rain = { outageChance = 0, debrisChance = 0.05, snowSegments = 0 },
+	heavy_rain = { outageChance = 0.3, debrisChance = 0.4, snowSegments = 0 },
+	snow = { outageChance = 0, debrisChance = 0, snowSegments = 3 },
+}
+
 return {
 	looks = looks,
+	consequences = consequences,
+	MAX_OUTAGES = 2, -- districts out at once
+	MAX_DEBRIS = 3, -- road segments with debris at once
+	MAX_SNOW = 3, -- road segments with snow at once
+	SNOW_MELT_DELAY = 300, -- seconds after the weather stops being snow before the snow melts
 	names = names,
 	clockAt = clockAt,
 	offsetFor = offsetFor,

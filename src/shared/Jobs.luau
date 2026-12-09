@@ -4,13 +4,14 @@
 --   route jobs:    drive the job vehicle to each stop, stop there for `dwell` seconds; pay grows with leg length
 --   tow job:       contracts come from TowService (wrecks, abandoned cars, player requests, police impounds); hook up and drop at the Impound lot or Repair Bay
 --   mechanic job:  repair orders from MechanicService (player cars at the Repair Bay, towed-in cars, NPC customers)
+--   public works:  road and grid work from PublicWorksService / PowerService / RoadService (weather damage, plowing, routine upkeep)
 
 local Economy = require(script.Parent.Economy)
 
 export type Job = {
 	id: string,
 	name: string,
-	kind: "spot" | "route" | "tow" | "mechanic",
+	kind: "spot" | "route" | "tow" | "mechanic" | "publicworks",
 	pay: number, -- per spot / per stop (typical) / per tow / per repair (typical)
 	hold: number?, -- spot jobs: seconds to hold
 	vehicle: string?, -- route jobs: vehicle id you must be driving
@@ -26,6 +27,7 @@ local list: { Job } = {
 	{ id = "Tow", name = "Tow Operator", kind = "tow", pay = Economy.TOW_PAY, vehicle = "TowTruck", description = "Clear wrecks, abandoned cars, police impounds and player tow requests. Spawn a Tow Truck." },
 	{ id = "Stocker", name = "Store Stocker", kind = "spot", pay = Economy.TASK_PAY.Stocker, hold = 6, description = "Stock shelves at Quik Mart." },
 	{ id = "Mechanic", name = "Mechanic", kind = "mechanic", pay = Economy.MECHANIC_TYPICAL_PAY, description = "Take repair orders at Greenville Auto Repair: diagnose, then repair. Customers pay on completion." },
+	{ id = "PublicWorks", name = "Public Works", kind = "publicworks", pay = Economy.PUBLICWORKS_TYPICAL_PAY, description = "County roads and power: restore outages, clear debris, plow snow, fix potholes and streetlights. Spawn the Plow Truck at the Public Works depot." },
 	{ id = "Construction", name = "Construction Worker", kind = "spot", pay = Economy.TASK_PAY.Construction, hold = 8, description = "Work the construction site downtown." },
 	{ id = "Farmer", name = "Farmer", kind = "spot", pay = Economy.TASK_PAY.Farmer, hold = 7, description = "Harvest crops in Hardenville." },
 	{ id = "Logger", name = "Logger", kind = "spot", pay = Economy.TASK_PAY.Logger, hold = 8, description = "Cut timber in Millbrook." },

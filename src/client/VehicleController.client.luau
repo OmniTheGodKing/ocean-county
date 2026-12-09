@@ -243,6 +243,11 @@ local function drive(seat: VehicleSeat, car: Model)
 	if car:GetAttribute("Limp") == true then
 		maxSpeed *= LIMP_SPEED_MULT
 	end
+	-- RoadService: snowy segments slow cars down (SpeedScale 0..1, unset elsewhere)
+	local scale = car:GetAttribute("SpeedScale")
+	if typeof(scale) == "number" then
+		maxSpeed *= math.clamp(scale, 0.2, 1)
+	end
 	if car:GetAttribute("Disabled") == true and not (throttle < 0 and speed > 3) then
 		throttle = 0
 	end
@@ -444,7 +449,7 @@ local function openSpawnMenu()
 		UI.label(spawnList, "Go to one of your team's yellow vehicle pads to spawn.", 14)
 	end
 	for _, config in Vehicles.list do
-		if not Vehicles.allowed(config, teamId) then
+		if not Vehicles.allowed(config, teamId) or (config.job and player:GetAttribute("Job") ~= config.job) then
 			continue
 		end
 		local locked = config.price > 0 and not owns(config.id)

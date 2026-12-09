@@ -12,6 +12,8 @@
 --   :stats name               (per-agency duty hours, rank, certs and service stats)
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
+--   :outage [district]        (power outage; random district if none; caps apply)   :debris (fallen branches on a road)
+--   :snow                     (snow weather + snow on road segments)              :clearweather (clear weather, restore power, clear roads)
 --   :director                 (event director status per generator)
 --   :collision                (force a composite collision scene: police, EMS and tow parts)
 --   :bodycam [name]           (last 10 body cam events for them, or overall)
@@ -38,6 +40,9 @@ local CrimeService = require(script.Parent.CrimeService)
 local JailService = require(script.Parent.JailService)
 local MedicalService = require(script.Parent.MedicalService)
 local ModerationService = require(script.Parent.ModerationService)
+local PowerService = require(script.Parent.PowerService)
+local RoadService = require(script.Parent.RoadService)
+local Districts = require(game:GetService("ReplicatedStorage").Shared.Districts)
 local ProgressionService = require(script.Parent.ProgressionService)
 local TrafficService = require(script.Parent.TrafficService)
 local VehicleRecords = require(script.Parent.VehicleRecords)
@@ -287,10 +292,31 @@ local function run(admin: Player, message: string)
 			notify:FireClient(admin, `Gave {t.DisplayName} the {string.lower(args[2])} cert for {teamId}.`)
 		end
 	elseif command == "weather" then
-		-- :weather clear | cloudy | light_rain | heavy_rain | fog
+		-- :weather clear | cloudy | light_rain | heavy_rain | fog | snow
 		local kind = string.lower(args[1] or "")
 		WeatherService.set(kind :: any)
-		notify:FireClient(admin, if workspace:GetAttribute("Weather") == kind then `Weather: {kind}.` else "Use clear, cloudy, light_rain, heavy_rain or fog.")
+		notify:FireClient(admin, if workspace:GetAttribute("Weather") == kind then `Weather: {kind}.` else "Use clear, cloudy, light_rain, heavy_rain, fog or snow.")
+	elseif command == "outage" then
+		-- :outage [district]  (greenville, millbrook, hardenville, pelican, sandy, dunmore)
+		local district = if args[1] and args[1] ~= "" then Districts.find(table.concat(args, " ")) else nil
+		if args[1] and args[1] ~= "" and not district then
+			notify:FireClient(admin, "Unknown district.")
+		else
+			local _, outageMessage = PowerService.triggerOutage(if district then district.id else nil)
+			notify:FireClient(admin, outageMessage)
+		end
+	elseif command == "debris" then
+		local _, debrisMessage = RoadService.spawnDebris()
+		notify:FireClient(admin, debrisMessage)
+	elseif command == "snow" then
+		WeatherService.set("snow")
+		local _, snowMessage = RoadService.applySnow(2)
+		notify:FireClient(admin, snowMessage)
+	elseif command == "clearweather" then
+		WeatherService.set("clear")
+		PowerService.restoreAll()
+		RoadService.clearAll()
+		notify:FireClient(admin, "Weather clear, power restored, roads cleared.")
 	elseif command == "time" then
 		-- :time 21  (hour of day, 0-23)
 		local hour = tonumber(args[1])

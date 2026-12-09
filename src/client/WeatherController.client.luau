@@ -1,5 +1,5 @@
 --!strict
--- Renders the server's clock and weather: sky time, clouds, haze, rain around the camera.
+-- Renders the server's clock and weather: sky time, clouds, haze, rain and snow around the camera.
 -- Rain and haze scale down on low graphics settings so phones stay smooth.
 
 local Lighting = game:GetService("Lighting")
@@ -48,6 +48,19 @@ rain.Orientation = Enum.ParticleOrientation.VelocityParallel
 rain.Rate = 0
 rain.Parent = rainBox
 
+-- Snow: slow, fat flakes from the same box
+local snow = Instance.new("ParticleEmitter")
+snow.Color = ColorSequence.new(Color3.fromRGB(245, 248, 255))
+snow.LightEmission = 0.1
+snow.Transparency = NumberSequence.new(0.1)
+snow.Size = NumberSequence.new(0.35)
+snow.Lifetime = NumberRange.new(4, 5)
+snow.Speed = NumberRange.new(9, 13)
+snow.SpreadAngle = Vector2.new(25, 25)
+snow.EmissionDirection = Enum.NormalId.Bottom
+snow.Rate = 0
+snow.Parent = rainBox
+
 local function qualityScale(): number
 	local ok, level = pcall(function()
 		return UserSettings().GameSettings.SavedQualityLevel.Value
@@ -79,6 +92,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	current.density = lerp(current.density, target.density, t)
 	current.haze = lerp(current.haze, target.haze, t)
 	current.rain = lerp(current.rain, target.rain, t * 3)
+	current.snow = lerp(current.snow, target.snow, t * 3)
 	current.brightness = lerp(current.brightness, target.brightness, t)
 
 	if os.clock() - lastQualityCheck > 5 then
@@ -92,6 +106,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	atmosphere.Haze = current.haze
 	Lighting.Brightness = baseBrightness * current.brightness
 	rain.Rate = if current.rain < 5 then 0 else current.rain * quality
+	snow.Rate = if current.snow < 5 then 0 else current.snow * quality
 
 	local camera = workspace.CurrentCamera
 	if camera then

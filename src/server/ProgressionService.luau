@@ -385,8 +385,8 @@ function ProgressionService.start()
 
 	-- Service stat: calls attended, once per unit per incident. No reward.
 	IncidentService.onResolved(function(incident)
-		if incident.audience == "tow" or incident.audience == "mechanic" then
-			return -- tow and mechanic are civilian jobs
+		if incident.audience == "tow" or incident.audience == "mechanic" or incident.audience == "publicworks" then
+			return -- tow, mechanic and public works are civilian jobs
 		end
 		-- Officer-started incidents (stops, pursuits) can be padded with a friend: pair-limit them
 		local selfStarted = incident.category == "traffic_stop" or incident.category == "pursuit"

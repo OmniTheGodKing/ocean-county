@@ -74,9 +74,10 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Civilian phone (O): bank, mail (save v11), fines, vehicles, jobs, 911, status (static)
 - [x] Civilian earnings retuned to addendum 5 targets (big cut from old values; verify in playtest)
 ### Phase 4: living county
-- [ ] **next** Weather effects (wet roads, collisions), district power + utility repairs, Public Works + plowing, road segment states
+- [x] Living county pass 1: districts, weather-driven outages/debris/snow, Public Works job + Plow Truck, county fallbacks, maintenance generator (static)
+- [ ] Living county pass 2: wet-road handling and weather collisions, traffic signals (go dark in outages), road closures routing
 ### Phase 5-6
-- [ ] Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
+- [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 
 ## Post-launch
 - [ ] Specialties, K9, drone/RTCC, SBI cases

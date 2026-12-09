@@ -12,7 +12,7 @@
 local Players = game:GetService("Players")
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
-export type Audience = "police" | "fire" | "medical" | "tow" | "mechanic"
+export type Audience = "police" | "fire" | "medical" | "tow" | "mechanic" | "publicworks"
 export type Priority = number -- 1 emergency, 2 urgent, 3 routine
 export type UnitStatus = "assigned" | "enroute" | "onscene" | "transporting"
 export type Status = "pending" | "active" | "resolved" | "cancelled"
@@ -225,6 +225,20 @@ function IncidentService.resolve(id: number, resolution: string, cancelled: bool
 	end
 	changed()
 	return true
+end
+
+-- Refreshes an open incident (keeps it from expiring) and optionally rewrites its text. Used by services that
+-- track a long-running piece of work (power outage, road segment) and show progress on the board.
+function IncidentService.touch(id: number, text: string?)
+	local incident = byId[id]
+	if not incident or incident.status == "resolved" or incident.status == "cancelled" then
+		return
+	end
+	if text then
+		incident.text = text
+	end
+	incident.updated = now()
+	changed()
 end
 
 -- Finds the open incident of a category about a given player (e.g. their "person down" call)

@@ -24,6 +24,7 @@ return {
 	--   * route jobs: time per stop = road distance / speed + dwell + overhead (dwell is enforced by JobService)
 	JOB_HOURLY_TARGET = {
 		Tow = 8500,
+		PublicWorks = 7000,
 		Trucker = 8000,
 		Mechanic = 7000,
 		Logger = 7500,
@@ -109,4 +110,20 @@ return {
 	-- one every ~95s -> ~34/h -> roughly $6,500-7,000/h for a solo mechanic.
 	MECHANIC_CUSTOMER_COOLDOWN = 95,
 	MECHANIC_TYPICAL_PAY = 190,
+
+	-- Public Works (PublicWorksService, PowerService, RoadService): paid per environment-made task, never for
+	-- self-made work. Target about $7,000/h solo (Economy.JOB_HOURLY_TARGET.PublicWorks).
+	--   routine (director generator "publicworks_maintenance", one open task per on-duty worker, ~45-50s per cycle
+	--   including the walk, the hold and the director tick): pothole $95 (8s hold), streetlight $85 (6s hold) -> ~75/h x $90 = ~$6,800/h
+	--   weather work: power fault $80 (8s hold, ~43s each with travel) -> ~$6,700/h;
+	--   debris piece $60 (6s hold, pieces are close together, ~31s each) -> ~$7,000/h;
+	--   plowed segment $115 (drive the length at ~38 studs/s, ~60s with the approach) -> ~$6,900/h
+	PUBLICWORKS_PAY = {
+		pothole = 95,
+		streetlight = 85,
+		fault = 80,
+		debris = 60,
+		plow = 115,
+	} :: { [string]: number },
+	PUBLICWORKS_TYPICAL_PAY = 90,
 }

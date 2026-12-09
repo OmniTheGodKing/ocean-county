@@ -47,6 +47,8 @@ local function receives(player: Player, kind: Kind): boolean
 		return teamId == "Civilian" and player:GetAttribute("Job") == "Tow"
 	elseif kind == "mechanic" then
 		return teamId == "Civilian" and player:GetAttribute("Job") == "Mechanic"
+	elseif kind == "publicworks" then
+		return teamId == "Civilian" and player:GetAttribute("Job") == "PublicWorks"
 	else
 		return teamId == "OCEMS" or teamId == "OCFD"
 	end

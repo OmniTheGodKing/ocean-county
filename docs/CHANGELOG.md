@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-09
+- The county reacts to weather: storms knock out district power and drop branches on roads, winter snow slows cars until it's plowed. New Public Works job (with a plow truck) fixes it; county crews step in if nobody does. Hospitals and stations have backup power.
 - New phone (O): bank, mail, fines, your cars, jobs, 911 and your status.
 - Mechanic job: fix customer cars from repair orders. Civilian job pay rebalanced so jobs earn more than emergency duty pay.
 - Towing is a real job: request a tow from the V menu, police can impound cars when they have a reason, and county tow covers it when no operator is around.

@@ -31,6 +31,7 @@ local AUDIENCE: { [string]: IncidentService.Audience } = {
 	ems = "medical",
 	tow = "tow",
 	mechanic = "mechanic",
+	publicworks = "publicworks",
 }
 
 local EventDirector = {}

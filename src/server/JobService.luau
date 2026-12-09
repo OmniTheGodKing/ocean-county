@@ -107,6 +107,8 @@ local function takeJob(player: Player, jobId: string)
 		end
 		nextStop(player, job)
 		notify:FireClient(player, `You're a {job.name}. Spawn the {job.vehicle} at a civilian vehicle pad (V), follow the marker and stop at each stop for a few seconds.`, 7)
+	elseif job.kind == "publicworks" then
+		notify:FireClient(player, `You're {job.name}. Work shows on the calls board (C): power faults, road debris, snow and upkeep. The Plow Truck is at the Public Works depot (V).`, 7)
 	elseif job.kind == "mechanic" then
 		notify:FireClient(player, `You're a {job.name}. Repair orders show on the calls board (C). Work them at Greenville Auto Repair.`, 6)
 	elseif job.kind == "tow" then

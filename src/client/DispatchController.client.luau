@@ -29,8 +29,8 @@ end
 
 local function isResponder(): boolean
 	local job = player:GetAttribute("Job")
-	if job == "Tow" or job == "Mechanic" then
-		return true -- tow operators and mechanics get the calls board for their own calls
+	if job == "Tow" or job == "Mechanic" or job == "PublicWorks" then
+		return true -- tow, mechanic and Public Works get the calls board for their own calls
 	end
 	local config = teamConfig()
 	return config ~= nil and (config.isLaw or config.id == "OCFD" or config.id == "OCEMS")

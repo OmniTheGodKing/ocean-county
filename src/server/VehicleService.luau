@@ -141,6 +141,11 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 		bodyPart(piece("Stripe", Vector3.new(s.W + 0.1, s.bodyH * 0.45, s.L * 0.45), Vector3.new(0, 0.5 + s.bodyH * 0.55, s.cabZ * 0.5), config.accent), false)
 	end
 
+	if config.id == "PlowTruck" then
+		-- Front plow blade (RoadService tracks the truck itself, the blade is just for show)
+		bodyPart(piece("PlowBlade", Vector3.new(s.W + 2, 2.4, 0.6), Vector3.new(0, 1.7, -s.L / 2 - 0.7), Color3.fromRGB(200, 200, 205), Enum.Material.Metal))
+	end
+
 	-- Lights
 	for _, side in { -1, 1 } do
 		local head = piece("Headlight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, -s.L / 2 - 0.1), Color3.fromRGB(255, 250, 230), Enum.Material.Neon)
@@ -576,6 +581,10 @@ local function spawnVehicle(player: Player, vehicleId: string)
 		return
 	end
 	if not Vehicles.allowed(config, teamId) then
+		return
+	end
+	if config.job and player:GetAttribute("Job") ~= config.job then
+		notify:FireClient(player, `The {config.name} is for the {config.job} job.`)
 		return
 	end
 	if config.price > 0 and not DataService.ownsVehicle(player, vehicleId) then

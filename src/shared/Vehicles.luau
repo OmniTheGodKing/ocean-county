@@ -15,6 +15,7 @@ export type VehicleConfig = {
 	accent: Color3?, -- doors / stripe
 	lightbar: boolean, -- police-style lights (L) and siren (H)
 	maxSpeed: number,
+	job: string?, -- only players with this civilian Job can spawn it (job vehicles)
 }
 
 local POLICE = Color3.fromRGB(25, 35, 70)
@@ -42,6 +43,7 @@ local list: { VehicleConfig } = {
 	{ id = "BoxTruck", name = "Box Truck (trucking)", teams = { "Civilian" }, price = 0, body = "box", color = WHITE, maxSpeed = 80, lightbar = false },
 	{ id = "Bus", name = "City Bus", teams = { "Civilian" }, price = 0, body = "bus", color = Color3.fromRGB(30, 100, 180), accent = WHITE, maxSpeed = 75, lightbar = false },
 	{ id = "TowTruck", name = "Tow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(240, 140, 20), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 90, lightbar = false },
+	{ id = "PlowTruck", name = "Plow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(235, 190, 30), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 70, lightbar = false, job = "PublicWorks" },
 	-- Civilian: buy at Greenville Motors
 	{ id = "EconomySedan", name = "Economy Sedan", teams = { "Civilian" }, price = 3500, body = "sedan", color = Color3.fromRGB(190, 175, 140), maxSpeed = 90, lightbar = false },
 	{ id = "FamilySedan", name = "Family Sedan LX", teams = { "Civilian" }, price = 5000, body = "sedan", color = Color3.fromRGB(60, 110, 120), maxSpeed = 95, lightbar = false },
@@ -61,13 +63,13 @@ local function allowed(v: VehicleConfig, teamId: string): boolean
 end
 
 -- Cars the Mod Shop works on: the free starter Sedan and anything bought at Greenville Motors.
--- (Taxi, bus, box truck and tow truck are job vehicles.)
+-- (Taxi, bus, box truck, tow truck and plow truck are job vehicles.)
 local function customizable(v: VehicleConfig): boolean
 	return table.find(v.teams, "Civilian") ~= nil and (v.price > 0 or v.id == "Sedan")
 end
 
 -- Cars that burn fuel and take crash damage: the same personal civilian cars the Mod Shop works on.
--- Agency vehicles and job vehicles (Taxi, Bus, BoxTruck, TowTruck) are exempt from both.
+-- Agency vehicles and job vehicles (Taxi, Bus, BoxTruck, TowTruck, PlowTruck) are exempt from both.
 local function usesCare(v: VehicleConfig): boolean
 	return customizable(v)
 end
