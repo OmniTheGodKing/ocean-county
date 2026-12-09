@@ -45,6 +45,7 @@ local INCIDENT_XP: { [string]: number } = {
 	panic = 35,
 	fire = 30,
 	person_down = 25,
+	medical = 25,
 }
 local EMERGENCY_XP = 35
 

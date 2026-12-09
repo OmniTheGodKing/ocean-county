@@ -18,7 +18,7 @@ local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local DAMAGE = 22
 local RANGE = 250
 local FIRE_DELAY = 0.3
-local BLEED_OUT = 60
+local BLEED_OUT = 90 -- blueprint 10.7
 local REVIVE_PAY = 150
 local GUN_PRICE = 1200
 

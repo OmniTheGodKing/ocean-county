@@ -9,7 +9,7 @@
 --   :unwant name              :fire (start a fire)     :announce message
 --   :rank name Rank Name      :xp name amount          :cert name academy
 --   :log (last 10 admin actions on this server)
---   :weather kind             :time hour
+--   :weather kind             :time hour               :medical (spawn an NPC call)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -21,6 +21,7 @@ local Teams = game:GetService("Teams")
 local DataService = require(script.Parent.DataService)
 local FireService = require(script.Parent.FireService)
 local JailService = require(script.Parent.JailService)
+local MedicalService = require(script.Parent.MedicalService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local WeatherService = require(script.Parent.WeatherService)
 
@@ -234,6 +235,9 @@ local function run(admin: Player, message: string)
 			WeatherService.setHour(hour)
 			notify:FireClient(admin, `Clock set to {hour}:00.`)
 		end
+	elseif command == "medical" then
+		local ok = MedicalService.spawnCall()
+		notify:FireClient(admin, if ok then "Medical call created." else "A medical call is already open (or no spots).")
 	elseif command == "fire" then
 		local ok = FireService.startFire(nil)
 		notify:FireClient(admin, if ok then "Fire started." else "No free fire spots.")

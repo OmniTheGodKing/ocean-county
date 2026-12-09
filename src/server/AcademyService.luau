@@ -54,7 +54,7 @@ local fire: { Question } = {
 }
 
 local ems: { Question } = {
-	{ text = "How long does a downed player have before bleeding out?", choices = { "10 seconds", "60 seconds", "10 minutes", "Forever" }, answer = 2 },
+	{ text = "How long does a downed player have before bleeding out?", choices = { "10 seconds", "90 seconds", "10 minutes", "Forever" }, answer = 2 },
 	{ text = "How do you revive someone?", choices = { "Hold F on them", "Press P", "Cuff them", "Use the MDT" }, answer = 1 },
 	{ text = "A 'Person down' call is priority...", choices = { "P3", "P2", "P1", "None" }, answer = 3 },
 	{ text = "Transporting a patient, set your status to...", choices = { "On scene", "Transporting", "Available", "Unavailable" }, answer = 2 },

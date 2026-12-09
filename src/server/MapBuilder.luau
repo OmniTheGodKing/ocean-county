@@ -303,6 +303,12 @@ local function buildLocations()
 	building(Vector3.new(250, 0.4, 30), Vector3.new(60, 40, 34), Color3.fromRGB(235, 235, 240), "Ocean County Medical Center")
 	spawnPad("OCEMS", Vector3.new(230, 0.4, 70))
 	vehiclePad("OCEMS", Vector3.new(270, 0.4, 70), math.pi)
+	-- Ambulance bay: drive a loaded ambulance here to hand off a patient
+	local bay = part("Hospital", Vector3.new(30, 0.3, 20), Vector3.new(250, 0.55, 95), Color3.fromRGB(200, 40, 40), Enum.Material.SmoothPlastic)
+	bay.Transparency = 0.6
+	bay.CanCollide = false
+	tag(bay, "Hospital", {})
+	sign(bay, "Ambulance Bay", 2)
 
 	reserve(150, -250)
 	building(Vector3.new(150, 0.4, -268), Vector3.new(56, 30, 30), Color3.fromRGB(40, 45, 55), "State Bureau of Investigation")

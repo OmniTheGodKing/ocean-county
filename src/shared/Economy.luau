@@ -19,6 +19,7 @@ return {
 	WANTED_ARREST_BONUS = 150, -- extra if the suspect was wanted
 	ARREST_PAIR_COOLDOWN = 1200, -- seconds before the same officer gets paid for the same suspect again
 	REVIVE_PAIR_COOLDOWN = 900, -- same idea for EMS revives
+	MEDICAL_REWARD = 150, -- per medic, per NPC medical call completed
 
 	ACTIVE_WINDOW = 300, -- paychecks only go to players who moved or did something in this many seconds
 
