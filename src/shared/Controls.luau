@@ -1,0 +1,122 @@
+--!strict
+-- Source of truth for every keybind, used by the Help panel and the onboarding card.
+-- The controllers still own their own key handlers (each one has a comment pointing here).
+-- Changing a key in a controller? Change it here too, or Help will lie.
+--
+-- who: which players the control is for. Tokens:
+--   "all"          everyone
+--   "law"          police agencies (GPD, OCSO, CSHP, SBI)
+--   "fireems"      OCFD and OCEMS
+--   "driver"       anyone in a vehicle
+--   "agencydriver" police, fire or EMS in their emergency vehicle (lightbar cars)
+--   "job:<id>"     civilians with that job (ids from Shared.Jobs)
+
+export type Control = {
+	key: string, -- shown to the player
+	action: string,
+	who: { string },
+	note: string?, -- extra detail, shown under the action
+}
+
+export type Context = {
+	isLaw: boolean,
+	isFireEms: boolean,
+	job: string?,
+}
+
+export type Tab = "basics" | "police" | "fire" | "jobs"
+
+local list: { Control } = {
+	-- Everyone
+	{ key = "F1 or ?", action = "Open Help", who = { "all" } },
+	{ key = "M", action = "Change team", who = { "all" } },
+	{ key = "O", action = "Phone", who = { "all" }, note = "Bank, mail, your cars, jobs, 911 and your status." },
+	{ key = "N", action = "Call 911", who = { "all" } },
+	{ key = "V", action = "Vehicles (spawn your car)", who = { "all" } },
+	{ key = "X", action = "Horn (hold)", who = { "driver" } },
+
+	-- Police
+	{ key = "B", action = "Book a suspect", who = { "law" }, note = "Near a cuffed suspect, at a booking spot." },
+	{ key = "E", action = "Escort a cuffed person", who = { "law" }, note = "Cuffs must be out." },
+	{ key = "G", action = "Put a cuffed person in the patrol car", who = { "law" }, note = "Cuffs must be out." },
+	{ key = "I", action = "Ask someone for ID", who = { "law" }, note = "They can say no unless you have a real reason." },
+	{ key = "J", action = "MDT (lookups, BOLOs)", who = { "law" } },
+	{ key = "K", action = "Start a traffic stop", who = { "law" } },
+	{ key = "P", action = "Panic button", who = { "law" } },
+	{ key = "T", action = "Write a ticket", who = { "law" } },
+	{ key = "Y", action = "Tag a car you're chasing", who = { "law" }, note = "From the driver seat of a patrol car." },
+
+	-- Police and Fire/EMS
+	{ key = "C", action = "Calls board", who = { "law", "fireems", "job:Tow", "job:Mechanic", "job:PublicWorks" }, note = "Respond to a call to get a waypoint." },
+	{ key = "R", action = "Radio", who = { "law", "fireems" } },
+	{ key = "U", action = "Body cam on / off", who = { "law", "fireems" } },
+	{ key = "L", action = "Lights", who = { "agencydriver" } },
+	{ key = "H", action = "Siren", who = { "agencydriver" } },
+	{ key = "Q", action = "Change siren tone", who = { "agencydriver" } },
+
+	-- Fire and EMS
+	{ key = "F (hold)", action = "Put out a fire, assess and treat a patient", who = { "fireems" }, note = "Hold F at the prompt." },
+
+	-- Civilian jobs
+	{ key = "F (hold)", action = "Work a spot", who = { "job:Stocker", "job:Construction", "job:Farmer", "job:Logger" }, note = "Hold F at a work spot." },
+	{ key = "V", action = "Spawn your job vehicle", who = { "job:Trucker", "job:Bus", "job:Taxi", "job:Tow", "job:PublicWorks" } },
+}
+
+local TOKEN_TABS: { [string]: { Tab } } = {
+	all = { "basics" },
+	driver = { "basics" },
+	law = { "police" },
+	fireems = { "fire" },
+	agencydriver = { "police", "fire" },
+}
+
+-- Which Help tabs list this control
+local function tabsOf(control: Control): { Tab }
+	local tabs: { Tab } = {}
+	local seen: { [string]: boolean } = {}
+	for _, token in control.who do
+		local found: { Tab } = TOKEN_TABS[token] or (if string.sub(token, 1, 4) == "job:" then { "jobs" :: Tab } else {})
+		for _, tab in found do
+			if not seen[tab] then
+				seen[tab] = true
+				table.insert(tabs, tab)
+			end
+		end
+	end
+	return tabs
+end
+
+-- Is this control for the player right now?
+local function appliesTo(control: Control, context: Context): boolean
+	for _, token in control.who do
+		if token == "all" or token == "driver" then
+			return true
+		elseif token == "law" and context.isLaw then
+			return true
+		elseif token == "fireems" and context.isFireEms then
+			return true
+		elseif token == "agencydriver" and (context.isLaw or context.isFireEms) then
+			return true
+		elseif string.sub(token, 1, 4) == "job:" and context.job ~= nil and string.sub(token, 5) == context.job then
+			return true
+		end
+	end
+	return false
+end
+
+local function forTab(tab: Tab): { Control }
+	local out: { Control } = {}
+	for _, control in list do
+		if table.find(tabsOf(control), tab) then
+			table.insert(out, control)
+		end
+	end
+	return out
+end
+
+return {
+	list = list,
+	tabsOf = tabsOf,
+	appliesTo = appliesTo,
+	forTab = forTab,
+}

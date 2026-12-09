@@ -254,6 +254,7 @@ task.spawn(function()
 	button = b
 end)
 
+-- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not player.Character then
 		return

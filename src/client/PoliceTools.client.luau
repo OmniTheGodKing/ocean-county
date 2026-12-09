@@ -120,6 +120,7 @@ local function openTicket(nearOnly: boolean?)
 	ticket.Visible = true
 end
 
+-- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return

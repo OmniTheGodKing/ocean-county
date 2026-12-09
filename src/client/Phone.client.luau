@@ -1,4 +1,5 @@
 --!strict
+-- Keybinds are listed in Shared/Controls.luau; keep it in sync.
 -- Civilian phone (O, or the Phone button). One panel with apps: Bank, Mail, Fines, Vehicles, Jobs, 911, Status.
 -- Everything here reuses existing remotes (VehicleAction, PayFines, TowRequest, JobAction, Call911 menu) plus the
 -- Phone RemoteFunction for the inbox and recent money. The server decides every outcome; this only shows
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
 local UI = require(script.Parent:WaitForChild("UI"))
+local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local phone = remotes:WaitForChild("Phone") :: RemoteFunction
@@ -132,6 +134,14 @@ local function homeView()
 	end)
 	UI.button(list, "Jobs", function()
 		go("jobs")
+	end)
+	UI.button(list, "Help", function()
+		local help = player:WaitForChild("PlayerGui"):FindFirstChild("Help")
+		local ev = help and help:FindFirstChild("Open")
+		panel.Visible = false
+		if ev and ev:IsA("BindableEvent") then
+			ev:Fire()
+		end
 	end)
 	UI.button(list, "911", function()
 		local menu = player:WaitForChild("PlayerGui"):FindFirstChild("Dispatch")
@@ -285,6 +295,7 @@ local function vehiclesView()
 			end, UI.ACCENT)
 		end
 	end
+	KeysUI.render(list, render)
 	UI.button(list, "Despawn my vehicle", function()
 		vehicleAction:FireServer("despawn")
 		panel.Visible = false
@@ -359,6 +370,12 @@ local views: { [string]: () -> () } = {
 	jobs = jobsView,
 	status = statusView,
 }
+
+KeysUI.onChange(function()
+	if panel.Visible and view == "vehicles" then
+		render()
+	end
+end)
 
 function render()
 	UI.clear(list)

@@ -40,7 +40,9 @@
         "PayFines": { "$className": "RemoteEvent" },
         "TowRequest": { "$className": "RemoteEvent" },
         "Phone": { "$className": "RemoteFunction" },
-        "IDRequest": { "$className": "RemoteEvent" }
+        "IDRequest": { "$className": "RemoteEvent" },
+        "CarKeys": { "$className": "RemoteEvent" },
+        "Tutorial": { "$className": "RemoteEvent" }
       }
     },
 

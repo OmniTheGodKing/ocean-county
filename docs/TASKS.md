@@ -77,6 +77,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Living county pass 1: districts, weather-driven outages/debris/snow, Public Works job + Plow Truck, county fallbacks, maintenance generator (static)
 - [ ] Living county pass 2: wet-road handling and weather collisions, traffic signals (go dark in outages), road closures routing
 ### Phase 5-6
+- [x] Onboarding: path picker, auto-ticking checklist, F1 help with rights page, Controls.luau key list (save v12) (static)
+- [x] Car keys and lending, up to 3 holders, session-only (static)
+- [ ] Waiting on Studio tests: supply chains, used car market
 - [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 
 ## Post-launch

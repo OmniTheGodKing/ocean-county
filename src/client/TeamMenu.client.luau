@@ -197,6 +197,7 @@ openButton.Activated:Connect(function()
 	setOpen(true)
 end)
 
+-- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or input.KeyCode ~= Enum.KeyCode.M then
 		return

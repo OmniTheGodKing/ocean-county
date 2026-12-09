@@ -1,4 +1,5 @@
 --!strict
+-- Keybinds are listed in Shared/Controls.luau; keep it in sync.
 -- Driving (this client simulates the car it's driving), flashing police lights for every car,
 -- the speedometer, and the vehicle spawn (V) and dealership menus.
 
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(script.Parent:WaitForChild("UI"))
+local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
 local Vehicles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicles"))
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 local Siren = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Siren"))
@@ -492,6 +494,7 @@ local function openSpawnMenu()
 			end, UI.GOOD)
 		end
 	end
+	KeysUI.render(spawnList, openSpawnMenu)
 	UI.button(spawnList, "Flip my vehicle", function()
 		vehicleAction:FireServer("flip")
 	end)
@@ -516,6 +519,12 @@ local function openSpawnMenu()
 	end, UI.BAD)
 	spawnMenu.Visible = true
 end
+
+KeysUI.onChange(function()
+	if spawnMenu.Visible then
+		openSpawnMenu()
+	end
+end)
 
 local function openDealer()
 	UI.clear(dealerList)

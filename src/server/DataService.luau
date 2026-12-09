@@ -90,9 +90,11 @@ export type Profile = {
 	-- v11: phone inbox (newest first, capped by MailService) and whether the welcome mail was sent
 	mail: { Mail },
 	mailWelcomed: boolean,
+	-- v12: first-join onboarding (TutorialService). path = the path the player picked ("" until they do).
+	tutorial: { done: boolean, path: string },
 }
 
-local SCHEMA_VERSION = 11
+local SCHEMA_VERSION = 12
 
 local DataService = {}
 
@@ -121,6 +123,7 @@ local TEMPLATE: Profile = {
 	clearedHistory = {},
 	mail = {},
 	mailWelcomed = false,
+	tutorial = { done = false, path = "" },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -219,6 +222,10 @@ local function migrate(data: any)
 			data.mail = {}
 		end
 		data.mailWelcomed = false
+	end
+	-- v11 -> v12: onboarding state; existing players count as done
+	if from < 12 then
+		data.tutorial = { done = true, path = "" }
 	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION

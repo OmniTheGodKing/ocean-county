@@ -521,6 +521,7 @@ local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), 4, function()
 	Toast.show("Panic button pressed. Units notified.")
 end)
 
+-- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not player.Character then
 		return

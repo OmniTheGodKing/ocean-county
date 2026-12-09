@@ -64,6 +64,8 @@ local ownerRecords: { [Model]: OwnerRecord } = setmetatable({}, { __mode = "k" }
 local recordIds: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 -- Set by CuffService (it requires this module, so it can't be required back): true while escorted
 VehicleService.isEscorted = nil :: ((Player) -> boolean)?
+-- Set by KeyService (it requires this module): true if the player holds keys to this spawned car
+VehicleService.hasKey = nil :: ((Player, Model) -> boolean)?
 
 -- Helpers ------------------------------------------------------------------
 
@@ -405,6 +407,11 @@ end
 
 local function canDrive(player: Player, model: Model): boolean
 	if VehicleService.ownerIdOf(model) == player.UserId then
+		return true
+	end
+	-- Lent keys (personal cars only; KeyService enforces that)
+	local hasKey = VehicleService.hasKey
+	if hasKey ~= nil and hasKey(player, model) then
 		return true
 	end
 	-- Any officer can move a police car; civilians only drive their own

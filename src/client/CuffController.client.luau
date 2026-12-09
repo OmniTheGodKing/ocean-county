@@ -178,6 +178,7 @@ if player.Character then
 	watchContainer(player:WaitForChild("Backpack"))
 end
 
+-- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not cuffsOut then
 		return
