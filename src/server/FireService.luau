@@ -1,6 +1,11 @@
 --!strict
--- Building fires for OCFD. While a firefighter is on duty, a fire breaks out at a random
--- FireSpot every few minutes. Each fire has a few flames; hold F to put each one out.
+-- Fires for OCFD (blueprint 10.8). While a firefighter is on duty, a generated fire breaks out at a
+-- random FireSpot every Fire.INTERVAL seconds, as long as the previous generated fire is gone.
+--
+-- Each fire rolls a category (see shared/Fire.luau): brush, vehicle, structure, dumpster.
+-- Hold F on a flame to put it out. Structure fires have Large flames that need an OCFD_Engine
+-- within Fire.ENGINE_RANGE, and may have a trapped victim to rescue (hold F, OCFD only).
+-- Fires that spread add a flame every Fire.SPREAD_INTERVAL seconds if nobody is fighting them.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -8,34 +13,72 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local Fire = require(ReplicatedStorage.Shared.Fire)
 local IncidentService = require(script.Parent.IncidentService)
+local MedicalService = require(script.Parent.MedicalService)
+local Util = require(ReplicatedStorage.Shared.Util)
 
-local INTERVAL = 300 -- seconds between fires
-local FLAMES = 3
-local BURN_OUT = 600
-local PAY = 200 -- per firefighter who helped
+local BURN_OUT = 600 -- a fire nobody finishes burns out (call cancelled, no pay)
+local RESCUE_GRACE = 45 -- seconds to still pull the victim out after the last flame is out
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local FireService = {}
-local burning: { [BasePart]: boolean } = {}
+local fireActive = false -- one generated fire at a time
 
 local function firefightersOnDuty(): number
 	local count = 0
 	for _, p in Players:GetPlayers() do
-		local team = p.Team
-		if team and team:GetAttribute("TeamId") == "OCFD" and p.Character then
+		if Util.teamIdOf(p) == "OCFD" and p.Character then
 			count += 1
 		end
 	end
 	return count
 end
 
-function FireService.startFire(spot: BasePart?): boolean
+-- Server-side check: is an OCFD engine close enough to this position?
+local function engineNear(position: Vector3): boolean
+	for _, model in CollectionService:GetTagged("OCVehicle") do
+		if model:IsA("Model") and model:GetAttribute("VehicleId") == Fire.ENGINE_VEHICLE_ID then
+			if (model:GetPivot().Position - position).Magnitude <= Fire.ENGINE_RANGE then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function darkPart(folder: Folder, name: string, size: Vector3, position: Vector3, color: Color3)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Position = position
+	p.Color = color
+	p.Material = Enum.Material.Metal
+	p.Parent = folder
+end
+
+-- A burnt-out car: a few dark anchored parts. Removed with the fire's folder.
+local function buildBurntCar(folder: Folder, center: Vector3)
+	local dark = Color3.fromRGB(25, 25, 25)
+	darkPart(folder, "CarBody", Vector3.new(6, 1.6, 12), center + Vector3.new(0, 1.4, 0), dark)
+	darkPart(folder, "CarCabin", Vector3.new(5, 1.4, 6), center + Vector3.new(0, 2.9, -0.5), Color3.fromRGB(35, 30, 28))
+	for _, sx in { -3, 3 } do
+		for _, sz in { -4, 4 } do
+			darkPart(folder, "Wheel", Vector3.new(1, 1.6, 1.6), center + Vector3.new(sx, 0.8, sz), Color3.fromRGB(10, 10, 10))
+		end
+	end
+end
+
+function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
+	if fireActive then
+		return false
+	end
 	if not spot then
 		local options = {}
 		for _, s in CollectionService:GetTagged("FireSpot") do
-			if s:IsA("BasePart") and not burning[s] then
+			if s:IsA("BasePart") then
 				table.insert(options, s)
 			end
 		end
@@ -45,99 +88,255 @@ function FireService.startFire(spot: BasePart?): boolean
 		spot = options[math.random(1, #options)]
 	end
 	local origin = spot :: BasePart
-	burning[origin] = true
+	local category = if categoryId then Fire.byId[string.lower(categoryId)] else nil
+	local cat: Fire.Category = category or Fire.roll()
+	fireActive = true
 
+	local center = origin.Position
+	local groundY = center.Y - 0.5
 	local folder = Instance.new("Folder")
 	folder.Name = "ActiveFire"
+	folder:SetAttribute("Category", cat.id)
 	folder.Parent = workspace
+
 	local helpers: { [Player]: boolean } = {}
-	local remaining = FLAMES
+	local liveFlames: { [BasePart]: boolean } = {}
+	local alive = 0
+	local spawned = 0
+	local ended = false
+	local lastFought = 0.0
 	local incidentId: number? = nil
 
-	local function finish(put_out: boolean)
-		if not folder.Parent then
-			return
-		end
-		folder:Destroy()
-		burning[origin] = nil
-		if incidentId then
-			-- Everyone who put out a flame worked the call, board or not
-			if put_out then
-				for p in helpers do
-					if p.Parent then
-						IncidentService.assign(p, incidentId)
-						IncidentService.setStatus(p, "onscene")
-					end
-				end
-			end
-			IncidentService.resolve(incidentId, if put_out then "Fire extinguished" else "Burned out", not put_out)
-		end
-		if put_out then
-			for p in helpers do
-				if p.Parent then
-					DataService.addCash(p, PAY)
-					notify:FireClient(p, `Fire's out. +${PAY}`)
-				end
-			end
-		end
-	end
+	-- Rescue state
+	local victim: Model? = nil
+	local rescued = false
+	local rescuer: Player? = nil
 
-	for i = 1, FLAMES do
-		local angle = (i / FLAMES) * math.pi * 2
+	local finish: (outcome: "out" | "burned") -> ()
+
+	local function addFlame(position: Vector3, large: boolean)
 		local flame = Instance.new("Part")
 		flame.Name = "Flame"
 		flame.Anchored = true
 		flame.CanCollide = false
 		flame.Transparency = 1
 		flame.Size = Vector3.new(4, 4, 4)
-		flame.Position = origin.Position + Vector3.new(math.cos(angle) * 8, 2, math.sin(angle) * 8)
+		flame.Position = position
+		flame:SetAttribute("Large", large)
 		flame.Parent = folder
+		liveFlames[flame] = true
+		alive += 1
+		spawned += 1
+
 		local fire = Instance.new("Fire")
-		fire.Size = 12
+		fire.Size = if large then cat.flameSize * 1.5 else cat.flameSize
 		fire.Heat = 15
 		fire.Parent = flame
 		local smoke = Instance.new("Smoke")
 		smoke.RiseVelocity = 8
-		smoke.Opacity = 0.3
+		smoke.Size = if large then 10 else 6
+		smoke.Color = cat.smokeColor
+		smoke.Opacity = cat.smokeOpacity
 		smoke.Parent = flame
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 140, 40)
-		light.Range = 20
+		light.Range = if large then 28 else 20
 		light.Brightness = 3
 		light.Parent = flame
 
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Extinguish"
-		prompt.ObjectText = "Fire"
+		prompt.ObjectText = if large then "Large fire" else "Fire"
 		prompt.HoldDuration = 3
 		prompt.KeyboardKeyCode = Enum.KeyCode.F
 		prompt.RequiresLineOfSight = false
 		prompt.MaxActivationDistance = 14
 		prompt.Parent = flame
+		prompt.PromptButtonHoldBegan:Connect(function()
+			lastFought = os.clock()
+		end)
 		prompt.Triggered:Connect(function(player)
-			local team = player.Team
-			if not team or team:GetAttribute("TeamId") ~= "OCFD" then
+			if ended or not liveFlames[flame] then
+				return
+			end
+			if Util.teamIdOf(player) ~= "OCFD" then
 				notify:FireClient(player, "Call 911 (N). Leave it to the fire department.")
 				return
 			end
+			lastFought = os.clock()
+			if large and not engineNear(flame.Position) then
+				notify:FireClient(player, "Bring the engine closer to knock this one down.", 4)
+				return
+			end
 			helpers[player] = true
+			liveFlames[flame] = nil
 			flame:Destroy()
-			remaining -= 1
-			if remaining <= 0 then
-				finish(true)
+			alive -= 1
+			if alive <= 0 then
+				if victim and not rescued then
+					-- Give the crew a moment to get the victim out before it counts as a loss
+					task.delay(RESCUE_GRACE, function()
+						finish("out")
+					end)
+				else
+					finish("out")
+				end
 			end
 		end)
 	end
 
+	finish = function(outcome)
+		if ended then
+			return
+		end
+		ended = true
+		fireActive = false
+		local victimLost = victim ~= nil and not rescued
+		folder:Destroy() -- flames, car prop and the victim all live in here
+		victim = nil
+
+		local id = incidentId
+		if not id then
+			return
+		end
+		local put_out = outcome == "out"
+		local label = `{cat.name} fire`
+		local resolution = "Burned out"
+		if put_out then
+			resolution = `{label} out`
+			if rescued then
+				resolution ..= ", 1 rescued"
+			elseif victimLost then
+				resolution = "Fire out, victim not rescued"
+			end
+			-- Everyone who put out a flame (or carried the victim) worked the call, board or not
+			for p in helpers do
+				if p.Parent == Players then
+					IncidentService.assign(p, id)
+					IncidentService.setStatus(p, "onscene")
+				end
+			end
+		end
+		IncidentService.resolve(id, resolution, not put_out)
+		if put_out then
+			for p in helpers do
+				if p.Parent == Players and IncidentService.claimReward(id, p) then
+					local pay = cat.reward
+					if p == rescuer then
+						pay += Fire.RESCUE_REWARD
+					end
+					if victimLost then
+						pay = math.floor(pay / 2)
+					end
+					DataService.addCash(p, pay)
+					notify:FireClient(p, `{resolution}. +${pay}`, 5)
+				end
+			end
+		end
+	end
+
+	-- Initial flames
+	local count = math.random(cat.flamesMin, cat.flamesMax)
+	if cat.prop == "car" then
+		buildBurntCar(folder, Vector3.new(center.X, groundY, center.Z))
+	end
+	local offset = math.random() * math.pi * 2
+	for i = 1, count do
+		local angle = offset + (i / count) * math.pi * 2
+		local position = Vector3.new(center.X + math.cos(angle) * cat.radius, groundY + 2, center.Z + math.sin(angle) * cat.radius)
+		-- About half the flames of an engine-category fire are Large
+		addFlame(position, cat.needsEngine and i % 2 == 1)
+	end
+
+	-- Trapped victim
+	if cat.rescueChance > 0 and math.random() < cat.rescueChance then
+		local model = MedicalService.makePatient(center)
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		if model and root and root:IsA("BasePart") then
+			model.Name = "TrappedVictim"
+			model:PivotTo(CFrame.new(center.X, groundY + 3, center.Z))
+			model.Parent = folder
+			victim = model
+
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Rescue"
+			prompt.ObjectText = "Trapped victim"
+			prompt.HoldDuration = Fire.RESCUE_HOLD
+			prompt.KeyboardKeyCode = Enum.KeyCode.F
+			prompt.RequiresLineOfSight = false
+			prompt.MaxActivationDistance = 10
+			prompt.Parent = root
+			prompt.Triggered:Connect(function(player)
+				if ended or rescued then
+					return
+				end
+				if Util.teamIdOf(player) ~= "OCFD" then
+					notify:FireClient(player, "Leave it to the fire department.")
+					return
+				end
+				rescued = true
+				rescuer = player
+				helpers[player] = true
+				prompt:Destroy()
+				-- Carry them out: Fire.RESCUE_DISTANCE studs clear of the outer flames
+				local away = Vector3.new(root.Position.X - center.X, 0, root.Position.Z - center.Z)
+				if away.Magnitude < 0.5 then
+					local a = math.random() * math.pi * 2
+					away = Vector3.new(math.cos(a), 0, math.sin(a))
+				end
+				local target = center + away.Unit * (cat.radius + Fire.RESCUE_DISTANCE)
+				model:PivotTo(CFrame.lookAt(Vector3.new(target.X, groundY + 3, target.Z), Vector3.new(center.X, groundY + 3, center.Z)))
+				if incidentId then
+					IncidentService.assign(player, incidentId)
+					IncidentService.setStatus(player, "onscene")
+				end
+				notify:FireClient(player, "Victim is out. Finish the fire.", 4)
+				if alive <= 0 then
+					finish("out")
+				end
+			end)
+		else
+			if model then
+				model:Destroy()
+			end
+		end
+	end
+
+	local near = origin:GetAttribute("DisplayName")
+	local nearText = if typeof(near) == "string" then near else string.format("%d, %d", center.X, center.Z)
 	incidentId = DispatchService.open({
 		audience = "fire",
 		category = "fire",
-		priority = 1,
-		text = "Structure fire reported",
-		position = origin.Position,
+		priority = cat.priority,
+		text = `Fire: {cat.name} near {nearText}`,
+		position = center,
 	}).id
+
+	-- Spreading: a flame appears near an existing one if the crew isn't on it
+	if cat.spread then
+		task.spawn(function()
+			while not ended do
+				task.wait(Fire.SPREAD_INTERVAL)
+				if ended then
+					break
+				end
+				if alive > 0 and alive < cat.flamesMax and spawned < cat.flamesMax + Fire.SPREAD_EXTRA and os.clock() - lastFought > Fire.SPREAD_INTERVAL then
+					local bases = {}
+					for f in liveFlames do
+						table.insert(bases, f)
+					end
+					local base = bases[math.random(1, #bases)]
+					local angle = math.random() * math.pi * 2
+					local dist = math.random(6, Fire.SPREAD_RADIUS)
+					local position = base.Position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+					addFlame(position, cat.needsEngine and math.random() < 0.5)
+				end
+			end
+		end)
+	end
+
 	task.delay(BURN_OUT, function()
-		finish(false)
+		finish("burned")
 	end)
 	return true
 end
@@ -145,9 +344,9 @@ end
 function FireService.start()
 	task.spawn(function()
 		while true do
-			task.wait(INTERVAL)
-			if firefightersOnDuty() > 0 then
-				FireService.startFire(nil)
+			task.wait(Fire.INTERVAL)
+			if firefightersOnDuty() > 0 and not fireActive then
+				FireService.startFire(nil, nil)
 			end
 		end
 	end)

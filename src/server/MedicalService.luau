@@ -114,6 +114,8 @@ local function makePatient(position: Vector3): Model?
 	return model
 end
 
+MedicalService.makePatient = makePatient
+
 local function rootOf(model: Model?): BasePart?
 	local root = model and model:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil

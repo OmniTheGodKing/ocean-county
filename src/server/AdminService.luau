@@ -253,8 +253,9 @@ local function run(admin: Player, message: string)
 		local ok = MedicalService.spawnCall()
 		notify:FireClient(admin, if ok then "Medical call created." else "A medical call is already open (or no spots).")
 	elseif command == "fire" then
-		local ok = FireService.startFire(nil)
-		notify:FireClient(admin, if ok then "Fire started." else "No free fire spots.")
+		-- :fire [brush | vehicle | structure | dumpster]  (unknown or missing = random)
+		local ok = FireService.startFire(nil, args[1])
+		notify:FireClient(admin, if ok then "Fire started." else "A generated fire is already active (or no fire spots).")
 	elseif command == "announce" then
 		local text = table.concat(args, " ")
 		for _, p in Players:GetPlayers() do
