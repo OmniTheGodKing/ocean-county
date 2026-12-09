@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local IncidentService = require(script.Parent.IncidentService)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -83,7 +84,14 @@ local function down(victim: Player, humanoid: Humanoid)
 
 	local root = victim.Character and victim.Character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
-		DispatchService.createCall("medical", `Person down: {victim.DisplayName}`, root.Position, nil)
+		DispatchService.open({
+			audience = "medical",
+			category = "person_down",
+			priority = 1,
+			text = `Person down: {victim.DisplayName}`,
+			position = root.Position,
+			subject = victim,
+		})
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "RevivePrompt"
 		prompt.ActionText = "Revive"
@@ -99,6 +107,10 @@ local function down(victim: Player, humanoid: Humanoid)
 				return
 			end
 			revive(victim)
+			local call = IncidentService.findBySubject(victim, "person_down")
+			if call then
+				IncidentService.resolve(call.id, `Revived by {medic.DisplayName}`)
+			end
 			if RateLimit.pair(`revive:{medic.UserId}:{victim.UserId}`, Economy.REVIVE_PAIR_COOLDOWN) then
 				DataService.addCash(medic, REVIVE_PAY)
 				notify:FireClient(medic, `Revived {victim.DisplayName}. +${REVIVE_PAY}`)
@@ -114,6 +126,10 @@ local function down(victim: Player, humanoid: Humanoid)
 		if victim:GetAttribute("Downed") and victim.Character == character and humanoid.Parent then
 			victim:SetAttribute("Downed", nil)
 			humanoid.Health = 0
+			local call = IncidentService.findBySubject(victim, "person_down")
+			if call then
+				IncidentService.resolve(call.id, "Patient died", true)
+			end
 		end
 	end)
 end

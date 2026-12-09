@@ -23,6 +23,9 @@ MapBuilder, DataService, CuffService, JailService, DispatchService, CrimeService
 | Wanted / jailed / cuffed / downed right now | Player attributes set by the server | via hooks |
 | Dispatch calls, spawned cars, job targets | Service tables | no |
 
+## Incidents
+`IncidentService` owns every emergency (in memory only). `DispatchService` is the view: it shows incidents to the right teams and handles 911, respond, status, clear and panic. Systems open incidents with `DispatchService.open({...})` and close them with `IncidentService.resolve(id, text, cancelled?)`. Rewards should check `IncidentService.claimReward(id, player)` so each player is paid once per incident.
+
 ## Rules between modules
 - `RateLimit` has no dependencies. Everything else may require it.
 - `DataService.onLoaded(fn)` and `DataService.onLeaving(fn)` are how other systems save their own state. Leaving hooks run before the final save. Don't rely on PlayerRemoving order.

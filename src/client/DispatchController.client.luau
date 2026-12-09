@@ -74,6 +74,11 @@ type CallInfo = {
 	created: number,
 	responders: { string },
 	priority: boolean,
+	-- Added with the incident system (may be missing from an older server)
+	ref: string?,
+	level: number?,
+	status: string?,
+	units: { { name: string, status: string } }?,
 }
 
 local board, boardList = UI.panel(gui, "Active Calls", 420)
@@ -112,8 +117,18 @@ local function refreshBoard()
 	local now = workspace:GetServerTimeNow()
 	for _, c in calls do
 		local age = math.floor((now - c.created) / 60)
-		local who = if #c.responders > 0 then table.concat(c.responders, ", ") else "nobody yet"
-		UI.label(boardList, `{if c.priority then "[PRIORITY] " else ""}#{c.id} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
+		local names = {}
+		if typeof(c.units) == "table" then
+			local labels = { enroute = "en route", onscene = "on scene", transporting = "transporting", assigned = "assigned" }
+			for _, u in c.units do
+				table.insert(names, `{u.name} ({labels[u.status] or u.status})`)
+			end
+		else
+			names = c.responders
+		end
+		local who = if #names > 0 then table.concat(names, ", ") else "nobody yet"
+		local level = if typeof(c.level) == "number" then `P{c.level} ` else (if c.priority then "[PRIORITY] " else "")
+		UI.label(boardList, `{level}{c.ref or ("#" .. tostring(c.id))} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
 		UI.label(boardList, c.text, 15, UI.TEXT)
 		UI.label(boardList, `Responding: {who}`, 12)
 		local mine = respondingTo == c.id
@@ -127,6 +142,9 @@ local function refreshBoard()
 			end
 		end, if mine then UI.DARK else UI.ACCENT)
 		if mine then
+			UI.button(boardList, "On scene", function()
+				dispatchAction:FireServer("status", "onscene")
+			end)
 			UI.button(boardList, "Clear call", function()
 				respondingTo = nil
 				dispatchAction:FireServer("clear", c.id)

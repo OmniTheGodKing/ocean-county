@@ -6,11 +6,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local DataService = require(script.Parent.DataService)
+local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
-local CALL_LIFETIME = 300
-local MAX_CALLS = 12
 local CALLER_COOLDOWN = 30
 
 local remotes = ReplicatedStorage.Remotes
@@ -20,22 +19,10 @@ local dispatchUpdate = remotes.DispatchUpdate :: RemoteEvent
 local mdtLookup = remotes.MDTLookup :: RemoteFunction
 local notify = remotes.Notify :: RemoteEvent
 
-export type Kind = "police" | "fire" | "medical"
-type Call = {
-	id: number,
-	kind: Kind,
-	text: string,
-	position: Vector3,
-	caller: string,
-	created: number,
-	responders: { string },
-	priority: boolean,
-}
+export type Kind = IncidentService.Audience
 
 local DispatchService = {}
 
-local calls: { Call } = {}
-local nextId = 1
 local lastCall: { [Player]: number } = {}
 
 -- Which team hears which calls
@@ -59,66 +46,85 @@ local function teamIdOf(player: Player): string?
 	return if typeof(id) == "string" then id else nil
 end
 
-local function broadcast()
-	local t = workspace:GetServerTimeNow()
-	for i = #calls, 1, -1 do
-		if t - calls[i].created > CALL_LIFETIME then
-			table.remove(calls, i)
-		end
+-- What the board shows. Same fields the client always read, plus ref / level / status / units.
+local function view(incident: IncidentService.Incident)
+	local responders = {}
+	local units = {}
+	for unit, status in incident.units do
+		table.insert(responders, unit.DisplayName)
+		table.insert(units, { name = unit.DisplayName, status = status })
 	end
+	return {
+		id = incident.id,
+		ref = incident.ref,
+		kind = incident.audience,
+		category = incident.category,
+		text = incident.text,
+		position = incident.position,
+		caller = incident.caller,
+		created = incident.created,
+		responders = responders,
+		units = units,
+		priority = incident.priority == 1, -- old clients: on/off flag
+		level = incident.priority,
+		status = incident.status,
+	}
+end
+
+local function broadcast()
+	local active = IncidentService.active()
 	for _, player in Players:GetPlayers() do
 		local teamId = teamIdOf(player)
 		local visible = {}
-		for _, c in calls do
-			if receives(teamId, c.kind) then
-				table.insert(visible, {
-					id = c.id,
-					kind = c.kind,
-					text = c.text,
-					position = c.position,
-					caller = c.caller,
-					created = c.created,
-					responders = c.responders,
-					priority = c.priority,
-				})
+		for _, incident in active do
+			if receives(teamId, incident.audience) then
+				table.insert(visible, view(incident))
 			end
 		end
 		dispatchUpdate:FireClient(player, visible)
 	end
 end
 
-function DispatchService.createCall(kind: Kind, text: string, position: Vector3, caller: string?, priority: boolean?)
-	local c: Call = {
-		id = nextId,
-		kind = kind,
-		text = text,
-		position = position,
-		caller = caller or "Automatic",
-		created = workspace:GetServerTimeNow(),
-		responders = {},
-		priority = priority == true,
-	}
-	nextId += 1
-	table.insert(calls, 1, c)
-	while #calls > MAX_CALLS do
-		table.remove(calls)
+-- Many changes in one frame turn into one broadcast
+local broadcastQueued = false
+local function queueBroadcast()
+	if broadcastQueued then
+		return
 	end
-	for _, player in Players:GetPlayers() do
-		if receives(teamIdOf(player), kind) then
-			notify:FireClient(player, `{if priority then "PRIORITY: " else ""}{text}`, 5)
-		end
-	end
-	broadcast()
-	return c.id
+	broadcastQueued = true
+	task.defer(function()
+		broadcastQueued = false
+		broadcast()
+	end)
 end
 
-local function findCall(id: unknown): Call?
-	for _, c in calls do
-		if c.id == id then
-			return c
+local function alert(incident: IncidentService.Incident)
+	for _, player in Players:GetPlayers() do
+		if receives(teamIdOf(player), incident.audience) then
+			notify:FireClient(player, `{if incident.priority == 1 then "PRIORITY: " else ""}{incident.ref} {incident.text}`, 5)
 		end
 	end
-	return nil
+end
+
+-- Full form: any system can open an incident and get it on the right boards.
+function DispatchService.open(args: IncidentService.CreateArgs): IncidentService.Incident
+	local incident = IncidentService.create(args)
+	alert(incident)
+	return incident
+end
+
+-- Old form, kept so existing callers work. priority = true means P1, otherwise P2.
+function DispatchService.createCall(kind: Kind, text: string, position: Vector3, caller: string?, priority: boolean?, category: string?, subject: Player?): number
+	local incident = DispatchService.open({
+		audience = kind,
+		category = category or (if caller then "911" else "alarm"),
+		priority = if priority then 1 else 2,
+		text = text,
+		position = position,
+		caller = caller,
+		subject = subject,
+	})
+	return incident.id
 end
 
 local function filter(text: string, player: Player): string?
@@ -156,9 +162,19 @@ local function on911(player: Player, kind: unknown, text: unknown)
 		return
 	end
 	lastCall[player] = t
-	DispatchService.createCall(kind :: Kind, clean, root.Position, player.DisplayName)
+	DispatchService.open({
+		audience = kind :: Kind,
+		category = "911",
+		priority = 2,
+		text = clean,
+		position = root.Position,
+		caller = player.DisplayName,
+		subject = player,
+	})
 	notify:FireClient(player, "911: Help is on the way.")
 end
+
+local UNIT_STATUSES = { enroute = true, onscene = true, transporting = true }
 
 local function onDispatchAction(player: Player, action: unknown, id: unknown)
 	if not RateLimit.allow(player, "DispatchAction", 5) then
@@ -169,44 +185,46 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 		local config = teamId and TeamConfig.byId[teamId]
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if config and config.isLaw and root and root:IsA("BasePart") then
-			local t = workspace:GetServerTimeNow()
-			if (lastCall[player] or 0) > t - 15 then
+			local ready = RateLimit.cooldown(player, "Panic", 15)
+			if not ready then
 				return
 			end
-			lastCall[player] = t
-			DispatchService.createCall("police", `Officer needs assistance: {player.DisplayName}`, root.Position, player.DisplayName, true)
+			DispatchService.open({
+				audience = "police",
+				category = "panic",
+				priority = 1,
+				text = `Officer needs assistance: {player.DisplayName}`,
+				position = root.Position,
+				caller = player.DisplayName,
+				subject = player,
+			})
 		end
 		return
 	end
-	local c = findCall(id)
-	if not c or not receives(teamId, c.kind) then
+	if action == "status" then
+		-- id carries the status name here
+		if typeof(id) == "string" and UNIT_STATUSES[id] then
+			IncidentService.setStatus(player, id :: IncidentService.UnitStatus)
+		end
 		return
 	end
-	local name = player.DisplayName
-	local index = table.find(c.responders, name)
-	if action == "respond" and not index then
-		-- Only respond to one call at a time
-		for _, other in calls do
-			local i = table.find(other.responders, name)
-			if i then
-				table.remove(other.responders, i)
-			end
-		end
-		table.insert(c.responders, name)
-	elseif action == "unrespond" and index then
-		table.remove(c.responders, index)
+	local incident = IncidentService.get(id)
+	if not incident or not receives(teamId, incident.audience) then
+		return
+	end
+	local onIt = incident.units[player] ~= nil
+	if action == "respond" and not onIt then
+		IncidentService.assign(player, incident.id)
+	elseif action == "unrespond" and onIt then
+		IncidentService.unassign(player, incident.id)
 	elseif action == "clear" then
 		-- Only someone working the call can close it (stops people wiping the board)
-		if not index then
+		if not onIt then
 			notify:FireClient(player, "Respond to the call before clearing it.")
 			return
 		end
-		local i = table.find(calls, c)
-		if i then
-			table.remove(calls, i)
-		end
+		IncidentService.resolve(incident.id, `Cleared by {player.DisplayName}`)
 	end
-	broadcast()
 end
 
 -- MDT -------------------------------------------------------------------------------
@@ -284,16 +302,19 @@ function DispatchService.start()
 	call911.OnServerEvent:Connect(on911)
 	dispatchAction.OnServerEvent:Connect(onDispatchAction)
 	mdtLookup.OnServerInvoke = onLookup
-	-- New players and team changes get the current board; expire old calls
-	Players.PlayerAdded:Connect(function(player)
-		player:GetPropertyChangedSignal("Team"):Connect(broadcast)
-	end)
+	IncidentService.onChanged(queueBroadcast)
+	-- New players and team changes get the current board
+	local function watch(player: Player)
+		player:GetPropertyChangedSignal("Team"):Connect(queueBroadcast)
+	end
+	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
-		player:GetPropertyChangedSignal("Team"):Connect(broadcast)
+		watch(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastCall[player] = nil
 	end)
+	-- Refresh now and then so call ages stay current
 	task.spawn(function()
 		while true do
 			task.wait(30)

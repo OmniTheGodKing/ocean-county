@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local DataService = require(script.Parent.DataService)
+local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -269,6 +270,11 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 		and (suspect:GetAttribute("WantedUntil") :: number) > now()
 	suspect:SetAttribute("WantedUntil", nil)
 	DataService.addArrest(suspect, reason, total)
+	-- Close any open robbery this suspect set off
+	local robbery = IncidentService.findBySubject(suspect, "robbery")
+	if robbery then
+		IncidentService.resolve(robbery.id, `Suspect booked by {officer.DisplayName}`)
+	end
 	DataService.addBooking(officer)
 	-- Pay once per officer/suspect pair per window, so booking a friend over and over earns nothing
 	local bonus = 0

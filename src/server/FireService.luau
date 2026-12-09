@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local IncidentService = require(script.Parent.IncidentService)
 
 local INTERVAL = 300 -- seconds between fires
 local FLAMES = 3
@@ -51,6 +52,7 @@ function FireService.startFire(spot: BasePart?): boolean
 	folder.Parent = workspace
 	local helpers: { [Player]: boolean } = {}
 	local remaining = FLAMES
+	local incidentId: number? = nil
 
 	local function finish(put_out: boolean)
 		if not folder.Parent then
@@ -58,6 +60,9 @@ function FireService.startFire(spot: BasePart?): boolean
 		end
 		folder:Destroy()
 		burning[origin] = nil
+		if incidentId then
+			IncidentService.resolve(incidentId, if put_out then "Fire extinguished" else "Burned out", not put_out)
+		end
 		if put_out then
 			for p in helpers do
 				if p.Parent then
@@ -115,7 +120,13 @@ function FireService.startFire(spot: BasePart?): boolean
 		end)
 	end
 
-	DispatchService.createCall("fire", "Structure fire reported", origin.Position, nil)
+	incidentId = DispatchService.open({
+		audience = "fire",
+		category = "fire",
+		priority = 1,
+		text = "Structure fire reported",
+		position = origin.Position,
+	}).id
 	task.delay(BURN_OUT, function()
 		finish(false)
 	end)

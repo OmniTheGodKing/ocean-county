@@ -80,8 +80,9 @@ local function setupRobbable(register: BasePart)
 
 	prompt.PromptButtonHoldBegan:Connect(function(player)
 		-- The alarm trips as soon as someone starts the robbery
-		if not isLaw(player) and prompt.Enabled then
-			DispatchService.createCall("police", `Silent alarm: {name}`, register.Position, nil)
+		-- One alarm per register per 30s, however many times someone taps the prompt
+		if not isLaw(player) and prompt.Enabled and RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
+			DispatchService.createCall("police", `Silent alarm: {name}`, register.Position, nil, false, "robbery", player)
 		end
 	end)
 

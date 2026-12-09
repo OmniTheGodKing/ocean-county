@@ -20,3 +20,7 @@ Run each in Studio with API Services on. Two-player items use Test > Clients and
 | R8 | Get jailed, leave, rejoin | Back in a cell with the time that was left | owed |
 | R9 | Leave while cuffed, rejoin | 5 minutes of jail | owed |
 | R10 | Old save (pre-v2) loads | No errors, cash and cars intact, `version` = 2 | owed |
+| R11 | Call 911, respond, press On scene, clear | Board shows OC ref, P2, your status; clearing removes it | owed |
+| R12 | Start a fire as admin (`:fire`), put it out | Fire incident P1 appears, disappears when out | owed |
+| R13 | Down a player, revive with EMS | Person-down P1 appears, closes on revive | owed |
+| R14 | Rob a register, get booked | Robbery incident closes on booking; spamming the prompt makes one alarm per 30s | owed |
