@@ -5,6 +5,9 @@
 --   1. Officer observation: an on-duty law player within OBSERVE_RANGE with a clear sight line to a
 --      speeding non-law driver gets an Authorization grant (scope "traffic_stop", source "observed_speeding",
 --      OBSERVE_WINDOW seconds) on that driver, plus a private toast. TrafficStopService reads the grant.
+--      Red lights work the same way (source "observed_red_light"): a non-law car that crosses a "SignalStopLine"
+--      zone at more than RED_LIGHT_MIN_SPEED while SignalService says that approach is solid red (flashing during an
+--      outage never counts; cars with lights or siren on are exempt). No red-light cameras.
 --   2. Traffic cameras (parts tagged "TrafficCamera", optional attributes Limit, Radius, Powered): a personal
 --      car with a record that speeds past one gets a mailed camera citation on the CAR (owner is notified,
 --      the driver is not charged). Agency/job cars have no record and are skipped; so is any car with lights
@@ -22,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Authorization = require(script.Parent.Authorization)
 local BoloService = require(script.Parent.BoloService)
+local SignalService = require(script.Parent.SignalService)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Traffic = require(ReplicatedStorage.Shared.Traffic)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -40,7 +44,8 @@ local TrafficService = {}
 local lastSample: { [Model]: { position: Vector3, clock: number } } = {}
 local observations: { Observation } = {} -- audit trail, bounded
 local observeToast: { [Player]: { [Model]: number } } = {}
-local alprToast: { [Player]: { [Model]: number } } = {}
+local redLightToast: { [Player]: { [Model]: number } } = {}
+local alprToast:{ [Player]: { [Model]: number } } = {}
 local boloToast: { [Player]: { [Model]: number } } = {}
 local cameraHits: { [Model]: { [BasePart]: number } } = setmetatable({}, { __mode = "k" }) :: any
 local lastSuspendedDrive: { [Player]: number } = {}
@@ -123,7 +128,8 @@ local function canSee(officer: Player, target: Vector3, params: RaycastParams): 
 	return workspace:Raycast(origin, target - origin, params) == nil
 end
 
-local function observe(vehicle: Model, driver: Player, speed: number, limit: number, officers: { Player }, params: RaycastParams)
+-- Shared by every observed violation. kind: "speeding" | "red_light"; source: the Authorization source; message: the officer's toast.
+local function observe(vehicle: Model, driver: Player, kind: string, source: string, speed: number, message: string, officers: { Player }, params: RaycastParams)
 	local target = vehicle:GetPivot().Position + Vector3.new(0, 2, 0)
 	for _, officer in officers do
 		if officer == driver or officer:GetAttribute("Cuffed") then
@@ -133,16 +139,44 @@ local function observe(vehicle: Model, driver: Player, speed: number, limit: num
 			continue
 		end
 		-- Refreshes the window while the violation continues; a new driver gets their own grant
-		Authorization.grant(officer, driver, "traffic_stop", "observed_speeding", now() + Traffic.OBSERVE_WINDOW)
-		if rememberToast(observeToast, officer, vehicle, Traffic.OBSERVE_TOAST_COOLDOWN) then
-			local plate = plateOf(vehicle)
-			table.insert(observations, { officer = officer.Name, plate = plate, kind = "speeding", speed = speed, at = now() })
+		Authorization.grant(officer, driver, "traffic_stop", source, now() + Traffic.OBSERVE_WINDOW)
+		local toasts = if kind == "red_light" then redLightToast else observeToast
+		if rememberToast(toasts, officer, vehicle, Traffic.OBSERVE_TOAST_COOLDOWN) then
+			table.insert(observations, { officer = officer.Name, plate = plateOf(vehicle), kind = kind, speed = speed, at = now() })
 			if #observations > MAX_OBSERVATIONS then
 				table.remove(observations, 1)
 			end
-			notify:FireClient(officer, `Observed: {plate} {math.floor(Traffic.toMph(speed) + 0.5)} mph in a {Traffic.limitMph(limit)}`, 5)
+			notify:FireClient(officer, message, 5)
 		end
 	end
+end
+
+-- Red lights --------------------------------------------------------------------------------
+
+-- True if the car's path since the last sample crossed a stop line (part tagged "SignalStopLine", LookVector = travel
+-- direction, X = lateral width) in the travel direction while that approach had been solid red for RED_GRACE seconds.
+-- Flashing (power out) never counts. The crossing point is interpolated between the two samples.
+local function ranRedLight(from: Vector3, to: Vector3): boolean
+	for _, zone in CollectionService:GetTagged("SignalStopLine") do
+		if not zone:IsA("BasePart") or not zone:IsDescendantOf(workspace) then
+			continue
+		end
+		local id, axis = zone:GetAttribute("IntersectionId"), zone:GetAttribute("Axis")
+		if typeof(id) ~= "string" or typeof(axis) ~= "string" or SignalService.redFor(id, axis) < Traffic.RED_GRACE then
+			continue
+		end
+		local a = zone.CFrame:PointToObjectSpace(from)
+		local b = zone.CFrame:PointToObjectSpace(to)
+		-- Local -Z is the travel direction: the car must go from the approach side (z > 0) to past the line (z <= 0)
+		if a.Z > 0 and b.Z <= 0 then
+			local t = a.Z / (a.Z - b.Z)
+			local crossing = a:Lerp(b, t)
+			if math.abs(crossing.X) <= zone.Size.X / 2 and math.abs(crossing.Y) <= zone.Size.Y then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- Cameras -------------------------------------------------------------------------------
@@ -275,9 +309,15 @@ local function sample()
 		if VehicleRecords.isWantedVehicle(vehicle) then
 			lastSuspendedDrive[driver] = now()
 		end
+		-- Red light: officer-observed only (no red-light cameras yet). Cars with lights or siren on are exempt.
+		if params and speed > Traffic.RED_LIGHT_MIN_SPEED and not Util.isLaw(driver)
+			and vehicle:GetAttribute("Lights") ~= true and vehicle:GetAttribute("Siren") ~= true
+			and ranRedLight(previous.position, position) then
+			observe(vehicle, driver, "red_light", "observed_red_light", speed, `Observed: {plateOf(vehicle)} ran a red light`, officers, params)
+		end
 		if Traffic.speeding(speed, limit) then
 			if params and not Util.isLaw(driver) then
-				observe(vehicle, driver, speed, limit, officers, params)
+				observe(vehicle, driver, "speeding", "observed_speeding", speed, `Observed: {plateOf(vehicle)} {math.floor(Traffic.toMph(speed) + 0.5)} mph in a {Traffic.limitMph(limit)}`, officers, params)
 			end
 			checkCameras(vehicle, speed, position)
 		end
@@ -307,6 +347,7 @@ function TrafficService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		observeToast[player] = nil
 		alprToast[player] = nil
+		redLightToast[player] = nil
 		boloToast[player] = nil
 		lastSuspendedDrive[player] = nil
 		debugUntil[player] = nil

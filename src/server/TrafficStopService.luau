@@ -214,6 +214,7 @@ local function onStart(officer: Player, rawReason: unknown)
 	if grounded then
 		Authorization.grant(officer, driver, "identity", "traffic_stop", nil) -- until the stop ends
 		Authorization.revoke(officer, driver, "traffic_stop", "observed_speeding") -- the stop now holds the grounds
+		Authorization.revoke(officer, driver, "traffic_stop", "observed_red_light")
 	end
 	notify:FireClient(driver, `Officer {officer.DisplayName} is signaling you to pull over.`, 5)
 	if grounded then

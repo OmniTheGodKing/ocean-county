@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-09
+- Traffic lights at the main Greenville intersections. They flash red when the power's out. Officers who see you run a red can pull you over.
+- Rain and snow make roads a little slicker, and crashes happen more often in bad weather.
 - New players get a welcome card and a short checklist for their path. Press F1 for help, including a page on your rights.
 - Lend your car keys to up to 3 friends from the V menu or phone.
 - The county reacts to weather: storms knock out district power and drop branches on roads, winter snow slows cars until it's plowed. New Public Works job (with a plow truck) fixes it; county crews step in if nobody does. Hospitals and stations have backup power.

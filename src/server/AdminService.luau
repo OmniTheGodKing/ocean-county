@@ -23,6 +23,7 @@
 --   :flags                    (last 10 automatic suspicion flags; nothing is ever auto-punished)
 --   :camfine name amount      (TEST STUB: mails a camera fine to that player's spawned car; 3 unpaid = flagged, 5 = suspended)
 --   :speed                    (toggle a readout of your own car's speed vs the limit, a toast every 2s)
+--   :signals                  (each traffic signal intersection's current state; flashing red during an outage)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -44,6 +45,7 @@ local PowerService = require(script.Parent.PowerService)
 local RoadService = require(script.Parent.RoadService)
 local Districts = require(game:GetService("ReplicatedStorage").Shared.Districts)
 local ProgressionService = require(script.Parent.ProgressionService)
+local SignalService = require(script.Parent.SignalService)
 local TrafficService = require(script.Parent.TrafficService)
 local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
@@ -355,6 +357,10 @@ local function run(admin: Player, message: string)
 	elseif command == "speed" then
 		local on = TrafficService.toggleDebug(admin)
 		notify:FireClient(admin, if on then "Speed readout on (your car vs the limit, every 2s)." else "Speed readout off.")
+	elseif command == "signals" then
+		for _, line in SignalService.describe() do
+			notify:FireClient(admin, line, 8)
+		end
 	elseif command == "announce" then
 		local text = table.concat(args, " ")
 		for _, p in Players:GetPlayers() do

@@ -30,6 +30,7 @@ local DRIVE_TORQUE = 4000
 local BRAKE_TORQUE = 9000
 local COAST_TORQUE = 250
 local MPH = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Traffic")).MPH_PER_STUD -- studs/s to mph
+local Weather = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Weather"))
 local LIMP_SPEED_MULT = 0.45 -- top speed multiplier while the car is in limp mode (Health < 35)
 local LOW_FUEL = 15
 
@@ -250,13 +251,17 @@ local function drive(seat: VehicleSeat, car: Model)
 	if typeof(scale) == "number" then
 		maxSpeed *= math.clamp(scale, 0.2, 1)
 	end
+	-- Wet roads (workspace RoadWet 0/1/2): milder top speed, acceleration and steering. Feel only, no control is gated.
+	local wetLevel = workspace:GetAttribute("RoadWet")
+	local wet = Weather.wetFeel[(if typeof(wetLevel) == "number" then math.clamp(math.floor(wetLevel), 0, 2) else 0) + 1]
+	maxSpeed *= wet.maxSpeed
 	if car:GetAttribute("Disabled") == true and not (throttle < 0 and speed > 3) then
 		throttle = 0
 	end
 
 	local target, torque
 	if throttle > 0 then
-		target, torque = maxSpeed * throttle, DRIVE_TORQUE
+		target, torque = maxSpeed * throttle, DRIVE_TORQUE * wet.torque
 	elseif throttle < 0 then
 		if speed > 3 then
 			target, torque = 0, BRAKE_TORQUE
@@ -270,7 +275,7 @@ local function drive(seat: VehicleSeat, car: Model)
 	-- Wheels roll forward (-Z) when spinning negative around their X axis
 	local angular = -target / radius
 	-- Less steering at speed so it doesn't flip
-	local steerAngle = -steer * MAX_STEER * (1 - math.clamp(math.abs(speed) / maxSpeed, 0, 1) * 0.6)
+	local steerAngle = -steer * MAX_STEER * wet.steer * (1 - math.clamp(math.abs(speed) / maxSpeed, 0, 1) * 0.6)
 
 	for _, item in car:GetDescendants() do
 		if item:IsA("HingeConstraint") then

@@ -108,7 +108,23 @@ local consequences: { [string]: Consequence } = {
 	snow = { outageChance = 0, debrisChance = 0, snowSegments = 3 },
 }
 
+-- Road wetness level for physics feel: 0 dry, 1 light rain, 2 heavy rain or snow. The server publishes it as the
+-- workspace attribute RoadWet; VehicleController scales top speed, drive torque and steering by wetFeel[level + 1].
+-- Nothing is ever gated, it only changes how the car feels.
+local wetLevels: { [string]: number } = { light_rain = 1, heavy_rain = 2, snow = 2 }
+local wetFeel: { { maxSpeed: number, torque: number, steer: number } } = {
+	{ maxSpeed = 1, torque = 1, steer = 1 },
+	{ maxSpeed = 0.96, torque = 0.88, steer = 0.93 },
+	{ maxSpeed = 0.9, torque = 0.75, steer = 0.85 },
+}
+
+-- Multiplier on the collision generator's cooldown (shorter = more wrecks)
+local collisionCooldownScale: { [string]: number } = { light_rain = 0.75, heavy_rain = 0.5, snow = 0.5 }
+
 return {
+	wetLevels = wetLevels,
+	wetFeel = wetFeel,
+	collisionCooldownScale = collisionCooldownScale,
 	looks = looks,
 	consequences = consequences,
 	MAX_OUTAGES = 2, -- districts out at once

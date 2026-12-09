@@ -1,7 +1,7 @@
 --!strict
 -- Owns the county clock and weather. Clients render it (WeatherController); PowerService and RoadService
 -- turn weather rolls into work (Phase 4) through WeatherService.onChanged.
---   workspace attributes: Weather (kind), ClockOffset (seconds, for admin :time)
+--   workspace attributes: Weather (kind), RoadWet (0 dry, 1 light rain, 2 heavy rain or snow), ClockOffset (seconds, for admin :time)
 -- The server also keeps Lighting.ClockTime roughly right for anything server-side that reads it.
 --
 --   WeatherService.set(kind, rolled?)      -- rolled = true only for the timed random roll (admin sets pass nothing)
@@ -30,6 +30,7 @@ end
 function WeatherService.set(kind: Weather.Kind, rolled: boolean?)
 	if Weather.looks[kind] then
 		workspace:SetAttribute("Weather", kind)
+		workspace:SetAttribute("RoadWet", Weather.wetLevels[kind] or 0)
 		for _, fn in changedCallbacks do
 			task.spawn(fn, kind, rolled == true)
 		end

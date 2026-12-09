@@ -27,7 +27,9 @@ local IncidentService = require(script.Parent.IncidentService)
 local MedicalService = require(script.Parent.MedicalService)
 local PoliceCallService = require(script.Parent.PoliceCallService)
 local TowService = require(script.Parent.TowService)
+local WeatherService = require(script.Parent.WeatherService)
 local Roles = require(ReplicatedStorage.Shared.Roles)
+local Weather = require(ReplicatedStorage.Shared.Weather)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local GENERATOR_ID = "collision"
@@ -362,7 +364,7 @@ local function tickScene(s: Scene)
 end
 
 function CollisionService.start()
-	EventDirector.register({
+	local generator: EventDirector.Generator = {
 		id = GENERATOR_ID,
 		role = "any",
 		roles = { "police", "ems", "tow" },
@@ -376,7 +378,14 @@ function CollisionService.start()
 		spawn = function()
 			return CollisionService.spawnScene(false)
 		end,
-	})
+	}
+	EventDirector.register(generator)
+
+	-- Wet weather: wrecks come more often (cooldown x0.75 light rain, x0.5 heavy rain or snow). Everything else
+	-- (maxConcurrent 1, on-duty and idle rules, player demand first) is still the director's call.
+	WeatherService.onChanged(function(kind)
+		generator.cooldown = COOLDOWN * (Weather.collisionCooldownScale[kind] or 1)
+	end)
 
 	task.spawn(function()
 		while true do

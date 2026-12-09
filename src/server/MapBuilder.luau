@@ -12,7 +12,7 @@
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
 --   BusStop, Dealership, ModShop, FuelPump, RepairBay, RepairStation, RepairDesk, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
---   Streetlight, BuildingLight (PowerService), RoadSegment (road parts, RoadService), EssentialFacility (keeps backup power), PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   Streetlight, BuildingLight (PowerService), RoadSegment (road parts, RoadService), EssentialFacility (keeps backup power), TrafficSignal / SignalStopLine (SignalService, TrafficService), PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -262,6 +262,61 @@ local function buildGround()
 	water(1000, 0, 1300, 1200)
 end
 
+-- Traffic signals at the main Greenville intersections (SignalService cycles them).
+-- Per approach: a pole at the near-right corner with a head (tagged "TrafficSignal", attributes IntersectionId, Axis NS/EW,
+-- Approach N/S/E/W = where the traffic comes from, Center) holding Red/Yellow/Green neon lamps, plus an invisible stop line
+-- zone (tagged "SignalStopLine", same attributes) across the inbound lanes. The zone's LookVector is the travel direction.
+type SignalSite = { id: string, x: number, z: number }
+-- travel = direction the traffic moves; pole = pole offset (near-right corner); line = stop line offset (centre of the
+-- inbound lanes); face = the way the lamps point (toward oncoming drivers)
+type SignalApproach = { name: string, axis: string, travel: Vector3, pole: Vector3, line: Vector3, face: Vector3 }
+
+local SIGNAL_SITES: { SignalSite } = {
+	{ id = "GV1", x = 0, z = 0 }, -- Main St and Center
+	{ id = "GV2", x = 0, z = -100 },
+	{ id = "GV3", x = 0, z = 100 },
+	{ id = "GV4", x = -100, z = 0 },
+	{ id = "GV5", x = 100, z = 0 },
+}
+local SIGNAL_APPROACHES: { SignalApproach } = {
+	{ name = "N", axis = "NS", travel = Vector3.new(0, 0, 1), pole = Vector3.new(-16, 0, -16), line = Vector3.new(-6, 0, -14), face = Vector3.new(0, 0, -1) },
+	{ name = "S", axis = "NS", travel = Vector3.new(0, 0, -1), pole = Vector3.new(17, 0, 17), line = Vector3.new(6, 0, 14), face = Vector3.new(0, 0, 1) },
+	{ name = "E", axis = "EW", travel = Vector3.new(-1, 0, 0), pole = Vector3.new(16, 0, -16), line = Vector3.new(14, 0, -6), face = Vector3.new(1, 0, 0) },
+	{ name = "W", axis = "EW", travel = Vector3.new(1, 0, 0), pole = Vector3.new(-16, 0, 16), line = Vector3.new(-14, 0, 6), face = Vector3.new(-1, 0, 0) },
+}
+local LAMP_OFF = Color3.fromRGB(35, 35, 38)
+
+local function buildSignals()
+	for _, site in SIGNAL_SITES do
+		local id, cx, cz = site.id, site.x, site.z
+		local center = Vector3.new(cx, 0, cz)
+		for _, a in SIGNAL_APPROACHES do
+			local approach, axis = a.name, a.axis
+			local dir, poleOffset, lineOffset, face = a.travel, a.pole, a.line, a.face
+			local attributes = { IntersectionId = id, Axis = axis, Approach = approach, Center = center }
+
+			local polePos = center + poleOffset
+			part("SignalPole", Vector3.new(0.8, 15, 0.8), polePos + Vector3.new(0, 7.5, 0), Color3.fromRGB(70, 70, 75), Enum.Material.Metal)
+			local headPos = polePos + Vector3.new(0, 14, 0)
+			local head = part("SignalHead", Vector3.new(2, 6, 2), headPos, Color3.fromRGB(30, 30, 34), Enum.Material.Metal)
+			tag(head, "TrafficSignal", attributes)
+			local lampSize = if face.X ~= 0 then Vector3.new(0.4, 1.4, 1.4) else Vector3.new(1.4, 1.4, 0.4)
+			for i, name in { "Red", "Yellow", "Green" } do
+				part(name, lampSize, headPos + face * 1.05 + Vector3.new(0, 2 - (i - 1) * 2, 0), LAMP_OFF, Enum.Material.SmoothPlastic, head)
+			end
+
+			local linePos = center + lineOffset
+			local zone = part("SignalStopLineZone", Vector3.new(12, 10, 2), CFrame.lookAt(linePos + Vector3.new(0, 5, 0), linePos + Vector3.new(0, 5, 0) + dir), Color3.new(1, 1, 1), nil)
+			zone.Transparency = 1
+			zone.CanCollide = false
+			zone.CanTouch = false
+			zone.CanQuery = false
+			tag(zone, "SignalStopLine", attributes)
+			part("StopLine", Vector3.new(12, 0.05, 0.8), CFrame.lookAt(linePos + Vector3.new(0, 0.27, 0), linePos + Vector3.new(0, 0.27, 0) + dir), Color3.new(1, 1, 1), nil).CanCollide = false
+		end
+	end
+end
+
 local function buildRoads()
 	-- Greenville grid
 	for i = -300, 300, 100 do
@@ -316,6 +371,7 @@ local function buildRoads()
 		local box = part("TrafficCamera", Vector3.new(3, 2, 4), base + Vector3.new(0, 14.5, 0), Color3.fromRGB(40, 40, 45), Enum.Material.Metal)
 		tag(box, "TrafficCamera", { Radius = 40, Powered = true })
 	end
+	buildSignals()
 end
 
 local function buildDowntown(reserved: { [string]: boolean })

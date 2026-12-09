@@ -24,6 +24,17 @@ Traffic.ALPR_RANGE = 60 -- a law player's own patrol car this close to a suspend
 Traffic.ALPR_COOLDOWN = 60 -- per officer per car
 Traffic.SUSPENDED_DRIVE_WINDOW = 300 -- seconds after driving a suspended car that the charge is still valid
 
+-- Traffic signals (SignalService). Parts tagged "TrafficSignal" (heads) and "SignalStopLine" (zones).
+Traffic.SIGNAL_GREEN = 20 -- seconds
+Traffic.SIGNAL_YELLOW = 4
+Traffic.SIGNAL_ALL_RED = 2
+Traffic.SIGNAL_FLASH_PERIOD = 1 -- seconds per flash cycle while the district is out of power (all-way stop)
+Traffic.SIGNAL_TICK = 0.25
+-- Red-light violations: a car crossing a stop line at more than this speed (studs/s) while that approach has been red
+-- for at least RED_GRACE seconds (a bit more than the sampler interval, so it was red at the previous sample too)
+Traffic.RED_LIGHT_MIN_SPEED = 22 -- ~13 mph: blowing through counts, a slow right turn on red after slowing does not
+Traffic.RED_GRACE = 0.6
+
 function Traffic.toMph(studsPerSecond: number): number
 	return studsPerSecond * Traffic.MPH_PER_STUD
 end
