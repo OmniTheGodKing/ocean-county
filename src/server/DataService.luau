@@ -30,6 +30,8 @@ export type Home = {
 	guests: { [string]: boolean },
 	furniture: { any }, -- later pass
 }
+-- ids from Shared.Customization; a missing field means factory paint / stock wheels / generated plate
+export type VehicleMods = { paint: string?, wheels: string?, plate: string? }
 export type Profile = {
 	version: number, -- schema version, see migrate()
 	cash: number,
@@ -52,9 +54,11 @@ export type Profile = {
 	stops: { StopRecord }, -- last finished traffic stops (as the driver)
 	-- v5
 	home: Home, -- housing (HousingService)
+	-- v6
+	vehicleMods: { [string]: VehicleMods }, -- Mod Shop choices per vehicle id
 }
 
-local SCHEMA_VERSION = 5
+local SCHEMA_VERSION = 6
 
 local DataService = {}
 
@@ -76,6 +80,7 @@ local TEMPLATE: Profile = {
 	rep = 0,
 	stops = {},
 	home = { tier = "", rentUntil = 0, spawnAtHome = false, locked = false, guests = {}, furniture = {} },
+	vehicleMods = {},
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -97,6 +102,7 @@ local function migrate(data: any)
 	end
 	-- v3 -> v4: stops, new field only (Reconcile adds it)
 	-- v4 -> v5: home, new field only
+	-- v5 -> v6: vehicleMods, new field only
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -220,6 +226,26 @@ function DataService.giveVehicle(player: Player, vehicleId: string)
 		profile.vehicles[vehicleId] = true
 		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
 	end
+end
+
+-- Read-only view of a vehicle's Mod Shop choices (empty table = all stock)
+function DataService.getVehicleMods(player: Player, vehicleId: string): VehicleMods
+	local profile = profiles[player]
+	local mods = profile and profile.vehicleMods[vehicleId]
+	return mods or {}
+end
+
+function DataService.setVehicleMod(player: Player, vehicleId: string, field: "paint" | "wheels" | "plate", value: string?)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local mods = profile.vehicleMods[vehicleId]
+	if not mods then
+		mods = {}
+		profile.vehicleMods[vehicleId] = mods
+	end
+	mods[field] = value
 end
 
 function DataService.ownedList(player: Player): string

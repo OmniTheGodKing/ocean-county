@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+local Customization = require(ReplicatedStorage.Shared.Customization)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local remotes = ReplicatedStorage.Remotes
@@ -167,9 +168,11 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame):
 	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12), Color3.new(1, 1, 1))
 	bodyPart(plate, false)
 	local surface = Instance.new("SurfaceGui")
+	surface.Name = "PlateGui"
 	surface.Face = Enum.NormalId.Back
 	surface.CanvasSize = Vector2.new(240, 90)
 	local label = Instance.new("TextLabel")
+	label.Name = "PlateText"
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Text = plateText
@@ -285,6 +288,79 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame):
 	end
 	CollectionService:AddTag(model, "OCVehicle")
 	return model
+end
+
+-- Mod Shop: paint, wheels, custom plate ------------------------------------------
+
+local function releasePlate(model: Model)
+	local plate = model:GetAttribute("Plate")
+	if typeof(plate) == "string" then
+		usedPlates[plate] = nil
+	end
+end
+
+-- True if a spawned vehicle (other than `except`) already wears this plate
+function VehicleService.plateTaken(text: string, except: Model?): boolean
+	if not usedPlates[text] then
+		return false
+	end
+	return not (except ~= nil and except:GetAttribute("Plate") == text)
+end
+
+-- Puts a plate on a spawned vehicle. False if another spawned vehicle has it.
+function VehicleService.setPlate(model: Model, text: string): boolean
+	if model:GetAttribute("Plate") == text then
+		return true
+	end
+	if usedPlates[text] then
+		return false
+	end
+	releasePlate(model)
+	usedPlates[text] = true
+	model:SetAttribute("Plate", text)
+	local label = model:FindFirstChild("PlateText", true)
+	if label and label:IsA("TextLabel") then
+		label.Text = text
+	end
+	return true
+end
+
+-- Paint and wheels from saved mods (nil / unknown ids = factory / stock)
+local function applyLook(model: Model, config: Vehicles.VehicleConfig, mods: { paint: string?, wheels: string? })
+	local paint = Customization.paintById[mods.paint or "factory"]
+	local color = if paint and paint.color then paint.color else config.color
+	local style = Customization.wheelById[mods.wheels or "stock"] or Customization.wheelById.stock
+	for _, item in model:GetChildren() do
+		if item:IsA("Part") then
+			if item.Name == "Body" or item.Name == "Box" then
+				item.Color = color
+			elseif item.Name == "FrontWheel" or item.Name == "RearWheel" then
+				item.Color = style.color
+				item.Material = style.material
+			end
+		end
+	end
+end
+
+-- Applies the owner's saved mods to a freshly spawned (or just-modified) vehicle
+local function applyMods(player: Player, model: Model)
+	local config = Vehicles.byId[tostring(model:GetAttribute("VehicleId"))]
+	if not config or not Vehicles.customizable(config) then
+		return
+	end
+	local mods = DataService.getVehicleMods(player, config.id)
+	applyLook(model, config, mods)
+	if mods.plate then
+		VehicleService.setPlate(model, mods.plate) -- someone else wears it right now: keep the generated plate
+	end
+end
+
+-- Re-applies mods to the player's spawned copy of this vehicle (after a Mod Shop purchase)
+function VehicleService.refreshMods(player: Player, vehicleId: string)
+	local model = owned[player]
+	if model and model:GetAttribute("VehicleId") == vehicleId then
+		applyMods(player, model)
+	end
 end
 
 -- Seats and ownership -------------------------------------------------------------
@@ -486,6 +562,7 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	model.Parent = workspace
 	hookSeats(model)
 	owned[player] = model
+	applyMods(player, model)
 	notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
 end
 

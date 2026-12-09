@@ -43,9 +43,12 @@ local list: { VehicleConfig } = {
 	{ id = "Bus", name = "City Bus", teams = { "Civilian" }, price = 0, body = "bus", color = Color3.fromRGB(30, 100, 180), accent = WHITE, maxSpeed = 75, lightbar = false },
 	{ id = "TowTruck", name = "Tow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(240, 140, 20), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 90, lightbar = false },
 	-- Civilian: buy at Greenville Motors
+	{ id = "EconomySedan", name = "Economy Sedan", teams = { "Civilian" }, price = 3500, body = "sedan", color = Color3.fromRGB(190, 175, 140), maxSpeed = 90, lightbar = false },
+	{ id = "FamilySedan", name = "Family Sedan LX", teams = { "Civilian" }, price = 5000, body = "sedan", color = Color3.fromRGB(60, 110, 120), maxSpeed = 95, lightbar = false },
 	{ id = "Pickup", name = "Pickup Truck", teams = { "Civilian" }, price = 6000, body = "pickup", color = Color3.fromRGB(140, 30, 30), maxSpeed = 105, lightbar = false },
 	{ id = "SUV", name = "SUV", teams = { "Civilian" }, price = 9000, body = "suv", color = Color3.fromRGB(40, 60, 45), maxSpeed = 105, lightbar = false },
 	{ id = "Sports", name = "Sports Coupe", teams = { "Civilian" }, price = 28000, body = "sports", color = Color3.fromRGB(20, 80, 200), maxSpeed = 150, lightbar = false },
+	{ id = "LuxurySedan", name = "Luxury Sedan", teams = { "Civilian" }, price = 35000, body = "sedan", color = Color3.fromRGB(25, 25, 30), maxSpeed = 130, lightbar = false },
 }
 
 local byId: { [string]: VehicleConfig } = {}
@@ -57,8 +60,15 @@ local function allowed(v: VehicleConfig, teamId: string): boolean
 	return table.find(v.teams, teamId) ~= nil
 end
 
+-- Cars the Mod Shop works on: the free starter Sedan and anything bought at Greenville Motors.
+-- (Taxi, bus, box truck and tow truck are job vehicles.)
+local function customizable(v: VehicleConfig): boolean
+	return table.find(v.teams, "Civilian") ~= nil and (v.price > 0 or v.id == "Sedan")
+end
+
 return {
 	list = list,
+	customizable = customizable,
 	byId = byId,
 	allowed = allowed,
 	SPAWN_RANGE = 50, -- how close to a vehicle pad you must be

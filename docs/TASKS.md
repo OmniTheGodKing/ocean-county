@@ -35,7 +35,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Dart-tag pursuit (static, a887736)
 - [x] Tow job (static)
 - [x] Housing (basic) (static)
-- [ ] Vehicle customization, fuel, repairs
+- [x] Vehicle customization: paint, wheels, plates, 3 new cars (static)
+- [ ] Fuel, repairs, motorcycle, interiors/accessories
 - [x] NPC medical calls, 90s downed window (static, ebdf82f)
 - [x] Fire categories + rescue (static)
 - [x] Body cam (static, a03d8e7)

@@ -11,7 +11,7 @@
 --
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
---   BusStop, Dealership, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
+--   BusStop, Dealership, ModShop, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
 --   Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
@@ -402,6 +402,9 @@ local function buildLocations()
 	-- Mechanic + construction site (jobs) -----------------------------------
 	reserve(-150, 150)
 	building(Vector3.new(-150, 0.4, 135), Vector3.new(56, 14, 30), Color3.fromRGB(110, 110, 120), "Greenville Auto Repair")
+	-- Mod Shop (paint, wheels, plates) at the side of the repair garage
+	local modShop = prompt("ModShop", Vector3.new(6, 5, 2), Vector3.new(-112, 0.4, 152), Color3.fromRGB(180, 40, 120), "ModShop", {})
+	sign(modShop, "Mod Shop", 3)
 	for i = 1, 3 do
 		prompt("WorkSpot", Vector3.new(4, 3, 4), Vector3.new(-175 + i * 12, 0.4, 165), Color3.fromRGB(80, 80, 85), "WorkSpot", { Job = "Mechanic" })
 	end
