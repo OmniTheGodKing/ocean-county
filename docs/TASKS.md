@@ -32,7 +32,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] Original fleet + dealership expansion
 - [x] Traffic stops (static)
 - [x] Wanted levels 1-4, robbery tiers, criminal reputation (static, 0fed5de)
-- [ ] Dart-tag pursuit
+- [x] Dart-tag pursuit (static)
 - [ ] Tow job
 - [ ] Housing (basic)
 - [ ] Vehicle customization, fuel, repairs

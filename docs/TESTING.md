@@ -32,4 +32,5 @@ Run each in Studio with API Services on. Two-player items use Test > Clients and
 | R21 | As EMS, `:medical`, assess, treat, load into ambulance, drive to bay | Call on board, prompts in order, $150 + XP at handoff, patient gone | owed |
 | R22 | Rob the bank, then shoot someone | Wanted 4 stars ~10 min, P1 alarm; a second bank/warehouse is blocked; rep title toast | owed |
 | R23 | As GPD, press K near a civilian driving a car, write a ticket (T), press Citation; then stop another car and drive off >300 studs for 20s | Stop panel shows ref/plate; Citation needs a ticket first; driver record saved (`stops`); fleeing makes them wanted 1 star and resolves the incident | owed |
+| R24 | As GPD in a patrol car, press Y behind a fleeing civilian car; check from another officer; tag again within 180s | Red TAGGED marker with distance and seconds shows for all law players; clears at 90s or when the call is cleared; second tag within 180s is refused | owed |
 | R14 | Rob a register, get booked | Robbery incident closes on booking; spamming the prompt makes one alarm per 30s | owed |

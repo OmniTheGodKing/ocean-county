@@ -26,7 +26,8 @@
         "RadioSend": { "$className": "RemoteEvent" },
         "RadioMessage": { "$className": "RemoteEvent" },
         "Academy": { "$className": "RemoteFunction" },
-        "TrafficStop": { "$className": "RemoteEvent" }
+        "TrafficStop": { "$className": "RemoteEvent" },
+        "VehicleTag": { "$className": "RemoteEvent" }
       }
     },
 
