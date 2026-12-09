@@ -61,6 +61,15 @@ function FireService.startFire(spot: BasePart?): boolean
 		folder:Destroy()
 		burning[origin] = nil
 		if incidentId then
+			-- Everyone who put out a flame worked the call, board or not
+			if put_out then
+				for p in helpers do
+					if p.Parent then
+						IncidentService.assign(p, incidentId)
+						IncidentService.setStatus(p, "onscene")
+					end
+				end
+			end
 			IncidentService.resolve(incidentId, if put_out then "Fire extinguished" else "Burned out", not put_out)
 		end
 		if put_out then

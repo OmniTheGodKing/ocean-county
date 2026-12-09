@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
+local ProgressionService = require(script.Parent.ProgressionService)
+local Ranks = require(ReplicatedStorage.Shared.Ranks)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -281,6 +283,7 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	if RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN) then
 		bonus = Economy.ARREST_BONUS + (if wasWanted then Economy.WANTED_ARREST_BONUS else 0)
 		DataService.addCash(officer, bonus)
+		ProgressionService.award(officer, Ranks.BOOKING_XP, "booking")
 	end
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)

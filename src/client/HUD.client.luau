@@ -40,6 +40,7 @@ cardLayout.Parent = card
 local cashLabel = UI.label(card, "$0", 22, Color3.fromRGB(120, 220, 130))
 cashLabel.Font = Enum.Font.GothamBold
 local teamLabel = UI.label(card, "", 13, UI.TEXT)
+local rankLabel = UI.label(card, "", 13)
 local jobLabel = UI.label(card, "", 13)
 local wantedLabel = UI.label(card, "", 14, Color3.fromRGB(255, 100, 90))
 wantedLabel.Font = Enum.Font.GothamBold
@@ -122,6 +123,15 @@ while true do
 	cashLabel.Text = UI.money(cash)
 	teamLabel.Text = if player.Team then player.Team.Name else "Choosing a side"
 
+	local rank = player:GetAttribute("Rank")
+	local xp = player:GetAttribute("AgencyXP")
+	local nextXp = player:GetAttribute("NextRankXP")
+	if typeof(rank) == "string" and typeof(xp) == "number" then
+		rankLabel.Text = if typeof(nextXp) == "number" then `{rank}  ·  {xp} / {nextXp} XP` else `{rank}  ·  {xp} XP`
+	else
+		rankLabel.Text = ""
+	end
+	rankLabel.Visible = rankLabel.Text ~= ""
 	local jobId = player:GetAttribute("Job")
 	local job = if typeof(jobId) == "string" then Jobs.byId[jobId] else nil
 	jobLabel.Text = if job then `Job: {job.name}` else ""

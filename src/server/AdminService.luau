@@ -7,6 +7,7 @@
 --   :tp name (go to them)     :bring name             :team name teamId
 --   :jail name seconds        :release name           :money name amount
 --   :unwant name              :fire (start a fire)     :announce message
+--   :rank name Rank Name      :xp name amount          :cert name academy
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -17,6 +18,7 @@ local Teams = game:GetService("Teams")
 local DataService = require(script.Parent.DataService)
 local FireService = require(script.Parent.FireService)
 local JailService = require(script.Parent.JailService)
+local ProgressionService = require(script.Parent.ProgressionService)
 
 local ADMINS: { number } = {
 	-- Add Roblox user ids here, e.g. 12345678,
@@ -113,6 +115,28 @@ local function run(admin: Player, message: string)
 	elseif command == "unwant" and need() then
 		(target :: Player):SetAttribute("WantedUntil", nil);
 		(target :: Player):SetAttribute("WantedReason", nil)
+	elseif command == "rank" and need() then
+		-- :rank name Rank Name   (on the agency they're playing now)
+		local t = target :: Player
+		local teamId = t.Team and t.Team:GetAttribute("TeamId")
+		if typeof(teamId) ~= "string" then
+			notify:FireClient(admin, "They aren't on a team.")
+			return
+		end
+		local _, result = ProgressionService.appoint(t, teamId, rest)
+		notify:FireClient(admin, result, 6)
+	elseif command == "xp" and need() then
+		local amount = math.clamp(tonumber(args[2]) or 0, 0, 100000)
+		ProgressionService.award(target :: Player, amount, `given by {admin.DisplayName}`)
+		notify:FireClient(admin, `Gave {(target :: Player).DisplayName} {amount} XP.`)
+	elseif command == "cert" and need() then
+		-- :cert name academy
+		local t = target :: Player
+		local teamId = t.Team and t.Team:GetAttribute("TeamId")
+		if typeof(teamId) == "string" and args[2] then
+			ProgressionService.grantCert(t, teamId, string.lower(args[2]))
+			notify:FireClient(admin, `Gave {t.DisplayName} the {string.lower(args[2])} cert for {teamId}.`)
+		end
 	elseif command == "fire" then
 		local ok = FireService.startFire(nil)
 		notify:FireClient(admin, if ok then "Fire started." else "No free fire spots.")

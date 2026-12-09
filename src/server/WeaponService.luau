@@ -109,6 +109,8 @@ local function down(victim: Player, humanoid: Humanoid)
 			revive(victim)
 			local call = IncidentService.findBySubject(victim, "person_down")
 			if call then
+				IncidentService.assign(medic, call.id)
+				IncidentService.setStatus(medic, "onscene")
 				IncidentService.resolve(call.id, `Revived by {medic.DisplayName}`)
 			end
 			if RateLimit.pair(`revive:{medic.UserId}:{victim.UserId}`, Economy.REVIVE_PAIR_COOLDOWN) then
