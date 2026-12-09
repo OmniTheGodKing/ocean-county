@@ -51,7 +51,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 ### Phase 1: shared foundations
 - [x] Duty-time payroll, remove all emergency outcome pay (static)
 - [x] Remove overhead WANTED tags (static)
-- [ ] **next** Event director: roles, incident source, generators (Medical/Fire/Tow port), :director (Council done)
+- [x] Event director step 1: roles, incident source, generators (Medical/Fire/Tow port), :director (static)
+- [ ] Event director step 2: police generator, composite collision with per-role fallbacks
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
 - [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention

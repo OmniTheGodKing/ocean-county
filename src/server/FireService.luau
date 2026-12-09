@@ -1,6 +1,6 @@
 --!strict
--- Fires for OCFD (blueprint 10.8). While a firefighter is on duty, a generated fire breaks out at a
--- random FireSpot every Fire.INTERVAL seconds, as long as the previous generated fire is gone.
+-- Fires for OCFD (blueprint 10.8). The event director (generator "fire_random") starts a fire at a random
+-- FireSpot every Fire.INTERVAL seconds while a firefighter is on duty, as long as the previous generated fire is gone.
 --
 -- Each fire rolls a category (see shared/Fire.luau): brush, vehicle, structure, dumpster.
 -- Hold F on a flame to put it out. Structure fires have Large flames that need an OCFD_Engine
@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DispatchService = require(script.Parent.DispatchService)
+local EventDirector = require(script.Parent.EventDirector)
 local Fire = require(ReplicatedStorage.Shared.Fire)
 local IncidentService = require(script.Parent.IncidentService)
 local MedicalService = require(script.Parent.MedicalService)
@@ -25,15 +26,6 @@ local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 local FireService = {}
 local fireActive = false -- one generated fire at a time
 
-local function firefightersOnDuty(): number
-	local count = 0
-	for _, p in Players:GetPlayers() do
-		if Util.teamIdOf(p) == "OCFD" and p.Character then
-			count += 1
-		end
-	end
-	return count
-end
 
 -- Server-side check: is an OCFD engine close enough to this position?
 local function engineNear(position: Vector3): boolean
@@ -70,9 +62,9 @@ local function buildBurntCar(folder: Folder, center: Vector3)
 	end
 end
 
-function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
+function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 	if fireActive then
-		return false
+		return nil
 	end
 	if not spot then
 		local options = {}
@@ -82,7 +74,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 			end
 		end
 		if #options == 0 then
-			return false
+			return nil
 		end
 		spot = options[math.random(1, #options)]
 	end
@@ -300,6 +292,8 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 		priority = cat.priority,
 		text = `Fire: {cat.name} near {nearText}`,
 		position = center,
+		source = "environment",
+		generatorId = "fire_random",
 	}).id
 
 	-- Spreading: a flame appears near an existing one if the crew isn't on it
@@ -328,18 +322,24 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 	task.delay(BURN_OUT, function()
 		finish("burned")
 	end)
-	return true
+	return incidentId
 end
 
 function FireService.start()
-	task.spawn(function()
-		while true do
-			task.wait(Fire.INTERVAL)
-			if firefightersOnDuty() > 0 and not fireActive then
-				FireService.startFire(nil, nil)
-			end
-		end
-	end)
+	EventDirector.register({
+		id = "fire_random",
+		role = "fire",
+		cooldown = Fire.INTERVAL,
+		maxConcurrent = 1,
+		perDutyPlayer = 1,
+		idleBeforeSpawn = 0,
+		canSpawn = function()
+			return not fireActive
+		end,
+		spawn = function()
+			return FireService.startFire(nil, nil)
+		end,
+	})
 end
 
 return FireService

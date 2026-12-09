@@ -1,6 +1,7 @@
 --!strict
 -- NPC medical calls for EMS (blueprint 10.7), so medics have work even when no players are hurt.
--- While EMS is on duty and no generated call is open, a patient appears every INTERVAL seconds.
+-- The event director (generator "medical_npc") calls spawnCall while EMS is on duty and no
+-- generated call is open, at most once per INTERVAL seconds.
 --
 -- Lifecycle: call -> respond -> Assess (hold F) -> Treat (hold F) -> stabilized
 --   -> Load into an OCEMS ambulance nearby -> drive to a Hospital zone -> handoff -> resolved.
@@ -14,10 +15,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DispatchService = require(script.Parent.DispatchService)
+local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
-local INTERVAL = 300
+local INTERVAL = 300 -- seconds between generated calls (event director cooldown)
 local UNATTENDED_LIMIT = 480 -- patient leaves (call cancelled) if nobody treats them
 local LOAD_RANGE = 30 -- ambulance must be this close to load
 local HANDOFF_RANGE = 40
@@ -48,16 +50,6 @@ local CONDITIONS = {
 
 local active: Case? = nil
 
-local function medicsOnDuty(): number
-	local n = 0
-	for _, p in Players:GetPlayers() do
-		local team = p.Team
-		if team and team:GetAttribute("TeamId") == "OCEMS" and p.Character then
-			n += 1
-		end
-	end
-	return n
-end
 
 local isMedic = Util.isMedic
 
@@ -211,13 +203,13 @@ local function offerTransport(case: Case, root: BasePart)
 	end)
 end
 
-function MedicalService.spawnCall(): boolean
+function MedicalService.spawnCall(): number?
 	if active then
-		return false
+		return nil
 	end
 	local spots = spawnSpots()
 	if #spots == 0 then
-		return false
+		return nil
 	end
 	local spot = spots[math.random(1, #spots)]
 	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
@@ -229,7 +221,7 @@ function MedicalService.spawnCall(): boolean
 		if model then
 			model:Destroy()
 		end
-		return false
+		return nil
 	end
 
 	local incident = DispatchService.open({
@@ -239,6 +231,8 @@ function MedicalService.spawnCall(): boolean
 		text = `Medical: {condition}`,
 		position = position,
 		caller = "Bystander",
+		source = "npc",
+		generatorId = "medical_npc",
 	})
 	local case: Case = {
 		incidentId = incident.id,
@@ -265,18 +259,22 @@ function MedicalService.spawnCall(): boolean
 			end)
 		end)
 	end)
-	return true
+	return incident.id
 end
 
 function MedicalService.start()
-	task.spawn(function()
-		while true do
-			task.wait(INTERVAL)
-			if medicsOnDuty() > 0 and not active then
-				MedicalService.spawnCall()
-			end
-		end
-	end)
+	EventDirector.register({
+		id = "medical_npc",
+		role = "ems",
+		cooldown = INTERVAL,
+		maxConcurrent = 1,
+		perDutyPlayer = 1,
+		idleBeforeSpawn = 0,
+		canSpawn = function()
+			return active == nil
+		end,
+		spawn = MedicalService.spawnCall,
+	})
 
 	-- Handoffs, abandoned patients, and calls the board expired
 	task.spawn(function()

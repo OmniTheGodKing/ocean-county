@@ -4,7 +4,7 @@
 -- Two sources of tow calls:
 --   * abandoned vehicles: an OCVehicle nobody has sat in for ABANDON_AFTER seconds whose owner is
 --     gone or more than ABANDON_OWNER_RANGE studs away
---   * generated wrecks: while a tow operator is online and no wreck is open, one appears every
+--   * generated wrecks: the event director (generator "tow_wreck") spawns one while a tow operator is online and no wreck is open, at most once every
 --     WRECK_INTERVAL seconds at a DropPoint / BusStop (tagged "TowTarget")
 --
 -- Calls go out as incidents with audience "tow" (civilians whose Job is "Tow" see them on the
@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
 local VehicleService = require(script.Parent.VehicleService)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
@@ -370,7 +371,7 @@ end
 
 -- Calls ---------------------------------------------------------------------------
 
-local function openCall(kind: "wreck" | "vehicle", target: Model, label: string, vehicleName: string, ownerId: number?, caller: string): Call?
+local function openCall(kind: "wreck" | "vehicle", target: Model, label: string, vehicleName: string, ownerId: number?, caller: string, generatorId: string?): Call?
 	local anchor = target.PrimaryPart
 	if not anchor then
 		return nil
@@ -384,6 +385,8 @@ local function openCall(kind: "wreck" | "vehicle", target: Model, label: string,
 		position = position,
 		caller = caller,
 		lifetime = EXPIRE_AFTER,
+		source = "environment",
+		generatorId = generatorId,
 	})
 	local call: Call = {
 		incidentId = incident.id,
@@ -471,23 +474,24 @@ local function scanAbandoned()
 end
 
 -- Spawns a wreck call if none is open. Returns false if one is already open or the map has no spots.
-function TowService.spawnWreck(): boolean
+function TowService.spawnWreck(): number?
 	if countCalls("wreck") > 0 then
-		return false
+		return nil
 	end
 	local list = spots()
 	if #list == 0 then
-		return false
+		return nil
 	end
 	local spot = list[math.random(1, #list)]
 	local position = spot.Position + Vector3.new(math.random(-10, 10), 0, math.random(-10, 10))
 	local model = buildWreck(position, math.rad(math.random(0, 359)))
 	model.Parent = workspace
-	if not openCall("wreck", model, "Wreck", "wreck", nil, "Bystander") then
+	local call = openCall("wreck", model, "Wreck", "wreck", nil, "Bystander", "tow_wreck")
+	if not call then
 		model:Destroy()
-		return false
+		return nil
 	end
-	return true
+	return call.incidentId
 end
 
 -- Finishing -----------------------------------------------------------------------
@@ -621,22 +625,19 @@ function TowService.start()
 		end
 	end)
 
-	-- Generated wrecks
-	task.spawn(function()
-		while true do
-			task.wait(WRECK_INTERVAL)
-			local anyTow = false
-			for _, player in Players:GetPlayers() do
-				if isTow(player) and player.Character then
-					anyTow = true
-					break
-				end
-			end
-			if anyTow then
-				TowService.spawnWreck()
-			end
-		end
-	end)
+	-- Generated wrecks (the event director decides when)
+	EventDirector.register({
+		id = "tow_wreck",
+		role = "tow",
+		cooldown = WRECK_INTERVAL,
+		maxConcurrent = 1,
+		perDutyPlayer = 1,
+		idleBeforeSpawn = 0,
+		canSpawn = function()
+			return countCalls("wreck") == 0
+		end,
+		spawn = TowService.spawnWreck,
+	})
 
 	-- Abandoned vehicles
 	task.spawn(function()

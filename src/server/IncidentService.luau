@@ -16,6 +16,7 @@ export type Audience = "police" | "fire" | "medical" | "tow"
 export type Priority = number -- 1 emergency, 2 urgent, 3 routine
 export type UnitStatus = "assigned" | "enroute" | "onscene" | "transporting"
 export type Status = "pending" | "active" | "resolved" | "cancelled"
+export type Source = "player" | "environment" | "npc"
 
 export type Incident = {
 	id: number,
@@ -34,6 +35,8 @@ export type Incident = {
 	units: { [Player]: UnitStatus },
 	subject: Player?, -- person the incident is about (e.g. who is down), if any
 	lifetime: number?, -- seconds before an unanswered incident expires (default UNASSIGNED_LIFETIME)
+	source: Source, -- who caused it: a player, the environment, or an NPC
+	generatorId: string?, -- set when the event director (or a generator) produced it
 }
 
 export type CreateArgs = {
@@ -45,6 +48,8 @@ export type CreateArgs = {
 	caller: string?,
 	subject: Player?,
 	lifetime: number?,
+	source: Source?, -- default "player"
+	generatorId: string?,
 }
 
 local UNASSIGNED_LIFETIME = 300 -- nobody responded: auto-cancel after this
@@ -98,6 +103,8 @@ function IncidentService.create(args: CreateArgs): Incident
 		units = {},
 		subject = args.subject,
 		lifetime = args.lifetime,
+		source = args.source or "player",
+		generatorId = args.generatorId,
 	}
 	nextId += 1
 	table.insert(incidents, 1, incident)
