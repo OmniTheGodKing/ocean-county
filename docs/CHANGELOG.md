@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-09
+- New phone (O): bank, mail, fines, your cars, jobs, 911 and your status.
+- Mechanic job: fix customer cars from repair orders. Civilian job pay rebalanced so jobs earn more than emergency duty pay.
 - Towing is a real job: request a tow from the V menu, police can impound cars when they have a reason, and county tow covers it when no operator is around.
 - MDT: officers can post BOLOs for a plate or a description and request warrants tied to a real call. Records now show convictions and cleared warrants separately.
 - Officers can ask for ID (I). You only have to show it if they have a real reason; otherwise you can say no and nothing happens.

@@ -56,7 +56,7 @@ local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local ABANDON_AFTER = 300 -- seconds with nobody in the vehicle
 local ABANDON_OWNER_RANGE = 500 -- owner this far away counts as gone
-local WRECK_INTERVAL = 240
+local WRECK_INTERVAL = 100 -- one wreck open at a time, so a solo operator tops out near 34 tows/h (Economy.TOW_PAY)
 local EXPIRE_AFTER = 600 -- unhooked generated calls cancel after this
 local CONTRACT_LIFETIME = 1500 -- incident lifetime for requests and impounds (County tow resolves them well before)
 local HOOK_RANGE = 20

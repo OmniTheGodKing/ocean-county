@@ -45,6 +45,8 @@ local function receives(player: Player, kind: Kind): boolean
 		return teamId == "OCFD"
 	elseif kind == "tow" then
 		return teamId == "Civilian" and player:GetAttribute("Job") == "Tow"
+	elseif kind == "mechanic" then
+		return teamId == "Civilian" and player:GetAttribute("Job") == "Mechanic"
 	else
 		return teamId == "OCEMS" or teamId == "OCFD"
 	end
@@ -183,13 +185,15 @@ local function on911(player: Player, kind: unknown, text: unknown)
 	notify:FireClient(player, "911: Help is on the way.")
 end
 
--- A service can refuse a responder before they get assigned (TowService: own-car contracts, one tow at a time).
+-- A service can refuse a responder before they get assigned (TowService: own-car contracts, one tow at a time;
+-- MechanicService: own-car orders).
 -- Returns the refusal text, or nil to allow.
 type RespondGate = (Player, IncidentService.Incident) -> string?
-local respondGate: RespondGate? = nil
+local respondGates: { RespondGate } = {}
 
+-- Adds a gate (TowService, MechanicService each add theirs). The first refusal wins.
 function DispatchService.setRespondGate(fn: RespondGate)
-	respondGate = fn
+	table.insert(respondGates, fn)
 end
 
 local UNIT_STATUSES = { enroute = true, onscene = true, transporting = true }
@@ -233,8 +237,13 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 	end
 	local onIt = incident.units[player] ~= nil
 	if action == "respond" and not onIt then
-		local gate = respondGate
-		local refusal = if gate then gate(player, incident) else nil
+		local refusal: string? = nil
+		for _, gate in respondGates do
+			refusal = gate(player, incident)
+			if refusal then
+				break
+			end
+		end
 		if refusal then
 			notify:FireClient(player, refusal)
 			return

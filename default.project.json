@@ -39,6 +39,7 @@
         "PrivateStatus": { "$className": "RemoteEvent" },
         "PayFines": { "$className": "RemoteEvent" },
         "TowRequest": { "$className": "RemoteEvent" },
+        "Phone": { "$className": "RemoteFunction" },
         "IDRequest": { "$className": "RemoteEvent" }
       }
     },

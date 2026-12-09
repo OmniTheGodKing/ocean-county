@@ -11,7 +11,7 @@
 --
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
---   BusStop, Dealership, ModShop, FuelPump, RepairBay, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
+--   BusStop, Dealership, ModShop, FuelPump, RepairBay, RepairStation, RepairDesk, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
 --   PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
@@ -433,9 +433,12 @@ local function buildLocations()
 	repairBay.CanCollide = false
 	tag(repairBay, "RepairBay", {})
 	sign(repairBay, "Repair Bay", 3)
-	for i = 1, 3 do
-		prompt("WorkSpot", Vector3.new(4, 3, 4), Vector3.new(-175 + i * 12, 0.4, 165), Color3.fromRGB(80, 80, 85), "WorkSpot", { Job = "Mechanic" })
-	end
+	-- Mechanic workstation (MechanicService: Diagnose / Repair prompts for towed-in cars) and the owner's
+	-- "Request repair" desk. Both sit in front of the garage.
+	local station = prompt("RepairStation", Vector3.new(4, 3, 4), Vector3.new(-163, 0.4, 165), Color3.fromRGB(80, 80, 85), "RepairStation", {})
+	sign(station, "Mechanic Workstation", 3)
+	local desk = prompt("RepairDesk", Vector3.new(4, 3, 4), Vector3.new(-139, 0.4, 165), Color3.fromRGB(60, 160, 200), "RepairDesk", {})
+	sign(desk, "Repair Desk", 3)
 
 	-- Impound lot (tow job): drop towed vehicles here -----------------------------------
 	reserve(-250, 50)

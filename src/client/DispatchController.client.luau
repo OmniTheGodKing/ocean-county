@@ -28,8 +28,9 @@ local function teamConfig(): TeamConfig.TeamConfig?
 end
 
 local function isResponder(): boolean
-	if player:GetAttribute("Job") == "Tow" then
-		return true -- tow operators get the calls board for tow calls
+	local job = player:GetAttribute("Job")
+	if job == "Tow" or job == "Mechanic" then
+		return true -- tow operators and mechanics get the calls board for their own calls
 	end
 	local config = teamConfig()
 	return config ~= nil and (config.isLaw or config.id == "OCFD" or config.id == "OCEMS")
@@ -43,6 +44,7 @@ end
 -- 911 ----------------------------------------------------------------------------
 
 local callMenu, callList = UI.panel(gui, "Call 911")
+callMenu.Name = "Call911Menu" -- the phone's 911 app shows this panel
 local service = "police"
 local serviceButtons: { [string]: TextButton } = {}
 local reasonBox: TextBox

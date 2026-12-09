@@ -20,8 +20,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local MailService = require(script.Parent.MailService)
 local PrivateStatus = require(script.Parent.PrivateStatus)
 local RateLimit = require(script.Parent.RateLimit)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Registration = require(ReplicatedStorage.Shared.Registration)
 local VehicleService = require(script.Parent.VehicleService)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
@@ -50,10 +52,10 @@ function VehicleRecords.isWantedVehicle(model: Model): boolean
 	return record ~= nil and record.registration == "suspended"
 end
 
--- Citations the owner still has to pay: mailed camera fines, and tow bills (kind "tow_bill", never mailed, so
--- they don't count toward registration)
+-- Citations the owner still has to pay: mailed camera fines, and tow / repair bills (kinds "tow_bill" and
+-- "repair_bill", never mailed, so they don't count toward registration)
 local function payable(c: DataService.Citation): boolean
-	return not c.paid and (c.mailed or c.kind == "tow_bill")
+	return not c.paid and (c.mailed or c.kind == "tow_bill" or c.kind == "repair_bill")
 end
 
 local function owedOn(record: DataService.VehicleRecord): number
@@ -81,6 +83,7 @@ local function publish(player: Player)
 	for _, record in profile.vehicleRecords do
 		table.insert(list, {
 			id = record.id,
+			type = record.type, -- Shared.Vehicles id, what the spawn action takes
 			name = vehicleName(record),
 			plate = record.plate,
 			registration = record.registration,
@@ -176,6 +179,12 @@ function VehicleRecords.addCitation(model: Model, info: CitationInfo): boolean
 	publish(owner)
 	if info.mailed then
 		notify:FireClient(owner, `Mail: traffic camera notice, ${fine} ({info.kind}) for plate {record.plate}. Pay it in the V menu.`, 8)
+		MailService.send(
+			owner,
+			"Traffic Camera Unit",
+			`Camera notice: ${fine}`,
+			`{info.kind} caught on camera for your {vehicleName(record)}, plate {record.plate}. Fine: ${fine}. Pay it in the phone Fines app or the V menu. Unpaid notices can flag or suspend the registration.`
+		)
 	end
 	return true
 end
@@ -185,12 +194,26 @@ function VehicleRecords.setImpounded(player: Player, record: DataService.Vehicle
 	record.impounded = impounded
 	if impounded then
 		record.towedTo = nil
+		MailService.send(
+			player,
+			"County Impound",
+			"Vehicle impounded",
+			`Your {vehicleName(record)} ({record.plate}) was impounded. Pay the ${Economy.IMPOUND_FEE} release fee at the Impound Lot to get it back.`
+		)
 	end
 	publish(player)
 end
 
 function VehicleRecords.setTowedTo(player: Player, record: DataService.VehicleRecord, place: string?)
 	record.towedTo = place
+	if place == "repair" then
+		MailService.send(
+			player,
+			"Greenville Auto Repair",
+			"Vehicle at the repair shop",
+			`Your {vehicleName(record)} ({record.plate}) is at Greenville Auto Repair. Take it back from the Repair Bay in the Vehicles app, free.`
+		)
+	end
 	publish(player)
 end
 
@@ -208,6 +231,33 @@ function VehicleRecords.addTowBill(player: Player, record: DataService.VehicleRe
 	})
 	recompute(player, record)
 	publish(player)
+	MailService.send(
+		player,
+		"County Tow",
+		`Tow bill: ${math.floor(fine)}`,
+		`An unpaid tow bill of ${math.floor(fine)} was added to your {vehicleName(record)} ({record.plate}). Pay it in the phone Fines app or the V menu.`
+	)
+end
+
+-- An unpaid repair bill (MechanicService: the owner couldn't pay at completion). Same rules as a tow bill.
+function VehicleRecords.addRepairBill(player: Player, record: DataService.VehicleRecord, fine: number, at: number)
+	table.insert(record.citations, {
+		id = HttpService:GenerateGUID(false),
+		kind = "repair_bill",
+		fine = math.floor(fine),
+		mailed = false,
+		at = at,
+		paid = false,
+		officer = nil,
+	})
+	recompute(player, record)
+	publish(player)
+	MailService.send(
+		player,
+		"Greenville Auto Repair",
+		`Repair bill: ${math.floor(fine)}`,
+		`An unpaid repair bill of ${math.floor(fine)} was added to your {vehicleName(record)} ({record.plate}). Pay it in the phone Fines app or the V menu.`
+	)
 end
 
 -- Pays one mailed citation by its position in the record's list. Idempotent: a paid one can't be paid twice.
@@ -261,7 +311,7 @@ function VehicleRecords.start()
 	end)
 	DataService.onRecordsChanged(publish) -- purchases and plate changes
 
-	VehicleRecords.onRegistrationChanged(function(owner, record, _old, new)
+	VehicleRecords.onRegistrationChanged(function(owner, record, old, new)
 		local name = vehicleName(record)
 		if new == "suspended" then
 			notify:FireClient(owner, `Your {name} ({record.plate}) registration is SUSPENDED. Pay your camera fines.`, 8)
@@ -270,6 +320,12 @@ function VehicleRecords.start()
 		else
 			notify:FireClient(owner, `Your {name} ({record.plate}) registration is valid again.`, 6)
 		end
+		MailService.send(
+			owner,
+			"Registration Office",
+			`Registration {new}: {record.plate}`,
+			`The registration on your {name} ({record.plate}) changed from {old} to {new}.`
+		)
 	end)
 
 	payFinesRemote.OnServerEvent:Connect(function(player: Player)

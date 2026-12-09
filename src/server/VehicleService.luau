@@ -944,6 +944,27 @@ function VehicleService.ownedBy(player: Player): Model?
 	return owned[player]
 end
 
+-- Health a despawned car had (towed in, parked away). nil if this session never recorded one.
+function VehicleService.savedHealth(player: Player, vehicleId: string): number?
+	local saved = condition[player] and condition[player][vehicleId]
+	return if saved then saved.health else nil
+end
+
+-- Repairs a despawned car (MechanicService, towed-in orders). It spawns with this health next time.
+function VehicleService.setSavedHealth(player: Player, vehicleId: string, health: number)
+	local mine = condition[player]
+	if not mine then
+		mine = {}
+		condition[player] = mine
+	end
+	local saved = mine[vehicleId]
+	if saved then
+		saved.health = health
+	else
+		mine[vehicleId] = { fuel = 100, health = health }
+	end
+end
+
 -- Registered owner of a spawned vehicle (nil if unknown or they've left)
 function VehicleService.ownerOf(model: Model): Player?
 	local record = ownerRecords[model]

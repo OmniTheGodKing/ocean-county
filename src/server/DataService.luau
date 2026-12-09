@@ -54,6 +54,8 @@ export type VehicleRecord = {
 	impounded: boolean?,
 	towedTo: string?,
 }
+-- v11: an inbox message (MailService). from = sender label, read = opened in the phone.
+export type Mail = { id: string, t: number, from: string, subject: string, body: string, read: boolean }
 export type Profile = {
 	version: number, -- schema version, see migrate()
 	cash: number,
@@ -85,9 +87,12 @@ export type Profile = {
 	identity: { license: string },
 	-- v9: warrants that ended (cleared by staff, booked, expired). History only: never makes anyone wanted or grounded.
 	clearedHistory: { Entry }, -- text = how it ended, amount = warrant level
+	-- v11: phone inbox (newest first, capped by MailService) and whether the welcome mail was sent
+	mail: { Mail },
+	mailWelcomed: boolean,
 }
 
-local SCHEMA_VERSION = 10
+local SCHEMA_VERSION = 11
 
 local DataService = {}
 
@@ -114,6 +119,8 @@ local TEMPLATE: Profile = {
 	vehicleRecords = {},
 	identity = { license = "valid" },
 	clearedHistory = {},
+	mail = {},
+	mailWelcomed = false,
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -206,6 +213,13 @@ local function migrate(data: any)
 			end
 		end
 	end
+	-- v10 -> v11: phone inbox. Old saves get an empty inbox; the welcome mail goes out on the next load.
+	if from < 11 then
+		if typeof(data.mail) ~= "table" then
+			data.mail = {}
+		end
+		data.mailWelcomed = false
+	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -269,9 +283,27 @@ function DataService.onMoney(fn: (Player, number, string, number) -> ())
 	table.insert(moneyListeners, fn)
 end
 
+-- Session-only list of this player's last money changes (the phone's Bank app). Newest first.
+export type MoneyEntry = { t: number, delta: number, reason: string, balance: number }
+local recentMoneyLog: { [Player]: { MoneyEntry } } = {}
+
+function DataService.recentMoney(player: Player): { MoneyEntry }
+	local list = recentMoneyLog[player]
+	return if list then table.clone(list) else {}
+end
+
 local function moneyChanged(player: Player, delta: number, reason: string?, balance: number)
 	if delta == 0 then
 		return
+	end
+	local log = recentMoneyLog[player]
+	if not log then
+		log = {}
+		recentMoneyLog[player] = log
+	end
+	table.insert(log, 1, { t = os.time(), delta = delta, reason = reason or "", balance = balance })
+	while #log > MAX_HISTORY do
+		table.remove(log)
 	end
 	for _, fn in moneyListeners do
 		task.spawn(fn, player, delta, reason or "", balance)
@@ -540,6 +572,9 @@ function DataService.start()
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
+		task.defer(function()
+			recentMoneyLog[player] = nil
+		end)
 		local session = sessions[player]
 		if session then
 			for _, fn in leavingCallbacks do

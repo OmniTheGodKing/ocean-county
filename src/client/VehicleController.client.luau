@@ -469,7 +469,7 @@ local function openSpawnMenu()
 			if unpaid > 0 then
 				line ..= `  ·  {unpaid} camera fine(s), {UI.money(tonumber(v.owed) or 0)}`
 			elseif (tonumber(v.owed) or 0) > 0 then
-				line ..= `  ·  {UI.money(tonumber(v.owed) or 0)} owed (tow bill)`
+				line ..= `  ·  {UI.money(tonumber(v.owed) or 0)} owed (tow / repair bill)`
 			end
 			local flagged = v.registration ~= "valid"
 			if v.impounded == true then

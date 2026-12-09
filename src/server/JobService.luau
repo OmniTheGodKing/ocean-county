@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -21,6 +22,8 @@ local JobService = {}
 local lastWork: { [Player]: { [Instance]: number } } = {}
 local routeTarget: { [Player]: BasePart } = {}
 local routeIndex: { [Player]: number } = {}
+local routeFrom: { [Player]: Vector3 } = {} -- where the current leg started (previous stop, or where the job was taken)
+local routeDwell: { [Player]: number } = {} -- seconds stopped inside the current stop
 
 local teamIdOf = Util.teamIdOf
 
@@ -55,12 +58,27 @@ local function nextStop(player: Player, job: Jobs.Job)
 		routeIndex[player] = i
 		stop = stops[i]
 	else
-		-- Random stop, but not the same one twice in a row
-		repeat
-			stop = stops[math.random(1, #stops)]
-		until #stops == 1 or stop ~= routeTarget[player]
+		-- Random stop: not the same one twice in a row, and at least ROUTE_MIN_LEG from where the leg starts
+		-- (stops this close would pay almost nothing and invite hopping between neighbours)
+		local from = routeFrom[player]
+		local candidates: { BasePart } = {}
+		for _, candidate in stops do
+			if candidate ~= routeTarget[player] and (not from or (candidate.Position - from).Magnitude >= Economy.ROUTE_MIN_LEG) then
+				table.insert(candidates, candidate)
+			end
+		end
+		if #candidates == 0 then
+			-- Nothing far enough (tiny map): take any stop that isn't the last one
+			for _, candidate in stops do
+				if candidate ~= routeTarget[player] then
+					table.insert(candidates, candidate)
+				end
+			end
+		end
+		stop = if #candidates > 0 then candidates[math.random(1, #candidates)] else stops[1]
 	end
 	routeTarget[player] = stop
+	routeDwell[player] = nil
 	player:SetAttribute("JobTarget", stop.Position)
 	player:SetAttribute("JobTargetName", (stop:GetAttribute("DisplayName") :: string?) or stop.Name)
 end
@@ -71,6 +89,8 @@ local function clearJob(player: Player)
 	player:SetAttribute("JobTargetName", nil)
 	routeTarget[player] = nil
 	routeIndex[player] = nil
+	routeFrom[player] = nil
+	routeDwell[player] = nil
 end
 
 local function takeJob(player: Player, jobId: string)
@@ -81,8 +101,14 @@ local function takeJob(player: Player, jobId: string)
 	clearJob(player)
 	player:SetAttribute("Job", job.id)
 	if job.kind == "route" then
+		local root = Util.rootOf(player)
+		if root then
+			routeFrom[player] = root.Position
+		end
 		nextStop(player, job)
-		notify:FireClient(player, `You're a {job.name}. Spawn the {job.vehicle} at a civilian vehicle pad (V) and follow the marker.`, 6)
+		notify:FireClient(player, `You're a {job.name}. Spawn the {job.vehicle} at a civilian vehicle pad (V), follow the marker and stop at each stop for a few seconds.`, 7)
+	elseif job.kind == "mechanic" then
+		notify:FireClient(player, `You're a {job.name}. Repair orders show on the calls board (C). Work them at Greenville Auto Repair.`, 6)
 	elseif job.kind == "tow" then
 		notify:FireClient(player, `You're a {job.name}. Spawn the Tow Truck (V). Tow calls show on the calls board (C).`, 6)
 	else
@@ -93,7 +119,7 @@ end
 local function setupSpot(spot: BasePart)
 	local jobId = spot:GetAttribute("Job")
 	local job = if typeof(jobId) == "string" then Jobs.byId[jobId] else nil
-	if not job then
+	if not job or job.kind ~= "spot" then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -122,7 +148,7 @@ local function setupSpot(spot: BasePart)
 		end
 		times[spot] = t
 		DataService.addCash(player, job.pay, "job")
-notify:FireClient(player, `+${job.pay}`)
+		notify:FireClient(player, `+${job.pay}`)
 	end)
 end
 
@@ -186,6 +212,8 @@ function JobService.start()
 		lastWork[player] = nil
 		routeTarget[player] = nil
 		routeIndex[player] = nil
+		routeFrom[player] = nil
+		routeDwell[player] = nil
 	end)
 
 	-- Check route arrivals
@@ -199,9 +227,27 @@ function JobService.start()
 				end
 				local seat = drivingJobVehicle(player, job)
 				if seat and (seat.Position - stop.Position).Magnitude < Jobs.STOP_RADIUS then
-					DataService.addCash(player, job.pay, "job")
-					notify:FireClient(player, `Stop done: +${job.pay}`)
-					nextStop(player, job)
+					-- Sit still at the stop for job.dwell seconds (loading / unloading). Driving through pays nothing,
+					-- and leaving the stop starts the count over.
+					if seat.AssemblyLinearVelocity.Magnitude <= Economy.ROUTE_DWELL_SPEED then
+						local held = (routeDwell[player] or 0) + 1
+						routeDwell[player] = held
+						if held == 1 and (job.dwell or 0) > 1 then
+							notify:FireClient(player, `Stay put for {job.dwell}s.`, 3)
+						end
+						if held >= (job.dwell or 0) then
+							local rates = Economy.ROUTE_PAY[job.id]
+							local from = routeFrom[player]
+							local leg = if from then math.min((stop.Position - from).Magnitude, Economy.ROUTE_MAX_LEG) else 600
+							local pay = if rates then math.floor(rates.base + rates.perStud * leg + 0.5) else job.pay
+							DataService.addCash(player, pay, "job")
+							notify:FireClient(player, `Stop done: +${pay}`)
+							routeFrom[player] = stop.Position
+							nextStop(player, job)
+						end
+					end
+				else
+					routeDwell[player] = nil
 				end
 			end
 		end

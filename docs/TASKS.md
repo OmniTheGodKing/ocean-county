@@ -70,11 +70,11 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] ID requests (I): compulsory only with grounds, voluntary decline has no effect; cuffing free, MDT/booking need grounds; warrant counts only once identity is legitimately known (static)
 ### Phase 3: civilian services
 - [x] Tow contract queue: roadside requests, grounded police impounds, generated wrecks, county fallback, impound release (save v10) (static)
-- [ ] **next** Mechanic repair orders; civilian phone (bank, mail, fines, vehicles, jobs, 911)
-- [ ] Civilian phone (bank, mail, fines, vehicles, jobs, requests, 911)
-- [ ] Tune civilian earnings above emergency pay (addendum 5 targets)
+- [x] Mechanic job: repair orders, county shop fallback, NPC customer generator (static)
+- [x] Civilian phone (O): bank, mail (save v11), fines, vehicles, jobs, 911, status (static)
+- [x] Civilian earnings retuned to addendum 5 targets (big cut from old values; verify in playtest)
 ### Phase 4: living county
-- [ ] Weather effects (wet roads, collisions), district power + utility repairs, Public Works + plowing, road segment states
+- [ ] **next** Weather effects (wet roads, collisions), district power + utility repairs, Public Works + plowing, road segment states
 ### Phase 5-6
 - [ ] Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 

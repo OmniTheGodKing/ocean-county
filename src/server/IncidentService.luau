@@ -12,7 +12,7 @@
 local Players = game:GetService("Players")
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
-export type Audience = "police" | "fire" | "medical" | "tow"
+export type Audience = "police" | "fire" | "medical" | "tow" | "mechanic"
 export type Priority = number -- 1 emergency, 2 urgent, 3 routine
 export type UnitStatus = "assigned" | "enroute" | "onscene" | "transporting"
 export type Status = "pending" | "active" | "resolved" | "cancelled"

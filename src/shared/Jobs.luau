@@ -1,30 +1,34 @@
 --!strict
--- Civilian jobs. Pick one at the Job Center.
---   spot jobs:  hold F at a work spot (WorkSpot tag with matching Job attribute), get paid, spot cools down
---   route jobs: drive the job vehicle to each stop the game gives you
---   tow job:    contracts come from TowService (wrecks, abandoned cars, player requests, police impounds); hook up and drop at the Impound lot or Repair Bay
+-- Civilian jobs. Pick one at the Job Center. Pay numbers and targets live in Economy.
+--   spot jobs:     hold F at a work spot (WorkSpot tag with matching Job attribute), get paid, spot cools down
+--   route jobs:    drive the job vehicle to each stop, stop there for `dwell` seconds; pay grows with leg length
+--   tow job:       contracts come from TowService (wrecks, abandoned cars, player requests, police impounds); hook up and drop at the Impound lot or Repair Bay
+--   mechanic job:  repair orders from MechanicService (player cars at the Repair Bay, towed-in cars, NPC customers)
+
+local Economy = require(script.Parent.Economy)
 
 export type Job = {
 	id: string,
 	name: string,
-	kind: "spot" | "route" | "tow",
-	pay: number, -- per spot / per stop / per tow
+	kind: "spot" | "route" | "tow" | "mechanic",
+	pay: number, -- per spot / per stop (typical) / per tow / per repair (typical)
 	hold: number?, -- spot jobs: seconds to hold
 	vehicle: string?, -- route jobs: vehicle id you must be driving
 	stops: string?, -- route jobs: tag of the stops
+	dwell: number?, -- route jobs: seconds you must sit stopped at the stop
 	description: string,
 }
 
 local list: { Job } = {
-	{ id = "Trucker", name = "Trucker", kind = "route", pay = 350, vehicle = "BoxTruck", stops = "DropPoint", description = "Deliver freight around the county. Spawn a Box Truck." },
-	{ id = "Bus", name = "Bus Driver", kind = "route", pay = 140, vehicle = "Bus", stops = "BusStop", description = "Run the Greenville bus route. Spawn a City Bus." },
-	{ id = "Taxi", name = "Taxi Driver", kind = "route", pay = 220, vehicle = "Taxi", stops = "DropPoint", description = "Pick up fares and drop them off. Spawn a Taxi." },
-	{ id = "Tow", name = "Tow Operator", kind = "tow", pay = 250, vehicle = "TowTruck", description = "Clear wrecks, abandoned cars, police impounds and player tow requests. Spawn a Tow Truck." },
-	{ id = "Stocker", name = "Store Stocker", kind = "spot", pay = 60, hold = 3, description = "Stock shelves at Quik Mart." },
-	{ id = "Mechanic", name = "Mechanic", kind = "spot", pay = 95, hold = 5, description = "Fix cars at Greenville Auto Repair." },
-	{ id = "Construction", name = "Construction Worker", kind = "spot", pay = 85, hold = 4, description = "Work the construction site downtown." },
-	{ id = "Farmer", name = "Farmer", kind = "spot", pay = 75, hold = 4, description = "Harvest crops in Hardenville." },
-	{ id = "Logger", name = "Logger", kind = "spot", pay = 90, hold = 5, description = "Cut timber in Millbrook." },
+	{ id = "Trucker", name = "Trucker", kind = "route", pay = Economy.ROUTE_PAY.Trucker.typical, vehicle = "BoxTruck", stops = "DropPoint", dwell = 8, description = "Deliver freight around the county. Spawn a Box Truck. Longer runs pay more." },
+	{ id = "Bus", name = "Bus Driver", kind = "route", pay = Economy.ROUTE_PAY.Bus.typical, vehicle = "Bus", stops = "BusStop", dwell = 7, description = "Run the Greenville bus route. Spawn a City Bus. Stop at each stop." },
+	{ id = "Taxi", name = "Taxi Driver", kind = "route", pay = Economy.ROUTE_PAY.Taxi.typical, vehicle = "Taxi", stops = "DropPoint", dwell = 5, description = "Drop fares around the county. Spawn a Taxi. Longer fares pay more." },
+	{ id = "Tow", name = "Tow Operator", kind = "tow", pay = Economy.TOW_PAY, vehicle = "TowTruck", description = "Clear wrecks, abandoned cars, police impounds and player tow requests. Spawn a Tow Truck." },
+	{ id = "Stocker", name = "Store Stocker", kind = "spot", pay = Economy.TASK_PAY.Stocker, hold = 6, description = "Stock shelves at Quik Mart." },
+	{ id = "Mechanic", name = "Mechanic", kind = "mechanic", pay = Economy.MECHANIC_TYPICAL_PAY, description = "Take repair orders at Greenville Auto Repair: diagnose, then repair. Customers pay on completion." },
+	{ id = "Construction", name = "Construction Worker", kind = "spot", pay = Economy.TASK_PAY.Construction, hold = 8, description = "Work the construction site downtown." },
+	{ id = "Farmer", name = "Farmer", kind = "spot", pay = Economy.TASK_PAY.Farmer, hold = 7, description = "Harvest crops in Hardenville." },
+	{ id = "Logger", name = "Logger", kind = "spot", pay = Economy.TASK_PAY.Logger, hold = 8, description = "Cut timber in Millbrook." },
 }
 
 local byId: { [string]: Job } = {}
