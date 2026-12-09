@@ -126,7 +126,11 @@ local function pickType(): CallType
 	return TYPES[1]
 end
 
+-- Also true while a composite scene (CollisionService) has claimed the spot
 local function spotInUse(spot: BasePart): boolean
+	if spot:GetAttribute("SceneInUse") == true then
+		return true
+	end
 	for _, case in cases do
 		if case.spot == spot then
 			return true
@@ -134,6 +138,8 @@ local function spotInUse(spot: BasePart): boolean
 	end
 	return false
 end
+
+PoliceCallService.spotInUse = spotInUse
 
 local function removeCase(case: Case)
 	local i = table.find(cases, case)

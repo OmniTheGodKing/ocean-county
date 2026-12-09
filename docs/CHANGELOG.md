@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- Car crashes now happen around the county: police secure the scene, EMS treats the driver, tow hauls the wreck. Any job nobody's doing gets handled by county units.
 - Officers get routine calls (noise, welfare checks, parking, alarms) when it's quiet, so solo patrol has work.
 - The calls board shows where each call came from: 911, AUTO, OFFICER or SERVICE. Player calls go above generated ones.
 - Why you were jailed and how long is now private to you.

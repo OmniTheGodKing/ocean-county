@@ -53,9 +53,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Remove overhead WANTED tags (static)
 - [x] Event director step 1: roles, incident source, generators (Medical/Fire/Tow port), :director (static)
 - [x] Police routine call generator (static)
-- [ ] **next** Event director step 2: composite collision (police scene, EMS patient, tow wreck) with per-role fallbacks
+- [x] Event director step 2: composite collision with per-role AI fallbacks (static)
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
-- [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
+- [ ] **next** Identity + vehicle records, schema v8 (Council: in owner profile; vehicle id + permanent plate per purchase; registration valid/flagged/suspended)
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
 - [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)

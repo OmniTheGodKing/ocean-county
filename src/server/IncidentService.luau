@@ -40,6 +40,7 @@ export type Incident = {
 	source: Source, -- who caused it: a player, the environment, or an NPC
 	generatorId: string?, -- set when the event director (or a generator) produced it
 	origin: Origin, -- report (player 911/panic), automated, officer (self-started), service (service request)
+	sceneId: string?, -- shared scene this incident belongs to (composite events like a collision)
 }
 
 export type CreateArgs = {
@@ -54,6 +55,7 @@ export type CreateArgs = {
 	source: Source?, -- default "player"
 	generatorId: string?,
 	origin: Origin?, -- derived from source/category when omitted
+	sceneId: string?,
 }
 
 local OFFICER_CATEGORIES: { [string]: boolean } = { traffic_stop = true, pursuit = true }
@@ -121,6 +123,7 @@ function IncidentService.create(args: CreateArgs): Incident
 		source = args.source or "player",
 		generatorId = args.generatorId,
 		origin = args.origin or deriveOrigin(args),
+		sceneId = args.sceneId,
 	}
 	nextId += 1
 	table.insert(incidents, 1, incident)

@@ -204,17 +204,19 @@ local function offerTransport(case: Case, root: BasePart)
 	end)
 end
 
-function MedicalService.spawnCall(): number?
+export type SpawnOpts = {
+	generatorId: string?,
+	sceneId: string?,
+	lifetime: number?,
+}
+
+-- Opens an NPC patient call at an exact position (used by composite scenes). Nil if a case is
+-- already open or the patient model can't be built.
+function MedicalService.spawnAt(position: Vector3, text: string?, opts: SpawnOpts?): number?
 	if active then
 		return nil
 	end
-	local spots = spawnSpots()
-	if #spots == 0 then
-		return nil
-	end
-	local spot = spots[math.random(1, #spots)]
-	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
-	local position = spot.Position + offset
+	local options: SpawnOpts = opts or {}
 	local condition = CONDITIONS[math.random(1, #CONDITIONS)]
 	local model = makePatient(position)
 	local root = rootOf(model)
@@ -229,12 +231,14 @@ function MedicalService.spawnCall(): number?
 		audience = "medical",
 		category = "medical",
 		priority = 2,
-		text = `Medical: {condition}`,
+		text = text or `Medical: {condition}`,
 		position = position,
 		caller = "Bystander",
 		source = "npc",
-		generatorId = "medical_npc",
+		generatorId = options.generatorId or "medical_npc",
 		origin = "automated",
+		lifetime = options.lifetime,
+		sceneId = options.sceneId,
 	})
 	local case: Case = {
 		incidentId = incident.id,
@@ -263,6 +267,29 @@ function MedicalService.spawnCall(): number?
 		end)
 	end)
 	return incident.id
+end
+
+function MedicalService.spawnCall(): number?
+	if active then
+		return nil
+	end
+	local spots = spawnSpots()
+	if #spots == 0 then
+		return nil
+	end
+	local spot = spots[math.random(1, #spots)]
+	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+	return MedicalService.spawnAt(spot.Position + offset, nil)
+end
+
+-- Closes the open case if it is this incident (props removed, incident resolved or cancelled)
+function MedicalService.closeCase(incidentId: number, resolution: string, cancelled: boolean): boolean
+	local case = active
+	if case and case.incidentId == incidentId then
+		finish(case, resolution, cancelled)
+		return true
+	end
+	return false
 end
 
 function MedicalService.start()

@@ -8,8 +8,8 @@ Updated: 2026-12-08
 - Save data v2 done: jail time and wanted status save in the profile and survive rejoining.
 - Incident system: every 911 call, robbery alarm, fire, person down and panic is an incident with a ref (OC-0001), priority 1-3, status and units. Fires close their incident when put out, revives close the person-down call, booking a robber closes their robbery. `onResolved` and `claimReward` are ready for XP.
 - Radio: 7 channels, typed messages (filtered) and presets that set unit status. P1 incidents go out countywide. R key or action-bar button.
-- Progression: XP per agency from resolved incidents (on scene only, once each) and bookings. Ranks for all six agencies; first three rungs automatic (second needs the academy), the rest by staff appointment (`:rank`). HUD shows rank and XP.
-- Academy: 8-question quiz per agency, 80% to pass, unlocks rank 2 and 250 XP.
+- Progression (addendum, Council): ranks by duty minutes per agency. Rung 2 = academy + 1h, rung 3 = field training (4 checkpoints, radio status, 3 calls) + 5h, appointed rungs eligible at 15-200h. 50% cross-agency credit, 6h/day cap. Service stats (arrests, citations, calls, treatments, fires, rescues, stops) recorded, never rewarded. Save schema v7.
+- Academy: 8-question quiz per agency, 80% to pass, grants the academy cert.
 - Admin: bans through `Players:BanAsync`, admin command log (`AdminLog_v1`, `:log`).
 - Weather and day/night: 60-min cycle, weather rolls every 15 min, rain/haze scale with graphics quality.
 - EMS: NPC medical calls every 5 min while EMS is on, full assess/treat/transport loop; 90s downed window.
@@ -20,10 +20,12 @@ Updated: 2026-12-08
 - Shared `Util` module replaces 20 copies across 14 services. No behavior change.
 - Cars: Economy Sedan ($3.5k), Family Sedan LX ($5k), Luxury Sedan ($35k). Mod Shop by Greenville Auto Repair: paint ($250), wheels ($500), custom plate ($750), filtered and unique. Mods save per car (save schema v6). Motorcycle, interiors and accessories deferred.
 - Basic housing: apartment ($500/week), small house ($12k), suburban ($25k), luxury ($60k). You own a house type and each server gives a free plot. Realty office, door lock with guest list (police always enter), spawn at home, private parking pad (save schema v5).
-- Fire categories and rescue: brush, vehicle, structure, dumpster. One at a time every 8 min while OCFD is on. Fires spread if ignored. Big structure fires need the engine within 60 studs. Trapped victim rescue +$150. Admin `:fire [category]`.
-- Tow job: Tow Operator job and Tow Truck. Wreck calls every 4 min, abandoned civilian cars become calls. Hook with F, drop at the impound lot for $250. Agency cars never towed.
+- Fire categories and rescue: brush, vehicle, structure, dumpster. One at a time every 8 min while OCFD is on. Fires spread if ignored. Big structure fires need the engine within 60 studs. Trapped victim rescue (no cash). Admin `:fire [category]`.
+- Tow job: Tow Operator job and Tow Truck. Wreck calls every 4 min, abandoned civilian cars become calls. Hook with F, drop at the impound lot for $250 (civilian job pay). Agency cars never towed.
 - Moderation: Report button (player, category, note). Reports go to admins with a damage snapshot, plus damage and money logs and flags for unprovoked downs and money spikes. Never auto-punishes. Admin `:reports`, `:dmg`, `:flags`, `:money`.
-- Economy pass: every agency paid $400, arrest bonus $100 (+$50 if wanted), $100 for clearing a call someone else made (anti-farming limits), traffic stops and pursuits give XP only, every money change logged with a reason.
+- Pay (addendum 5): emergency services paid $400 per 5 min of active duty only. No arrest, call, revive, medical or fire money. Activity = movement, any action, or input heartbeat (10 min window).
+- Event director: one scheduler for generated work (medical, fire, tow wrecks, police routine calls). Player calls go first; `:director` shows state. Board tags each call 911 / AUTO / OFFICER / SERVICE.
+- Hidden suspect state (addendum 6-7): wanted, jail reason, crime title and progress live server-side and go only to their owner (PrivateStatus). MDT person lookups need grounds (stop, cuff, booking). Vehicle ownership, pursuit tags and escorts are no longer replicated. No overhead WANTED tags.
 - Money sinks: personal cars use fuel ($50 refill at gas pumps), hard crashes damage the car (limp mode, wrecked), repairs $100/$300 at the Repair Bay, stuck car recovery $150 (free for agency cars). Agency and job vehicles skip fuel.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
@@ -31,7 +33,9 @@ Updated: 2026-12-08
 1. **Roblox Studio MCP** not connected. Without it Claude can't playtest, read the console or take screenshots. Steps in `TOOLCHAIN.md` under "Setup checklist".
 
 ## Next task
-Runtime testing in Studio: R1-R33, starting with joining, saving (schema v6 migration from older saves), dispatch and jail, since 30 commits are statically checked only. Fix what breaks before any new features. Then the vehicle abstraction (deliberately held: refactoring the most-coupled service blind would stack risk), the map blockout and art direction. All of it waits on Kendrick connecting the Roblox Studio MCP.
+In progress: composite collision event (police/EMS/tow parts with AI fallbacks). After that, Phase 1 identity and vehicle records (stable vehicle IDs, registration), then Phase 2 ID interactions and traffic cameras.
+
+**Studio runtime testing is required** before anything is called working: R1-R40 in `TESTING.md`, starting with join, the v7 save migration, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
 
 ## Tests run this session
 | Check | Result |

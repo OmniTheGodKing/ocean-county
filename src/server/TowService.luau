@@ -371,7 +371,7 @@ end
 
 -- Calls ---------------------------------------------------------------------------
 
-local function openCall(kind: "wreck" | "vehicle", target: Model, label: string, vehicleName: string, ownerId: number?, caller: string, generatorId: string?): Call?
+local function openCall(kind: "wreck" | "vehicle", target: Model, label: string, vehicleName: string, ownerId: number?, caller: string, generatorId: string?, sceneId: string?): Call?
 	local anchor = target.PrimaryPart
 	if not anchor then
 		return nil
@@ -387,6 +387,7 @@ local function openCall(kind: "wreck" | "vehicle", target: Model, label: string,
 		lifetime = EXPIRE_AFTER,
 		source = "environment",
 		generatorId = generatorId,
+		sceneId = sceneId,
 		origin = "automated",
 	})
 	local call: Call = {
@@ -492,6 +493,37 @@ function TowService.spawnWreck(): number?
 		return nil
 	end
 	return call.incidentId
+end
+
+-- A wreck model with no call (composite scenes own it when no tow operator is on duty)
+function TowService.buildWreckAt(position: Vector3, yaw: number): Model
+	local model = buildWreck(position, yaw)
+	model.Parent = workspace
+	return model
+end
+
+-- A wreck at a given spot as a normal tow job (same hook, pay and impound flow as any wreck call).
+-- Returns the incident id and the wreck model; the call owns the model from here on.
+function TowService.wreckAt(position: Vector3, yaw: number, generatorId: string?, sceneId: string?): (number?, Model?)
+	local model = buildWreck(position, yaw)
+	model.Parent = workspace
+	local call = openCall("wreck", model, "Wreck", "wreck", nil, "Bystander", generatorId, sceneId)
+	if not call then
+		model:Destroy()
+		return nil, nil
+	end
+	return call.incidentId, model
+end
+
+-- Removes an unfinished tow call without paying ("removed by county tow"). Destroys a wreck.
+function TowService.cancelCall(incidentId: number, resolution: string): boolean
+	for _, call in calls do
+		if call.incidentId == incidentId and not call.done then
+			cancel(call, resolution)
+			return true
+		end
+	end
+	return false
 end
 
 -- Finishing -----------------------------------------------------------------------

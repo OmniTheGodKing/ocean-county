@@ -13,6 +13,7 @@
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
 --   :director                 (event director status per generator)
+--   :collision                (force a composite collision scene: police, EMS and tow parts)
 --   :bodycam [name]           (last 10 body cam events for them, or overall)
 --   :reports                  (last 10 player reports)
 --   :dmg name                 (last 10 damage log entries involving them)
@@ -27,6 +28,7 @@ local RunService = game:GetService("RunService")
 local Teams = game:GetService("Teams")
 
 local BodyCamService = require(script.Parent.BodyCamService)
+local CollisionService = require(script.Parent.CollisionService)
 local DataService = require(script.Parent.DataService)
 local EventDirector = require(script.Parent.EventDirector)
 local FireService = require(script.Parent.FireService)
@@ -297,6 +299,9 @@ local function run(admin: Player, message: string)
 		-- :fire [brush | vehicle | structure | dumpster]  (unknown or missing = random)
 		local ok = FireService.startFire(nil, args[1])
 		notify:FireClient(admin, if ok then "Fire started." else "A generated fire is already active (or no fire spots).")
+	elseif command == "collision" then
+		local ok = CollisionService.spawnScene(true) ~= nil
+		notify:FireClient(admin, if ok then "Collision scene created." elseif CollisionService.isActive() then "Collision scene created (nobody on duty, AI only)." else "A collision scene is already active (or no free spots).")
 	elseif command == "director" then
 		for _, line in EventDirector.status() do
 			notify:FireClient(admin, line, 8)
