@@ -1,0 +1,21 @@
+{
+ "name": "Forge Hauler 150",
+ "length": 17.353,
+ "width": 5.971,
+ "height": 5.735,
+ "frontAxleZ": -5.412,
+ "rearAxleZ": 5.412,
+ "trackHalf": 2.5,
+ "wheelRadius": 1.176,
+ "wheelWidth": 0.882,
+ "frontZ": -8.206,
+ "rearZ": 9.147,
+ "seatRowsZ": [
+  -0.706,
+  1.647
+ ],
+ "dualRear": false,
+ "roofY": 5.721,
+ "liveries": [],
+ "tris": 1470
+}

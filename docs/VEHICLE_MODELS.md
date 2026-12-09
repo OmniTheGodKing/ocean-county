@@ -11,6 +11,7 @@ Every vehicle is an original low-poly model built by code in Blender, then impor
 3. Outputs: `assets/vehicles/fbx/<id>.fbx`, `assets/vehicles/previews/<id>.png`, `assets/vehicles/meta/<id>.json`. `--luau` regenerates `src/shared/VehicleModels.luau` (chassis numbers the server uses). `--combined` writes `assets/vehicles/OceanCountyVehicles.fbx` with everything.
 4. Import (Kendrick, once per model or once for the combined file): Studio > Avatar tab > Import 3D (or File > Import 3D). Set file dimensions to **Studs**, keep "Import as Model". Drag each imported model into `ServerStorage > VehicleModels` (make the folder if it's missing). Model name must stay the model id (e.g. `calder_sentinel`). Save the place.
 5. Until a model is imported the game uses the old code-built boxes, so nothing breaks.
+6. Pilot first: import `calder_sentinel.fbx` alone, spawn GPD_SUV and OCSO_SUV, check the list in "Studio test" below, then import the rest (per file, or the combined FBX: the server ignores the `.001` name suffixes Blender adds there).
 
 Scale is 0.34 m per stud. Origin is the wheelbase midpoint, ground at 0, front toward -Z in Roblox.
 
@@ -77,3 +78,20 @@ Fictional brands: Calder (Chevy-like), Forge (Ford-like), Danton (Dodge-like), G
 - Under 6,000 tris per vehicle, under 9,000 per part.
 - Read the preview PNG and iterate until the vehicle reads at a glance from the three-quarter view.
 - Don't edit `ocv.py` or `build.py`; write local helper functions in the spec file and report anything the library should grow.
+- Shared truck helpers (roll-up doors, amber bar) live in `tools/blender/vehicles/_truck_helpers.py`; `build.py` skips files starting with `_`.
+
+## Server side
+- `src/server/VehicleDressing.luau` aligns the mesh with the markers (rescales if import units are off), colors parts by name, adds livery text, puts tire and rim visuals on the physics wheels and an invisible `Body` collision box.
+- Config fields in `src/shared/Vehicles.luau`: `model`, `livery`, `decal = { text, color? }`, `altLight` (second flash color, white for fire and EMS).
+
+## Studio test (not run yet)
+1. Car sits on the ground, faces forward, wheels line up and spin and steer.
+2. Livery and door text on the outside, readable, right side and left side.
+3. L flashes red/blue (red/white on fire and EMS), H siren, X horn, plate text, all 4 seats.
+4. Mod Shop paint and wheel color still work on civilian cars.
+5. A config whose model isn't imported still spawns the old box car.
+
+## Known weak spots (polish later)
+- Danton Striker and Forge Bolt still read a bit 80s; Kaido Arc and Meridian look alike.
+- Motorcycle is model only until there's bike physics. Ironclad Bastion and Forge Volt-E have no team yet.
+- Tow and mechanic NPC cars (`TowService`, `MechanicService`) still use their own box cars.

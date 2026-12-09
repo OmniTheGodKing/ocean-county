@@ -1,0 +1,20 @@
+{
+ "name": "Forge Workline 26",
+ "length": 24.706,
+ "width": 7.059,
+ "height": 10.294,
+ "frontAxleZ": -6.324,
+ "rearAxleZ": 6.324,
+ "trackHalf": 2.794,
+ "wheelRadius": 1.397,
+ "wheelWidth": 0.882,
+ "frontZ": -9.559,
+ "rearZ": 15.147,
+ "seatRowsZ": [
+  -4.559
+ ],
+ "dualRear": true,
+ "roofY": 7.456,
+ "liveries": [],
+ "tris": 1360
+}

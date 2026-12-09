@@ -1,0 +1,26 @@
+{
+ "name": "Calder Ridgeback 1500 PPV",
+ "length": 17.324,
+ "width": 6.088,
+ "height": 5.765,
+ "frontAxleZ": -5.5,
+ "rearAxleZ": 5.5,
+ "trackHalf": 2.588,
+ "wheelRadius": 1.176,
+ "wheelWidth": 0.882,
+ "frontZ": -8.382,
+ "rearZ": 8.941,
+ "seatRowsZ": [
+  -1.324,
+  1.618
+ ],
+ "dualRear": false,
+ "roofY": 5.691,
+ "lightbarZ": 0.735,
+ "liveries": [
+  "bw",
+  "stripe",
+  "slick"
+ ],
+ "tris": 2238
+}

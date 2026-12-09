@@ -1,0 +1,23 @@
+{
+ "name": "Granite 5500 Rollback",
+ "length": 25.0,
+ "width": 7.059,
+ "height": 7.941,
+ "frontAxleZ": -7.059,
+ "rearAxleZ": 7.059,
+ "trackHalf": 2.794,
+ "wheelRadius": 1.397,
+ "wheelWidth": 0.882,
+ "frontZ": -10.294,
+ "rearZ": 14.706,
+ "seatRowsZ": [
+  -5.882,
+  -3.824
+ ],
+ "dualRear": true,
+ "roofY": 7.162,
+ "liveries": [
+  "stripe"
+ ],
+ "tris": 1872
+}

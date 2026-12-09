@@ -1,0 +1,26 @@
+{
+ "name": "Granite 2500 HD",
+ "length": 17.941,
+ "width": 6.118,
+ "height": 5.882,
+ "frontAxleZ": -5.588,
+ "rearAxleZ": 5.588,
+ "trackHalf": 2.559,
+ "wheelRadius": 1.25,
+ "wheelWidth": 0.941,
+ "frontZ": -8.676,
+ "rearZ": 9.265,
+ "seatRowsZ": [
+  -1.912,
+  1.029
+ ],
+ "dualRear": false,
+ "roofY": 5.868,
+ "lightbarZ": 0.735,
+ "liveries": [
+  "bw",
+  "stripe",
+  "slick"
+ ],
+ "tris": 2240
+}

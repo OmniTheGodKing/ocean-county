@@ -82,6 +82,7 @@ def build_one(model_id, render=True, keep=False):
                 ob.hide_render = True
         ocv.set_preview_colors(v.preview_paint, v.preview_accent)
         ocv.render_preview(v, os.path.join(OUT, "previews", model_id + ".png"))
+        ocv.render_preview(v, os.path.join(OUT, "previews", model_id + "_rear.png"), size=600, direction=(-1.1, -1.2, 0.5))
     print(f"[{model_id}] ok: {meta['tris']} tris, parts {sorted(tris)}")
     return v
 

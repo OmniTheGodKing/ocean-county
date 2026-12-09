@@ -17,6 +17,7 @@ local Customization = require(ReplicatedStorage.Shared.Customization)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Registration = require(ReplicatedStorage.Shared.Registration)
 local Util = require(ReplicatedStorage.Shared.Util)
+local VehicleDressing = require(script.Parent.VehicleDressing)
 
 local remotes = ReplicatedStorage.Remotes
 local vehicleAction = remotes.VehicleAction :: RemoteEvent
@@ -96,10 +97,18 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
+-- Wheel radius of the car this config builds (mesh or code-built), for spawn height
+local function wheelRadiusOf(config: Vehicles.VehicleConfig): number
+	local meta = VehicleDressing.lookup(config)
+	return if meta then meta.wheelRadius else SHAPES[config.body].wheelR
+end
+
 -- Building -------------------------------------------------------------------
 
 local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, plateText: string): Model
 	local s = SHAPES[config.body]
+	-- Blender mesh + metadata, or nil: then the old code-built car is made, exactly as before
+	local meta, template = VehicleDressing.lookup(config)
 	local model = Instance.new("Model")
 	model.Name = config.name -- not the owner's name: Name replicates
 	ownerRecords[model] = { player = owner, userId = owner.UserId, name = owner.DisplayName }
@@ -117,8 +126,11 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 		return p
 	end
 
-	local chassis = piece("Chassis", Vector3.new(s.W, 1, s.L), Vector3.zero, Color3.fromRGB(30, 30, 30))
+	local chassis = piece("Chassis", if meta then VehicleDressing.chassisSize(meta) else Vector3.new(s.W, 1, s.L), Vector3.zero, Color3.fromRGB(30, 30, 30))
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(2, 0.3, 0, 1, 1)
+	if meta then
+		chassis.Transparency = 1 -- the mesh is the visible car
+	end
 	model.PrimaryPart = chassis
 
 	local function bodyPart(p: Part, collide: boolean?)
@@ -127,62 +139,68 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 		weld(chassis, p)
 	end
 
-	local top = 0.5 + s.bodyH
-	bodyPart(piece("Body", Vector3.new(s.W, s.bodyH, s.L), Vector3.new(0, 0.5 + s.bodyH / 2, 0), config.color))
-	local cabin = piece("Cabin", Vector3.new(s.W - 0.6, s.cabH, s.cabL), Vector3.new(0, top + s.cabH / 2, s.cabZ), Color3.fromRGB(40, 50, 60), Enum.Material.Glass)
-	cabin.Transparency = 0.35
-	bodyPart(cabin)
-	local roofTop = top + s.cabH
+	local dressed: VehicleDressing.Dressed? = nil
+	if not meta then
+		local top = 0.5 + s.bodyH
+		bodyPart(piece("Body", Vector3.new(s.W, s.bodyH, s.L), Vector3.new(0, 0.5 + s.bodyH / 2, 0), config.color))
+		local cabin = piece("Cabin", Vector3.new(s.W - 0.6, s.cabH, s.cabL), Vector3.new(0, top + s.cabH / 2, s.cabZ), Color3.fromRGB(40, 50, 60), Enum.Material.Glass)
+		cabin.Transparency = 0.35
+		bodyPart(cabin)
+		local roofTop = top + s.cabH
 
-	if s.box then
-		local boxStart = s.cabZ + s.cabL / 2 + 0.5
-		local boxLength = s.L / 2 - boxStart
-		bodyPart(piece("Box", Vector3.new(s.W + 0.2, s.box, boxLength), Vector3.new(0, top + s.box / 2, boxStart + boxLength / 2), config.color))
-	end
-	if config.accent then
-		bodyPart(piece("Stripe", Vector3.new(s.W + 0.1, s.bodyH * 0.45, s.L * 0.45), Vector3.new(0, 0.5 + s.bodyH * 0.55, s.cabZ * 0.5), config.accent), false)
-	end
+		if s.box then
+			local boxStart = s.cabZ + s.cabL / 2 + 0.5
+			local boxLength = s.L / 2 - boxStart
+			bodyPart(piece("Box", Vector3.new(s.W + 0.2, s.box, boxLength), Vector3.new(0, top + s.box / 2, boxStart + boxLength / 2), config.color))
+		end
+		if config.accent then
+			bodyPart(piece("Stripe", Vector3.new(s.W + 0.1, s.bodyH * 0.45, s.L * 0.45), Vector3.new(0, 0.5 + s.bodyH * 0.55, s.cabZ * 0.5), config.accent), false)
+		end
 
-	if config.id == "PlowTruck" then
-		-- Front plow blade (RoadService tracks the truck itself, the blade is just for show)
-		bodyPart(piece("PlowBlade", Vector3.new(s.W + 2, 2.4, 0.6), Vector3.new(0, 1.7, -s.L / 2 - 0.7), Color3.fromRGB(200, 200, 205), Enum.Material.Metal))
-	end
+		if config.id == "PlowTruck" then
+			-- Front plow blade (RoadService tracks the truck itself, the blade is just for show)
+			bodyPart(piece("PlowBlade", Vector3.new(s.W + 2, 2.4, 0.6), Vector3.new(0, 1.7, -s.L / 2 - 0.7), Color3.fromRGB(200, 200, 205), Enum.Material.Metal))
+		end
 
-	-- Lights
-	for _, side in { -1, 1 } do
-		local head = piece("Headlight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, -s.L / 2 - 0.1), Color3.fromRGB(255, 250, 230), Enum.Material.Neon)
-		bodyPart(head, false)
-		local beam = Instance.new("SpotLight")
-		beam.Face = Enum.NormalId.Front
-		beam.Range = 60
-		beam.Angle = 70
-		beam.Brightness = 3
-		beam.Parent = head
-		bodyPart(piece("Taillight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, s.L / 2 + 0.1), Color3.fromRGB(200, 20, 20), Enum.Material.Neon), false)
-	end
-
-	if config.lightbar then
+		-- Lights
 		for _, side in { -1, 1 } do
-			local color = if side < 0 then Color3.fromRGB(255, 30, 30) else Color3.fromRGB(30, 80, 255)
-			local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5, 1), Vector3.new(side * s.W * 0.2, roofTop + 0.25, s.cabZ - s.cabL * 0.2), color, Enum.Material.Neon)
-			light.Transparency = 0.6 -- VehicleController makes them flash
-			bodyPart(light, false)
-			local glow = Instance.new("PointLight")
-			glow.Color = color
-			glow.Range = 24
-			glow.Brightness = 4
-			glow.Enabled = false
-			glow.Parent = light
+			local head = piece("Headlight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, -s.L / 2 - 0.1), Color3.fromRGB(255, 250, 230), Enum.Material.Neon)
+			bodyPart(head, false)
+			local beam = Instance.new("SpotLight")
+			beam.Face = Enum.NormalId.Front
+			beam.Range = 60
+			beam.Angle = 70
+			beam.Brightness = 3
+			beam.Parent = head
+			bodyPart(piece("Taillight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, s.L / 2 + 0.1), Color3.fromRGB(200, 20, 20), Enum.Material.Neon), false)
 		end
-		if Vehicles.SIREN_SOUND ~= "" then
-			local siren = Instance.new("Sound")
-			siren.Name = "Siren"
-			siren.SoundId = Vehicles.SIREN_SOUND
-			siren.Looped = true
-			siren.RollOffMaxDistance = 400
-			siren.Volume = 1
-			siren.Parent = chassis
+
+		if config.lightbar then
+			for _, side in { -1, 1 } do
+				local color = if side < 0 then Color3.fromRGB(255, 30, 30) else Color3.fromRGB(30, 80, 255)
+				local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5, 1), Vector3.new(side * s.W * 0.2, roofTop + 0.25, s.cabZ - s.cabL * 0.2), color, Enum.Material.Neon)
+				light.Transparency = 0.6 -- VehicleController makes them flash
+				bodyPart(light, false)
+				local glow = Instance.new("PointLight")
+				glow.Color = color
+				glow.Range = 24
+				glow.Brightness = 4
+				glow.Enabled = false
+				glow.Parent = light
+			end
 		end
+	else
+		dressed = VehicleDressing.dress(model, chassis, config, meta, template :: Model, at)
+	end
+
+	if config.lightbar and Vehicles.SIREN_SOUND ~= "" then
+		local siren = Instance.new("Sound")
+		siren.Name = "Siren"
+		siren.SoundId = Vehicles.SIREN_SOUND
+		siren.Looped = true
+		siren.RollOffMaxDistance = 400
+		siren.Volume = 1
+		siren.Parent = chassis
 	end
 
 	-- Horn: every car has one; emergency vehicles get the louder air horn. SoundIds live in
@@ -196,7 +214,11 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	horn.Parent = chassis
 
 	-- Plate
-	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12), Color3.new(1, 1, 1))
+	local plateOffset = Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12)
+	if meta and dressed then
+		plateOffset = Vector3.new(0, dressed.groundY + meta.height * 0.2, meta.rearZ + 0.1)
+	end
+	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), plateOffset, Color3.new(1, 1, 1))
 	bodyPart(plate, false)
 	local surface = Instance.new("SurfaceGui")
 	surface.Name = "PlateGui"
@@ -214,11 +236,12 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	surface.Parent = plate
 
 	-- Seats
+	local seatY = if meta and dressed then dressed.groundY + 1.7 else 1.2
 	local function seat(name: string, x: number, z: number, isDriver: boolean): Seat | VehicleSeat
 		local st: Seat | VehicleSeat = if isDriver then Instance.new("VehicleSeat") else Instance.new("Seat")
 		st.Name = name
 		st.Size = Vector3.new(2, 0.4, 2)
-		st.CFrame = at * CFrame.new(x, 1.2, z)
+		st.CFrame = at * CFrame.new(x, seatY, z)
 		st.Transparency = 1
 		st.CanCollide = false
 		st.Massless = true
@@ -240,19 +263,36 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	end
 	local frontZ = s.cabZ - s.cabL * 0.15
 	local rearZ = if s.box then s.cabZ + s.cabL / 2 + 3 else s.cabZ + s.cabL * 0.3
-	seat("DriverSeat", -s.W * 0.22, frontZ, true)
-	seat("FrontSeat", s.W * 0.22, frontZ, false)
-	seat("RearLeft", -s.W * 0.22, rearZ, false)
-	seat("RearRight", s.W * 0.22, rearZ, false)
+	local seatX = s.W * 0.22
+	if meta then
+		frontZ = meta.seatRowsZ[1] or 0
+		rearZ = meta.seatRowsZ[2] or frontZ + 3
+		seatX = meta.trackHalf * 0.42
+	end
+	seat("DriverSeat", -seatX, frontZ, true)
+	seat("FrontSeat", seatX, frontZ, false)
+	seat("RearLeft", -seatX, rearZ, false)
+	seat("RearRight", seatX, rearZ, false)
 
 	-- Wheels: x outside the body, front at -Z
 	local wheelX = s.W / 2 + 0.7
 	local wheelZ = s.L * 0.33
-	for _, z in { -wheelZ, wheelZ } do
+	local axles = { -wheelZ, wheelZ }
+	local wheelR = s.wheelR
+	local wheelW = 1.2
+	if meta then
+		wheelX = meta.trackHalf
+		axles = VehicleDressing.wheelAxles(meta)
+		wheelR = meta.wheelRadius
+		wheelW = meta.wheelWidth
+	end
+	local wheelSpecs: { VehicleDressing.WheelSpec } = {}
+	for _, z in axles do
 		for _, side in { -1, 1 } do
-			local front = z < 0
+			local front = z == axles[1]
 			local position = Vector3.new(side * wheelX, -0.3, z)
-			local wheel = piece(if front then "FrontWheel" else "RearWheel", Vector3.new(1.2, s.wheelR * 2, s.wheelR * 2), position, Color3.fromRGB(25, 25, 25))
+			local wheel = piece(if front then "FrontWheel" else "RearWheel", Vector3.new(wheelW, wheelR * 2, wheelR * 2), position, Color3.fromRGB(25, 25, 25))
+			table.insert(wheelSpecs, { part = wheel :: BasePart, position = position, side = side, rear = not front })
 			wheel.Shape = Enum.PartType.Cylinder
 			wheel.CustomPhysicalProperties = PhysicalProperties.new(0.7, 2, 0, 100, 1)
 
@@ -302,10 +342,14 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 		end
 	end
 
+	if meta and dressed then
+		VehicleDressing.addWheelVisuals(model, dressed, meta, at, wheelSpecs)
+	end
+
 	model:SetAttribute("VehicleId", config.id)
 	model:SetAttribute("Plate", plateText)
 	model:SetAttribute("MaxSpeed", config.maxSpeed)
-	model:SetAttribute("WheelRadius", s.wheelR)
+	model:SetAttribute("WheelRadius", wheelR)
 	model:SetAttribute("Police", config.lightbar)
 	model:SetAttribute("Lights", false)
 	model:SetAttribute("Siren", false)
@@ -375,6 +419,14 @@ local function applyLook(model: Model, config: Vehicles.VehicleConfig, mods: { p
 			if item.Name == "Body" or item.Name == "Box" then
 				item.Color = color
 			elseif item.Name == "FrontWheel" or item.Name == "RearWheel" then
+				item.Color = style.color
+				item.Material = style.material
+			end
+		elseif item:IsA("MeshPart") then
+			-- Blender mesh cars: paint goes to the Paint mesh, wheel style to the visual rims
+			if item.Name == "Paint" then
+				item.Color = color
+			elseif item.Name == "RimVisual" then
 				item.Color = style.color
 				item.Material = style.material
 			end
@@ -636,8 +688,7 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	end
 
 	despawn(player)
-	local s = SHAPES[config.body]
-	local at = CFrame.new(pad.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * pad.CFrame.Rotation
+	local at = CFrame.new(pad.Position + Vector3.new(0, wheelRadiusOf(config) + 1.5, 0)) * pad.CFrame.Rotation
 	-- Personal cars wear their record's permanent plate; job and agency vehicles get a fresh random one
 	local record = if Vehicles.customizable(config) then DataService.ensureRecord(player, config.id) else nil
 	if record and record.towedTo ~= nil then
@@ -762,10 +813,9 @@ local function recoverVehicle(player: Player)
 	end
 
 	model:SetAttribute("GraceUntil", os.clock() + 2) -- the teleport isn't a crash
-	local s = SHAPES[config.body]
 	chassis.AssemblyLinearVelocity = Vector3.zero
 	chassis.AssemblyAngularVelocity = Vector3.zero
-	model:PivotTo(CFrame.new(target.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * target.CFrame.Rotation)
+	model:PivotTo(CFrame.new(target.Position + Vector3.new(0, wheelRadiusOf(config) + 1.5, 0)) * target.CFrame.Rotation)
 	chassis.AssemblyLinearVelocity = Vector3.zero
 	chassis.AssemblyAngularVelocity = Vector3.zero
 	local fuel = model:GetAttribute("Fuel")

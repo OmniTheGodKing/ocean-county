@@ -1,0 +1,21 @@
+{
+ "name": "Kaido Arc",
+ "length": 13.529,
+ "width": 5.294,
+ "height": 4.206,
+ "frontAxleZ": -3.971,
+ "rearAxleZ": 3.971,
+ "trackHalf": 2.279,
+ "wheelRadius": 0.941,
+ "wheelWidth": 0.588,
+ "frontZ": -6.559,
+ "rearZ": 6.971,
+ "seatRowsZ": [
+  -1.118,
+  2.118
+ ],
+ "dualRear": false,
+ "roofY": 4.206,
+ "liveries": [],
+ "tris": 1352
+}

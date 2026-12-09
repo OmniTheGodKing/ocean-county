@@ -1,0 +1,21 @@
+{
+ "name": "Valen Executive",
+ "length": 14.706,
+ "width": 5.588,
+ "height": 4.324,
+ "frontAxleZ": -4.338,
+ "rearAxleZ": 4.338,
+ "trackHalf": 2.382,
+ "wheelRadius": 1.059,
+ "wheelWidth": 0.706,
+ "frontZ": -7.132,
+ "rearZ": 7.574,
+ "seatRowsZ": [
+  -1.25,
+  2.132
+ ],
+ "dualRear": false,
+ "roofY": 4.324,
+ "liveries": [],
+ "tris": 1500
+}

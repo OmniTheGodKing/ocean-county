@@ -1,0 +1,23 @@
+{
+ "name": "Forge Bolt GT",
+ "length": 14.118,
+ "width": 5.647,
+ "height": 4.118,
+ "frontAxleZ": -4.0,
+ "rearAxleZ": 4.0,
+ "trackHalf": 2.353,
+ "wheelRadius": 1.059,
+ "wheelWidth": 0.824,
+ "frontZ": -6.647,
+ "rearZ": 7.471,
+ "seatRowsZ": [
+  -0.176,
+  2.765
+ ],
+ "dualRear": false,
+ "roofY": 4.118,
+ "liveries": [
+  "stripes"
+ ],
+ "tris": 1504
+}

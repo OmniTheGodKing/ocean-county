@@ -1,0 +1,25 @@
+{
+ "name": "Forge Volt-E",
+ "length": 13.853,
+ "width": 5.529,
+ "height": 4.765,
+ "frontAxleZ": -4.382,
+ "rearAxleZ": 4.382,
+ "trackHalf": 2.382,
+ "wheelRadius": 1.132,
+ "wheelWidth": 0.765,
+ "frontZ": -6.941,
+ "rearZ": 6.912,
+ "seatRowsZ": [
+  -0.765,
+  2.324
+ ],
+ "dualRear": false,
+ "roofY": 4.75,
+ "lightbarZ": 1.294,
+ "liveries": [
+  "stripe",
+  "slick"
+ ],
+ "tris": 1446
+}

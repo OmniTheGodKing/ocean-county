@@ -1,0 +1,24 @@
+{
+ "name": "Ironclad Bastion",
+ "length": 17.941,
+ "width": 7.059,
+ "height": 7.941,
+ "frontAxleZ": -5.441,
+ "rearAxleZ": 5.441,
+ "trackHalf": 2.794,
+ "wheelRadius": 1.544,
+ "wheelWidth": 1.0,
+ "frontZ": -8.971,
+ "rearZ": 8.971,
+ "seatRowsZ": [
+  -3.382,
+  1.029
+ ],
+ "dualRear": false,
+ "roofY": 7.559,
+ "lightbarZ": -1.324,
+ "liveries": [
+  "slick"
+ ],
+ "tris": 1522
+}

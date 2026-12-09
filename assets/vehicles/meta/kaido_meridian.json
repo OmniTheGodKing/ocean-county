@@ -1,0 +1,23 @@
+{
+ "name": "Kaido Meridian",
+ "length": 14.412,
+ "width": 5.471,
+ "height": 4.265,
+ "frontAxleZ": -4.118,
+ "rearAxleZ": 4.118,
+ "trackHalf": 2.353,
+ "wheelRadius": 1.0,
+ "wheelWidth": 0.647,
+ "frontZ": -6.912,
+ "rearZ": 7.5,
+ "seatRowsZ": [
+  -1.176,
+  2.059
+ ],
+ "dualRear": false,
+ "roofY": 4.265,
+ "liveries": [
+  "taxi"
+ ],
+ "tris": 1812
+}

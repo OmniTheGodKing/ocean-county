@@ -1,0 +1,27 @@
+{
+ "name": "Forge Vanguard Utility",
+ "length": 14.853,
+ "width": 5.882,
+ "height": 5.206,
+ "frontAxleZ": -4.456,
+ "rearAxleZ": 4.456,
+ "trackHalf": 2.5,
+ "wheelRadius": 1.118,
+ "wheelWidth": 0.765,
+ "frontZ": -7.25,
+ "rearZ": 7.603,
+ "seatRowsZ": [
+  -0.044,
+  2.897
+ ],
+ "dualRear": false,
+ "roofY": 5.016,
+ "lightbarZ": 1.574,
+ "liveries": [
+  "bw",
+  "stripe",
+  "twotone",
+  "slick"
+ ],
+ "tris": 2600
+}

@@ -1,0 +1,21 @@
+{
+ "name": "Brenner RT-P",
+ "length": 6.529,
+ "width": 2.882,
+ "height": 4.206,
+ "frontAxleZ": -2.221,
+ "rearAxleZ": 2.221,
+ "trackHalf": 0.0,
+ "wheelRadius": 0.941,
+ "wheelWidth": 0.471,
+ "frontZ": -3.25,
+ "rearZ": 3.279,
+ "seatRowsZ": [
+  1.456
+ ],
+ "dualRear": false,
+ "liveries": [
+  "police"
+ ],
+ "tris": 1364
+}

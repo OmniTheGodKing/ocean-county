@@ -1,0 +1,23 @@
+{
+ "name": "Forge Trailhead",
+ "length": 12.912,
+ "width": 5.529,
+ "height": 5.235,
+ "frontAxleZ": -3.926,
+ "rearAxleZ": 3.926,
+ "trackHalf": 2.382,
+ "wheelRadius": 1.074,
+ "wheelWidth": 0.765,
+ "frontZ": -6.515,
+ "rearZ": 6.397,
+ "seatRowsZ": [
+  -0.926,
+  2.309
+ ],
+ "dualRear": false,
+ "roofY": 5.221,
+ "liveries": [
+  "lifeguard"
+ ],
+ "tris": 2098
+}

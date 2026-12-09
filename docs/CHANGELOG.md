@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-09
+- Real-looking vehicles: 21 original models (police SUVs, sedans and trucks, fire engine, ambulance, bus, tow, plow, box truck, civilian cars). Each agency has its own livery: GPD white with a navy band, OCSO black and white with gold SHERIFF, CSHP black and silver, SBI unmarked. Fire and EMS lights flash red and white. New GPD and OCSO patrol trucks. Shows up once the models are imported in Studio; until then cars look the same as before.
 - Investigations: robberies and shootings leave evidence (store footage, shell casings, witnesses) that officers can collect to identify suspects and get warrants.
 - Traffic lights at the main Greenville intersections. They flash red when the power's out. Officers who see you run a red can pull you over.
 - Rain and snow make roads a little slicker, and crashes happen more often in bad weather.

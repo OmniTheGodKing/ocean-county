@@ -16,41 +16,51 @@ export type VehicleConfig = {
 	lightbar: boolean, -- police-style lights (L) and siren (H)
 	maxSpeed: number,
 	job: string?, -- only players with this civilian Job can spawn it (job vehicles)
+	-- Blender mesh look (docs/VEHICLE_MODELS.md); used only when ServerStorage.VehicleModels has the mesh
+	model: string?, -- model id, e.g. "calder_sentinel"
+	livery: string?, -- which Livery_<name> mesh to keep
+	decal: { text: string, color: Color3? }?, -- door / rear text (color defaults to accent)
+	altLight: Color3?, -- second emergency light color (LightBlue parts); fire and EMS use white
 }
 
-local POLICE = Color3.fromRGB(25, 35, 70)
+local NAVY = Color3.fromRGB(25, 35, 70)
 local WHITE = Color3.fromRGB(235, 235, 235)
+local BLACK = Color3.fromRGB(20, 20, 22)
+local SILVER = Color3.fromRGB(160, 160, 165)
+local GOLD = Color3.fromRGB(212, 175, 55)
 
 local list: { VehicleConfig } = {
-	-- Greenville PD
-	{ id = "GPD_Sedan", name = "GPD Patrol Sedan", teams = { "GPD" }, price = 0, body = "sedan", color = POLICE, accent = WHITE, lightbar = true, maxSpeed = 120 },
-	{ id = "GPD_SUV", name = "GPD Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = POLICE, accent = WHITE, lightbar = true, maxSpeed = 110 },
-	-- Sheriff
-	{ id = "OCSO_Sedan", name = "OCSO Patrol Sedan", teams = { "OCSO" }, price = 0, body = "sedan", color = Color3.fromRGB(95, 70, 45), accent = Color3.fromRGB(215, 195, 150), lightbar = true, maxSpeed = 120 },
-	{ id = "OCSO_SUV", name = "OCSO Patrol SUV", teams = { "OCSO" }, price = 0, body = "suv", color = Color3.fromRGB(95, 70, 45), accent = Color3.fromRGB(215, 195, 150), lightbar = true, maxSpeed = 110 },
-	-- Highway Patrol
-	{ id = "CSHP_Interceptor", name = "CSHP Interceptor", teams = { "CSHP" }, price = 0, body = "sedan", color = Color3.fromRGB(20, 20, 22), accent = Color3.fromRGB(160, 160, 165), lightbar = true, maxSpeed = 140 },
-	{ id = "CSHP_SUV", name = "CSHP Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = Color3.fromRGB(20, 20, 22), accent = Color3.fromRGB(160, 160, 165), lightbar = true, maxSpeed = 120 },
-	-- SBI
-	{ id = "SBI_Unmarked", name = "SBI Unmarked", teams = { "SBI" }, price = 0, body = "sedan", color = Color3.fromRGB(30, 30, 32), lightbar = true, maxSpeed = 130 },
+	-- Greenville PD: white, navy side band
+	{ id = "GPD_Sedan", name = "GPD Patrol Sedan", teams = { "GPD" }, price = 0, body = "sedan", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 120, model = "danton_striker", livery = "stripe", decal = { text = "POLICE" } },
+	{ id = "GPD_SUV", name = "GPD Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "calder_sentinel", livery = "stripe", decal = { text = "POLICE" } },
+	{ id = "GPD_Truck", name = "GPD Patrol Truck", teams = { "GPD" }, price = 0, body = "pickup", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 105, model = "calder_ridgeback", livery = "stripe", decal = { text = "POLICE" } },
+	-- Sheriff: black and white, gold lettering
+	{ id = "OCSO_Sedan", name = "OCSO Patrol Sedan", teams = { "OCSO" }, price = 0, body = "sedan", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 120, model = "forge_marshal", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
+	{ id = "OCSO_SUV", name = "OCSO Patrol SUV", teams = { "OCSO" }, price = 0, body = "suv", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 110, model = "calder_sentinel", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
+	{ id = "OCSO_Truck", name = "OCSO Patrol Truck", teams = { "OCSO" }, price = 0, body = "pickup", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 105, model = "granite_2500", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
+	-- Highway Patrol: black, silver upper
+	{ id = "CSHP_Interceptor", name = "CSHP Interceptor", teams = { "CSHP" }, price = 0, body = "sedan", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 140, model = "danton_striker", livery = "twotone", decal = { text = "STATE TROOPER" } },
+	{ id = "CSHP_SUV", name = "CSHP Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 120, model = "forge_vanguard", livery = "twotone", decal = { text = "STATE TROOPER" } },
+	-- SBI: dark grey, unmarked
+	{ id = "SBI_Unmarked", name = "SBI Unmarked", teams = { "SBI" }, price = 0, body = "sedan", color = Color3.fromRGB(50, 50, 54), lightbar = true, maxSpeed = 130, model = "danton_striker", livery = "slick" },
 	-- Fire / EMS
-	{ id = "OCFD_Engine", name = "OCFD Engine", teams = { "OCFD" }, price = 0, body = "engine", color = Color3.fromRGB(180, 25, 25), accent = WHITE, lightbar = true, maxSpeed = 85 },
-	{ id = "OCEMS_Ambulance", name = "OCEMS Ambulance", teams = { "OCEMS" }, price = 0, body = "box", color = WHITE, accent = Color3.fromRGB(230, 120, 20), lightbar = true, maxSpeed = 100 },
+	{ id = "OCFD_Engine", name = "OCFD Engine", teams = { "OCFD" }, price = 0, body = "engine", color = Color3.fromRGB(180, 25, 25), accent = WHITE, lightbar = true, maxSpeed = 85, model = "keystone_guardian", livery = "stripe", decal = { text = "FIRE RESCUE" }, altLight = WHITE },
+	{ id = "OCEMS_Ambulance", name = "OCEMS Ambulance", teams = { "OCEMS" }, price = 0, body = "box", color = WHITE, accent = Color3.fromRGB(230, 120, 20), lightbar = true, maxSpeed = 100, model = "forge_medix", livery = "stripe", decal = { text = "AMBULANCE" }, altLight = WHITE },
 
 	-- Civilian: free
-	{ id = "Sedan", name = "Family Sedan", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(120, 130, 140), maxSpeed = 95, lightbar = false },
-	{ id = "Taxi", name = "Taxi", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(240, 190, 20), maxSpeed = 95, lightbar = false },
-	{ id = "BoxTruck", name = "Box Truck (trucking)", teams = { "Civilian" }, price = 0, body = "box", color = WHITE, maxSpeed = 80, lightbar = false },
-	{ id = "Bus", name = "City Bus", teams = { "Civilian" }, price = 0, body = "bus", color = Color3.fromRGB(30, 100, 180), accent = WHITE, maxSpeed = 75, lightbar = false },
-	{ id = "TowTruck", name = "Tow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(240, 140, 20), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 90, lightbar = false },
-	{ id = "PlowTruck", name = "Plow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(235, 190, 30), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 70, lightbar = false, job = "PublicWorks" },
+	{ id = "Sedan", name = "Family Sedan", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(120, 130, 140), maxSpeed = 95, lightbar = false, model = "kaido_meridian" },
+	{ id = "Taxi", name = "Taxi", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(240, 190, 20), maxSpeed = 95, lightbar = false, model = "kaido_meridian", livery = "taxi" },
+	{ id = "BoxTruck", name = "Box Truck (trucking)", teams = { "Civilian" }, price = 0, body = "box", color = WHITE, maxSpeed = 80, lightbar = false, model = "forge_workline" },
+	{ id = "Bus", name = "City Bus", teams = { "Civilian" }, price = 0, body = "bus", color = Color3.fromRGB(30, 100, 180), accent = WHITE, maxSpeed = 75, lightbar = false, model = "cityline_40", livery = "stripe" },
+	{ id = "TowTruck", name = "Tow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(240, 140, 20), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 90, lightbar = false, model = "granite_rollback", livery = "stripe" },
+	{ id = "PlowTruck", name = "Plow Truck", teams = { "Civilian" }, price = 0, body = "pickup", color = Color3.fromRGB(235, 190, 30), accent = Color3.fromRGB(35, 35, 38), maxSpeed = 70, lightbar = false, job = "PublicWorks", model = "granite_plow", livery = "chevron" },
 	-- Civilian: buy at Greenville Motors
-	{ id = "EconomySedan", name = "Economy Sedan", teams = { "Civilian" }, price = 3500, body = "sedan", color = Color3.fromRGB(190, 175, 140), maxSpeed = 90, lightbar = false },
-	{ id = "FamilySedan", name = "Family Sedan LX", teams = { "Civilian" }, price = 5000, body = "sedan", color = Color3.fromRGB(60, 110, 120), maxSpeed = 95, lightbar = false },
-	{ id = "Pickup", name = "Pickup Truck", teams = { "Civilian" }, price = 6000, body = "pickup", color = Color3.fromRGB(140, 30, 30), maxSpeed = 105, lightbar = false },
-	{ id = "SUV", name = "SUV", teams = { "Civilian" }, price = 9000, body = "suv", color = Color3.fromRGB(40, 60, 45), maxSpeed = 105, lightbar = false },
-	{ id = "Sports", name = "Sports Coupe", teams = { "Civilian" }, price = 28000, body = "sports", color = Color3.fromRGB(20, 80, 200), maxSpeed = 150, lightbar = false },
-	{ id = "LuxurySedan", name = "Luxury Sedan", teams = { "Civilian" }, price = 35000, body = "sedan", color = Color3.fromRGB(25, 25, 30), maxSpeed = 130, lightbar = false },
+	{ id = "EconomySedan", name = "Economy Sedan", teams = { "Civilian" }, price = 3500, body = "sedan", color = Color3.fromRGB(190, 175, 140), maxSpeed = 90, lightbar = false, model = "kaido_arc" },
+	{ id = "FamilySedan", name = "Family Sedan LX", teams = { "Civilian" }, price = 5000, body = "sedan", color = Color3.fromRGB(60, 110, 120), maxSpeed = 95, lightbar = false, model = "kaido_meridian" },
+	{ id = "Pickup", name = "Pickup Truck", teams = { "Civilian" }, price = 6000, body = "pickup", color = Color3.fromRGB(140, 30, 30), maxSpeed = 105, lightbar = false, model = "forge_hauler" },
+	{ id = "SUV", name = "SUV", teams = { "Civilian" }, price = 9000, body = "suv", color = Color3.fromRGB(40, 60, 45), maxSpeed = 105, lightbar = false, model = "forge_trailhead" },
+	{ id = "Sports", name = "Sports Coupe", teams = { "Civilian" }, price = 28000, body = "sports", color = Color3.fromRGB(20, 80, 200), maxSpeed = 150, lightbar = false, model = "forge_bolt" },
+	{ id = "LuxurySedan", name = "Luxury Sedan", teams = { "Civilian" }, price = 35000, body = "sedan", color = Color3.fromRGB(25, 25, 30), maxSpeed = 130, lightbar = false, model = "valen_executive" },
 }
 
 local byId: { [string]: VehicleConfig } = {}

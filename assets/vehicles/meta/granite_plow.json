@@ -1,0 +1,22 @@
+{
+ "name": "Granite 7400 Plow",
+ "length": 24.118,
+ "width": 7.353,
+ "height": 9.412,
+ "frontAxleZ": -6.618,
+ "rearAxleZ": 6.618,
+ "trackHalf": 2.941,
+ "wheelRadius": 1.471,
+ "wheelWidth": 0.941,
+ "frontZ": -11.618,
+ "rearZ": 12.5,
+ "seatRowsZ": [
+  -4.265
+ ],
+ "dualRear": true,
+ "roofY": 8.338,
+ "liveries": [
+  "chevron"
+ ],
+ "tris": 1769
+}

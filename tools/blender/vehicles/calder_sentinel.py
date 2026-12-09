@@ -53,12 +53,12 @@ def build():
     v.stripe(bw, 1.50, 3.52, 0.34, 1.23)
     v.hood_cover(bw, 0.30, 1.72)
     stripe = v.livery("stripe")      # body color with a bold side band
-    v.stripe(stripe, 0.10, 5.25, 0.90, 1.08)
+    v.stripe(stripe, 0.10, 5.25, 0.94, 1.16)
     v.livery("slick")                # no livery geometry: unmarked
 
     # Door text panels (server writes POLICE / SHERIFF on these)
-    v.panel("DecalDoorR", 2.05, 3.30, 0.80, 1.12, side=1, out=0.03)
-    v.panel("DecalDoorL", 2.05, 3.30, 0.80, 1.12, side=-1, out=0.03)
+    v.panel("DecalDoorR", 2.05, 3.30, 0.48, 0.84, side=1, out=0.03)
+    v.panel("DecalDoorL", 2.05, 3.30, 0.48, 0.84, side=-1, out=0.03)
     v.end_panel("DecalRear", 5.35, 0.5, 0.92, 1.12, front=False, out=0.03)
 
     v.wheels(rim_frac=0.6)

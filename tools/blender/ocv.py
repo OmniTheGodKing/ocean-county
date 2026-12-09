@@ -598,7 +598,7 @@ def export_fbx(v, path):
     )
 
 
-def render_preview(v, path, size=900):
+def render_preview(v, path, size=900, direction=(1.0, 1.25, 0.55)):
     """Three-quarter studio render for review."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     scn = bpy.context.scene
@@ -645,9 +645,9 @@ def render_preview(v, path, size=900):
         cam = bpy.data.objects.new("OCV_Cam", bpy.data.cameras.new("OCV_Cam"))
         scn.collection.objects.link(cam)
     cam.data.lens = 50
-    span = max(v.L, v.H * 1.6) * S
+    span = max(v.L, v.H * 2.2) * S
     target = Vector((0, 0, v.H * S * 0.45))
-    direction = Vector((1.0, 1.25, 0.55)).normalized()
+    direction = Vector(direction).normalized()
     cam.location = target + direction * span * 1.75
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     scn.camera = cam

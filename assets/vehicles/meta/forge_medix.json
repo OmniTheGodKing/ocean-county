@@ -1,0 +1,24 @@
+{
+ "name": "Forge Medix Type III",
+ "length": 21.176,
+ "width": 7.059,
+ "height": 9.412,
+ "frontAxleZ": -6.618,
+ "rearAxleZ": 6.618,
+ "trackHalf": 2.721,
+ "wheelRadius": 1.25,
+ "wheelWidth": 0.882,
+ "frontZ": -9.559,
+ "rearZ": 11.618,
+ "seatRowsZ": [
+  -5.735,
+  -3.382
+ ],
+ "dualRear": true,
+ "roofY": 6.574,
+ "lightbarZ": -2.059,
+ "liveries": [
+  "stripe"
+ ],
+ "tris": 2088
+}

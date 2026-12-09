@@ -1,0 +1,22 @@
+{
+ "name": "Cityline 40",
+ "length": 35.882,
+ "width": 7.647,
+ "height": 9.412,
+ "frontAxleZ": -10.294,
+ "rearAxleZ": 10.294,
+ "trackHalf": 3.088,
+ "wheelRadius": 1.471,
+ "wheelWidth": 0.882,
+ "frontZ": -17.941,
+ "rearZ": 17.941,
+ "seatRowsZ": [
+  -14.412,
+  -4.706
+ ],
+ "dualRear": false,
+ "liveries": [
+  "stripe"
+ ],
+ "tris": 1614
+}

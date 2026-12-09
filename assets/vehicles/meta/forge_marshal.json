@@ -1,0 +1,26 @@
+{
+ "name": "Forge Marshal",
+ "length": 15.824,
+ "width": 5.853,
+ "height": 4.265,
+ "frontAxleZ": -4.279,
+ "rearAxleZ": 4.279,
+ "trackHalf": 2.382,
+ "wheelRadius": 1.015,
+ "wheelWidth": 0.735,
+ "frontZ": -7.221,
+ "rearZ": 8.603,
+ "seatRowsZ": [
+  0.574,
+  3.221
+ ],
+ "dualRear": false,
+ "roofY": 4.25,
+ "lightbarZ": 2.338,
+ "liveries": [
+  "bw",
+  "stripe",
+  "slick"
+ ],
+ "tris": 2352
+}

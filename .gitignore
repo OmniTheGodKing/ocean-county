@@ -7,3 +7,6 @@ sourcemap.json
 
 # Local tool cache (type definitions, analyzer output)
 .tools/
+
+# Blender build cache
+__pycache__/
