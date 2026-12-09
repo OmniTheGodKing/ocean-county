@@ -11,14 +11,13 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local Fire = require(ReplicatedStorage.Shared.Fire)
 local IncidentService = require(script.Parent.IncidentService)
 local MedicalService = require(script.Parent.MedicalService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
-local BURN_OUT = 600 -- a fire nobody finishes burns out (call cancelled, no pay)
+local BURN_OUT = 600 -- a fire nobody finishes burns out (call cancelled)
 local RESCUE_GRACE = 45 -- seconds to still pull the victim out after the last flame is out
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
@@ -110,7 +109,6 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 	-- Rescue state
 	local victim: Model? = nil
 	local rescued = false
-	local rescuer: Player? = nil
 
 	local finish: (outcome: "out" | "burned") -> ()
 
@@ -218,18 +216,11 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 			end
 		end
 		IncidentService.resolve(id, resolution, not put_out)
+		-- No cash for outcomes: emergency pay is duty time only (DataService payroll). XP is ProgressionService's.
 		if put_out then
 			for p in helpers do
-				if p.Parent == Players and IncidentService.claimReward(id, p) then
-					local pay = cat.reward
-					if p == rescuer then
-						pay += Fire.RESCUE_REWARD
-					end
-					if victimLost then
-						pay = math.floor(pay / 2)
-					end
-					DataService.addCash(p, pay, "fire")
-					notify:FireClient(p, `{resolution}. +${pay}`, 5)
+				if p.Parent == Players then
+					notify:FireClient(p, `{resolution}.`, 5)
 				end
 			end
 		end
@@ -275,7 +266,6 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): boolean
 					return
 				end
 				rescued = true
-				rescuer = player
 				helpers[player] = true
 				prompt:Destroy()
 				-- Carry them out: Fire.RESCUE_DISTANCE studs clear of the outer flames

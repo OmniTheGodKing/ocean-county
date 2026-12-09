@@ -263,8 +263,6 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	h.release(suspect)
 	jail(suspect, total, reason)
 
-	local wasWanted = typeof(suspect:GetAttribute("WantedUntil")) == "number"
-		and (suspect:GetAttribute("WantedUntil") :: number) > now()
 	suspect:SetAttribute("WantedUntil", nil)
 	DataService.addArrest(suspect, reason, total)
 	-- Close any open robbery this suspect set off
@@ -273,16 +271,15 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 		IncidentService.resolve(robbery.id, `Suspect booked by {officer.DisplayName}`)
 	end
 	DataService.addBooking(officer)
-	-- Pay once per officer/suspect pair per window, so booking a friend over and over earns nothing
-	local bonus = 0
-	if RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN) then
-		bonus = Economy.ARREST_BONUS + (if wasWanted then Economy.WANTED_ARREST_BONUS else 0)
-		DataService.addCash(officer, bonus, "arrest")
+	-- XP once per officer/suspect pair per window, so booking a friend over and over earns nothing.
+	-- No cash: emergency pay is duty time only.
+	local credited = RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN)
+	if credited then
 		ProgressionService.award(officer, Ranks.BOOKING_XP, "booking")
 	end
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)
-	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.{if bonus > 0 then ` +${bonus}` else " (no bonus: you booked them recently)"}`)
+	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.{if credited then "" else " (no XP: you booked them recently)"}`)
 	notify:FireClient(suspect, `Booked by {officer.DisplayName}: {reason}`, 5)
 	print(`[Jail] {officer.Name} booked {suspect.Name} for {total}s: {reason}`)
 end

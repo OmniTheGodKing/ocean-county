@@ -49,9 +49,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 
 ## Addendum phases (docs/Addendum v1.txt; confirmed rules vs proposals in the vault Roadmap note)
 ### Phase 1: shared foundations
-- [ ] Duty-time payroll, remove all emergency outcome pay (in progress)
+- [x] Duty-time payroll, remove all emergency outcome pay (static)
 - [x] Remove overhead WANTED tags (static)
-- [ ] Event director: per-role demand, concurrency caps, fallback auto-resolve (Council: architecture)
+- [ ] **next** Event director: roles, incident source, generators (Medical/Fire/Tow port), :director (Council done)
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
 - [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention

@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local RateLimit = require(script.Parent.RateLimit)
+local Util = require(ReplicatedStorage.Shared.Util)
 
 local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
@@ -350,48 +351,80 @@ function DataService.start()
 		end
 	end)
 
-	-- Activity: sample positions every 10s so paychecks skip AFK players
+	-- Duty payroll. Pay is for eligible duty TIME only (never for arrests, calls, fires etc.).
+	-- Eligible = on a team with a PAYCHECKS entry, has a character, not jailed, and active.
+	-- Active = moved (>4 studs between 10s samples), did something through a rate-limited remote,
+	-- or sent a client input heartbeat (DutyPing) within the activity window.
+	-- Seconds are counted server-side every TICK; one paycheck per PAYCHECK_INTERVAL seconds.
+	-- The counter follows the player across team changes (no reset, so no double pay) and is
+	-- dropped when they leave the server.
+	local TICK = 5
+	local SAMPLE_EVERY = 10
 	local lastPos: { [Player]: Vector3 } = {}
 	local lastMoved: { [Player]: number } = {}
-	task.spawn(function()
-		while true do
-			task.wait(10)
-			for _, player in Players:GetPlayers() do
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if root and root:IsA("BasePart") then
-					local before = lastPos[player]
-					if not before or (root.Position - before).Magnitude > 4 then
-						lastMoved[player] = os.clock()
-					end
-					lastPos[player] = root.Position
-				end
-			end
+	local lastPing: { [Player]: number } = {}
+	local dutySeconds: { [Player]: number } = {}
+	local idleNotified: { [Player]: boolean } = {}
+	local sinceSample = 0
+
+	local dutyPing = ReplicatedStorage.Remotes.DutyPing :: RemoteEvent
+	dutyPing.OnServerEvent:Connect(function(player: Player)
+		if RateLimit.allow(player, "DutyPing", 1, 20) then
+			lastPing[player] = os.clock()
 		end
 	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		lastPos[player] = nil
 		lastMoved[player] = nil
+		lastPing[player] = nil
+		dutySeconds[player] = nil
+		idleNotified[player] = nil
 	end)
-	local function isActive(player: Player): boolean
-		local last = math.max(lastMoved[player] or 0, RateLimit.lastAction(player))
-		return os.clock() - last <= Economy.ACTIVE_WINDOW
+
+	local function isActive(player: Player, window: number): boolean
+		local last = math.max(lastMoved[player] or 0, lastPing[player] or 0, RateLimit.lastAction(player))
+		return os.clock() - last <= window
 	end
 
 	local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 	task.spawn(function()
 		while true do
-			task.wait(Economy.PAYCHECK_INTERVAL)
-			for _, player in Players:GetPlayers() do
-				local team = player.Team
-				local id = team and team:GetAttribute("TeamId")
-				local pay = if typeof(id) == "string" then Economy.PAYCHECKS[id] else nil
-				if pay and player.Character and not player:GetAttribute("JailUntil") then
-					if isActive(player) then
-						DataService.addCash(player, pay, "paycheck")
-						notify:FireClient(player, `Paycheck: +${pay}`)
-					else
-						notify:FireClient(player, "No paycheck: you've been AFK.")
+			task.wait(TICK)
+			sinceSample += TICK
+			if sinceSample >= SAMPLE_EVERY then
+				sinceSample = 0
+				for _, player in Players:GetPlayers() do
+					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if root and root:IsA("BasePart") then
+						local before = lastPos[player]
+						if not before or (root.Position - before).Magnitude > 4 then
+							lastMoved[player] = os.clock()
+						end
+						lastPos[player] = root.Position
 					end
+				end
+			end
+
+			for _, player in Players:GetPlayers() do
+				local id = Util.teamIdOf(player)
+				local pay = if id then Economy.PAYCHECKS[id] else nil
+				if not pay or not player.Character or player:GetAttribute("JailUntil") then
+					continue -- not on duty (or jailed): no time, and idle state is left alone
+				end
+				local window = if id == "Civilian" then Economy.ACTIVE_WINDOW else Economy.DUTY_ACTIVE_WINDOW
+				if isActive(player, window) then
+					idleNotified[player] = nil
+					local total = (dutySeconds[player] or 0) + TICK
+					if total >= Economy.PAYCHECK_INTERVAL then
+						total -= Economy.PAYCHECK_INTERVAL
+						DataService.addCash(player, pay, "paycheck")
+						notify:FireClient(player, `Paycheck +${pay} (duty pay)`)
+					end
+					dutySeconds[player] = total
+				elseif not idleNotified[player] then
+					idleNotified[player] = true
+					notify:FireClient(player, "You're idle. Duty pay is paused.")
 				end
 			end
 		end

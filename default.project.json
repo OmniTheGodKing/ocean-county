@@ -31,7 +31,8 @@
         "TrafficStop": { "$className": "RemoteEvent" },
         "VehicleTag": { "$className": "RemoteEvent" },
         "BodyCam": { "$className": "RemoteEvent" },
-        "Report": { "$className": "RemoteEvent" }
+        "Report": { "$className": "RemoteEvent" },
+        "DutyPing": { "$className": "RemoteEvent" }
       }
     },
 

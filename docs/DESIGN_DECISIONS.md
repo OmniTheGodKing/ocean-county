@@ -16,3 +16,7 @@ Claude's calls under the autonomy directive, plus deviations from the blueprint.
 | 2026-12-08 | Incident XP only if on scene (status or within 150 studs) | Stops clicking Respond on everything from spawn to farm XP | No |
 | 2026-12-08 | Academy is a quiz, not a staff session | Blueprint 10.5: basic gameplay must work without scheduled sessions; staff field training can come later for specialties | No |
 | 2026-12-08 | StyLua installed but not enforced | Reformatting every file now would bury real diffs | No |
+| 2026-12-08 | Emergency pay is duty time only (addendum 5, owner confirmed): removed arrest/wanted bonuses, call pay, revive, medical and fire cash. $400 per 300s of eligible duty, time carries across agency switches | Owner decision; patrol pays the same as busy shifts, nothing to farm | No (confirmed by owner) |
+| 2026-12-08 | Duty activity = movement, any remote action, or a client input ping within 10 min (5 min for Civilian) | Stationary duty must not be punished (addendum 5). A client ping can be faked, but so can any AFK macro; moderation money logs cover abuse | No |
+| 2026-12-08 | Event director: central scheduler with registered generators, staged. First a behaviour-preserving port of Medical/Fire/Tow timers, a shared role resolver, incident source field, admin :director readout. Composite events and contracts later | Owner wants it early; port is safe without runtime tests, composites aren't | Yes |
+| 2026-12-08 | Overhead WANTED tags removed (addendum 6) | Owner decision; information-driven policing | No (confirmed by owner) |

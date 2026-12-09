@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-08
+- Emergency services are now paid for time on duty only: no more arrest, call, revive or fire bonuses. Standing at a post still counts as long as you're playing.
+- No more WANTED tags floating over players.
 - Money sinks: personal cars use fuel, refill for $50 at the gas pumps. Hard crashes damage your car: limp mode, or wrecked. Repairs are $100 or $300 at the Repair Bay. Recover a stuck car for $150 (free for agency cars). Agency and job vehicles skip fuel.
 - Moderation: Report button on players (pick a category, add a note). Reports go to admins with a damage snapshot. Admins get damage and money logs, plus flags for unprovoked downs and money spikes. Nothing is punished automatically. Admin `:reports`, `:dmg`, `:flags`, `:money`.
 - Economy pass: every agency paid $400, smaller arrest bonus, $100 for clearing a real call, money log shows where cash comes from.

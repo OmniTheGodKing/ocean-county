@@ -13,9 +13,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
-local Economy = require(ReplicatedStorage.Shared.Economy)
 local IncidentService = require(script.Parent.IncidentService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -128,9 +126,8 @@ local function payMedics(case: Case, label: string)
 			-- Count them on the incident so XP is awarded on resolve
 			IncidentService.assign(medic, case.incidentId)
 			IncidentService.setStatus(medic, "onscene")
-			if incident and IncidentService.claimReward(case.incidentId, medic) then
-				DataService.addCash(medic, Economy.MEDICAL_REWARD, "medical")
-				notify:FireClient(medic, `{label} +${Economy.MEDICAL_REWARD}`, 4)
+			if incident then
+				notify:FireClient(medic, `{label}.`, 4)
 			end
 		end
 	end

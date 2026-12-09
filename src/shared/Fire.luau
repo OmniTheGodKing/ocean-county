@@ -1,5 +1,5 @@
 --!strict
--- Fire categories (blueprint 10.8). Pay is per firefighter who worked the fire.
+-- Fire categories (blueprint 10.8). No cash per fire: firefighters are paid for duty time only.
 
 export type Category = {
 	id: string,
@@ -10,7 +10,6 @@ export type Category = {
 	needsEngine: boolean, -- big flames need an OCFD_Engine nearby
 	rescueChance: number, -- 0..1
 	priority: number, -- 1 emergency, 2 urgent, 3 routine
-	reward: number, -- per firefighter
 	weight: number, -- random roll weight
 	radius: number, -- how far flames sit from the fire's centre
 	flameSize: number, -- Fire.Size for a normal flame
@@ -25,7 +24,6 @@ local Fire = {
 	SPREAD_INTERVAL = 20, -- seconds between spread checks
 	SPREAD_EXTRA = 3, -- a spreading fire never adds more than this many flames past its max
 	SPREAD_RADIUS = 12,
-	RESCUE_REWARD = 150, -- extra, for whoever carries the victim out
 	RESCUE_DISTANCE = 20, -- studs from the fire's flames the victim is moved to
 	RESCUE_HOLD = 4,
 	INTERVAL = 480, -- seconds between generated fires while firefighters are on duty
@@ -33,22 +31,22 @@ local Fire = {
 	categories = {
 		{
 			id = "brush", name = "Brush", flamesMin = 4, flamesMax = 6, spread = true, needsEngine = false,
-			rescueChance = 0, priority = 2, reward = 180, weight = 35, radius = 9,
+			rescueChance = 0, priority = 2, weight = 35, radius = 9,
 			flameSize = 9, smokeColor = Color3.fromRGB(150, 150, 140), smokeOpacity = 0.25,
 		},
 		{
 			id = "vehicle", name = "Vehicle", flamesMin = 2, flamesMax = 3, spread = false, needsEngine = false,
-			rescueChance = 0, priority = 2, reward = 170, weight = 25, radius = 5,
+			rescueChance = 0, priority = 2, weight = 25, radius = 5,
 			flameSize = 10, smokeColor = Color3.fromRGB(30, 30, 30), smokeOpacity = 0.6, prop = "car",
 		},
 		{
 			id = "structure", name = "Structure", flamesMin = 6, flamesMax = 9, spread = true, needsEngine = true,
-			rescueChance = 0.6, priority = 1, reward = 260, weight = 20, radius = 10,
+			rescueChance = 0.6, priority = 1, weight = 20, radius = 10,
 			flameSize = 14, smokeColor = Color3.fromRGB(45, 45, 45), smokeOpacity = 0.7,
 		},
 		{
 			id = "dumpster", name = "Dumpster", flamesMin = 1, flamesMax = 2, spread = false, needsEngine = false,
-			rescueChance = 0, priority = 3, reward = 120, weight = 20, radius = 3,
+			rescueChance = 0, priority = 3, weight = 20, radius = 3,
 			flameSize = 7, smokeColor = Color3.fromRGB(70, 70, 70), smokeOpacity = 0.4,
 		},
 	} :: { Category },

@@ -13,7 +13,6 @@ local DispatchService = require(script.Parent.DispatchService)
 local IncidentService = require(script.Parent.IncidentService)
 local ModerationService = require(script.Parent.ModerationService)
 local Crime = require(ReplicatedStorage.Shared.Crime)
-local Economy = require(ReplicatedStorage.Shared.Economy)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -22,7 +21,6 @@ local DAMAGE = 22
 local RANGE = 250
 local FIRE_DELAY = 0.3
 local BLEED_OUT = 90 -- blueprint 10.7
-local REVIVE_PAY = 150
 local GUN_PRICE = 1200
 
 local remotes = ReplicatedStorage.Remotes
@@ -106,12 +104,7 @@ local function down(victim: Player, humanoid: Humanoid)
 				IncidentService.setStatus(medic, "onscene")
 				IncidentService.resolve(call.id, `Revived by {medic.DisplayName}`)
 			end
-			if RateLimit.pair(`revive:{medic.UserId}:{victim.UserId}`, Economy.REVIVE_PAIR_COOLDOWN) then
-				DataService.addCash(medic, REVIVE_PAY, "revive")
-				notify:FireClient(medic, `Revived {victim.DisplayName}. +${REVIVE_PAY}`)
-			else
-				notify:FireClient(medic, `Revived {victim.DisplayName}. (No pay: you revived them recently.)`)
-			end
+			notify:FireClient(medic, `Revived {victim.DisplayName}.`)
 			notify:FireClient(victim, `{medic.DisplayName} got you back up.`)
 		end)
 	end
