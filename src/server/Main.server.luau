@@ -18,6 +18,7 @@ local MapBuilder = require(script.Parent.MapBuilder)
 local TeamService = require(script.Parent.TeamService)
 local VehicleService = require(script.Parent.VehicleService)
 local WeaponService = require(script.Parent.WeaponService)
+local WeatherService = require(script.Parent.WeatherService)
 
 local function start(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -27,6 +28,7 @@ local function start(name: string, fn: () -> ())
 end
 
 start("MapBuilder", MapBuilder.start)
+start("WeatherService", WeatherService.start)
 start("DataService", DataService.start)
 start("CuffService", CuffService.start)
 start("JailService", function()

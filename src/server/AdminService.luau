@@ -9,6 +9,7 @@
 --   :unwant name              :fire (start a fire)     :announce message
 --   :rank name Rank Name      :xp name amount          :cert name academy
 --   :log (last 10 admin actions on this server)
+--   :weather kind             :time hour
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -21,6 +22,7 @@ local DataService = require(script.Parent.DataService)
 local FireService = require(script.Parent.FireService)
 local JailService = require(script.Parent.JailService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local WeatherService = require(script.Parent.WeatherService)
 
 local ADMINS: { number } = {
 	-- Add Roblox user ids here, e.g. 12345678,
@@ -219,6 +221,18 @@ local function run(admin: Player, message: string)
 		if typeof(teamId) == "string" and args[2] then
 			ProgressionService.grantCert(t, teamId, string.lower(args[2]))
 			notify:FireClient(admin, `Gave {t.DisplayName} the {string.lower(args[2])} cert for {teamId}.`)
+		end
+	elseif command == "weather" then
+		-- :weather clear | cloudy | light_rain | heavy_rain | fog
+		local kind = string.lower(args[1] or "")
+		WeatherService.set(kind :: any)
+		notify:FireClient(admin, if workspace:GetAttribute("Weather") == kind then `Weather: {kind}.` else "Use clear, cloudy, light_rain, heavy_rain or fog.")
+	elseif command == "time" then
+		-- :time 21  (hour of day, 0-23)
+		local hour = tonumber(args[1])
+		if hour then
+			WeatherService.setHour(hour)
+			notify:FireClient(admin, `Clock set to {hour}:00.`)
 		end
 	elseif command == "fire" then
 		local ok = FireService.startFire(nil)

@@ -14,7 +14,6 @@
 --   BusStop, Dealership, FireSpot. Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -449,19 +448,8 @@ local function buildTrees()
 	end
 end
 
-local function dayNightCycle()
-	-- One full day every 24 minutes
-	Lighting.ClockTime = 9
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			Lighting.ClockTime = (Lighting.ClockTime + 1 / 60) % 24 -- 1 game minute per second
-		end
-	end)
-end
-
 function MapBuilder.start()
-	dayNightCycle()
+	-- (Day/night and weather moved to WeatherService)
 	if workspace:FindFirstChild("Map") then
 		return
 	end
