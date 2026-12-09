@@ -12,6 +12,7 @@ local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+local SirenConfig = require(ReplicatedStorage.Shared.Siren)
 local Customization = require(ReplicatedStorage.Shared.Customization)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Registration = require(ReplicatedStorage.Shared.Registration)
@@ -177,6 +178,16 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 		end
 	end
 
+	-- Horn: every car has one; emergency vehicles get the louder air horn. SoundIds live in
+	-- Siren.luau and are empty until a vetted asset is pasted in (silent, but controls still work).
+	local horn = Instance.new("Sound")
+	horn.Name = "Horn"
+	horn.SoundId = if config.lightbar then SirenConfig.AIR_HORN_SOUND else SirenConfig.HORN_SOUND
+	horn.Looped = true
+	horn.RollOffMaxDistance = if config.lightbar then 500 else 300
+	horn.Volume = if config.lightbar then SirenConfig.AIR_HORN_VOLUME else SirenConfig.HORN_VOLUME
+	horn.Parent = chassis
+
 	-- Plate
 	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12), Color3.new(1, 1, 1))
 	bodyPart(plate, false)
@@ -291,6 +302,9 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	model:SetAttribute("Police", config.lightbar)
 	model:SetAttribute("Lights", false)
 	model:SetAttribute("Siren", false)
+	if config.lightbar then
+		model:SetAttribute("SirenTone", SirenConfig.DEFAULT_TONE) -- audible anyway, fine to replicate
+	end
 	if Vehicles.usesCare(config) then
 		-- VehicleCareService drains Fuel, applies crash damage and sets Limp / Disabled;
 		-- VehicleController reads Limp / Disabled to slow or stop the car.
@@ -724,7 +738,125 @@ local function recoverVehicle(player: Player)
 	notify:FireClient(player, `Vehicle recovered to the nearest pad. -${price}`)
 end
 
+-- The vehicle this player is driving right now (nil if not in a driver seat)
+local function drivenVehicle(player: Player): Model?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if not seat or not seat:IsA("VehicleSeat") then
+		return nil
+	end
+	local model = seat.Parent
+	if model and model:IsA("Model") and CollectionService:HasTag(model, "OCVehicle") then
+		return model
+	end
+	return nil
+end
+
+-- Horn: only checks are "you drive it" and a short gap between starts. No gating on violations,
+-- suspect state or flags (owner rule). Held = plays; release or SirenConfig.HORN_MAX_HOLD stops it.
+local hornHolder: { [Model]: { player: Player, token: number } } = setmetatable({}, { __mode = "k" }) :: any
+local hornLastStart: { [Player]: number } = {}
+local hornToken = 0
+
+local function stopHorn(model: Model, player: Player?)
+	local holder = hornHolder[model]
+	if not holder or (player ~= nil and holder.player ~= player) then
+		return
+	end
+	hornHolder[model] = nil
+	local horn = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Horn")
+	if horn and horn:IsA("Sound") then
+		horn:Stop()
+	end
+end
+
+local function handleHorn(player: Player, down: unknown)
+	if typeof(down) ~= "boolean" then
+		return
+	end
+	if not down then
+		-- Release: stop whatever horn this player is holding (they may have already left the seat)
+		for model, holder in hornHolder do
+			if holder.player == player then
+				stopHorn(model, player)
+			end
+		end
+		return
+	end
+	local model = drivenVehicle(player)
+	if not model then
+		return
+	end
+	local now = os.clock()
+	if now - (hornLastStart[player] or 0) < SirenConfig.HORN_MIN_GAP then
+		return
+	end
+	hornLastStart[player] = now
+	local horn = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Horn")
+	if not horn or not horn:IsA("Sound") then
+		return
+	end
+	hornToken += 1
+	local token = hornToken
+	hornHolder[model] = { player = player, token = token }
+	horn:Play()
+	task.delay(SirenConfig.HORN_MAX_HOLD, function()
+		local holder = hornHolder[model]
+		if holder and holder.token == token then
+			stopHorn(model, nil)
+		end
+	end)
+end
+
+-- Sets (or cycles) the siren tone. Works with the siren on or off; a playing siren keeps playing.
+local function handleTone(player: Player, requested: unknown)
+	local model = drivenVehicle(player)
+	if not model or model:GetAttribute("Police") ~= true then
+		return
+	end
+	local available = SirenConfig.tonesFor(tostring(model:GetAttribute("VehicleId")))
+	local current = model:GetAttribute("SirenTone")
+	local pick: SirenConfig.Tone? = nil
+	if typeof(requested) == "string" then
+		pick = SirenConfig.toneById[requested]
+		if pick and not table.find(available, pick) then
+			return
+		end
+	else
+		local index = 0
+		for i, t in available do
+			if t.id == current then
+				index = i
+			end
+		end
+		pick = available[index % #available + 1]
+	end
+	if not pick then
+		return
+	end
+	model:SetAttribute("SirenTone", pick.id)
+	local siren = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Siren")
+	if siren and siren:IsA("Sound") then
+		if pick.soundId ~= "" and siren.SoundId ~= pick.soundId then
+			siren.SoundId = pick.soundId -- per-tone sample: restarts, but only when one is configured
+		end
+		siren.PlaybackSpeed = SirenConfig.speedAt(pick, 0)
+	end
+end
+
 local function onVehicleAction(player: Player, action: unknown, arg: unknown)
+	if action == "horn" then
+		if RateLimit.allow(player, "VehicleHorn", 8) then
+			handleHorn(player, arg)
+		end
+		return
+	elseif action == "tone" then
+		if RateLimit.allow(player, "VehicleTone", 6) then
+			handleTone(player, arg)
+		end
+		return
+	end
 	if not RateLimit.allow(player, "VehicleAction", 5) then
 		return
 	end
@@ -894,6 +1026,7 @@ function VehicleService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		despawn(player)
 		condition[player] = nil
+		hornLastStart[player] = nil
 	end)
 	local function onPlayerAdded(player: Player)
 		player:GetPropertyChangedSignal("Team"):Connect(function()

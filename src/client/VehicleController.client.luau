@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local UI = require(script.Parent:WaitForChild("UI"))
 local Vehicles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicles"))
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
+local Siren = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Siren"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
@@ -55,7 +56,8 @@ hint.TextColor3 = UI.MUTED
 hint.Font = Enum.Font.Gotham
 hint.TextSize = 14
 hint.TextXAlignment = Enum.TextXAlignment.Right
-hint.Text = "L lights   H siren"
+hint.Size = UDim2.fromOffset(260, 22)
+hint.Text = "L lights  H siren  Q tone  X horn"
 hint.Visible = false
 hint.Parent = gui
 
@@ -85,6 +87,36 @@ local function carButton(text: string, action: string): TextButton
 end
 local lightsButton = carButton("Lights", "lights")
 local sirenButton = carButton("Siren", "siren")
+local toneButton = carButton("Tone", "tone")
+
+-- Horn works in any car you drive: hold the button (or X). Tap or hold; release stops it.
+local hornDown = false
+local function setHorn(down: boolean)
+	if down == hornDown then
+		return
+	end
+	if down then
+		local _, car = currentCar()
+		if not car then
+			return
+		end
+	end
+	hornDown = down
+	vehicleAction:FireServer("horn", down)
+end
+local hornButton = carButton("Horn", "horn")
+hornButton.Text = "Horn (X)"
+hornButton.Size = UDim2.fromOffset(78, 44)
+hornButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		setHorn(true)
+	end
+end)
+hornButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		setHorn(false)
+	end
+end)
 
 -- Fuel bar and health line (only for cars with Fuel / Health attributes)
 local care = Instance.new("Frame")
@@ -130,21 +162,31 @@ healthText.Parent = care
 
 -- Desktop keeps the corner stack. On a phone it moves up so the jump button (bottom right) stays
 -- clear, and the lights / siren buttons sit in a row to the left of the speedometer.
+-- Button row, right to left: siren, lights, tone, horn (police cars); just the horn in other cars.
+local dashPolice = false
 local function layoutDash()
+	local right, bottom, speedoWidth
 	if UI.isCompact() then
-		local bottom = -130
+		bottom = -130
+		right = -16
+		speedoWidth = 150
 		speedo.Size = UDim2.fromOffset(150, 52)
-		speedo.Position = UDim2.new(1, -16, 1, bottom)
-		sirenButton.Position = UDim2.new(1, -16 - 150 - 6, 1, bottom)
-		lightsButton.Position = UDim2.new(1, -16 - 150 - 6 - 64 - 6, 1, bottom)
+		speedo.Position = UDim2.new(1, right, 1, bottom)
 		care.Position = UDim2.new(1, -16, 1, bottom - 52 - 6)
 		hint.Visible = false
 	else
+		bottom = -20
+		right = -20
+		speedoWidth = 170
 		speedo.Size = UDim2.fromOffset(170, 56)
-		speedo.Position = UDim2.new(1, -20, 1, -20)
-		sirenButton.Position = UDim2.new(1, -20 - 170 - 6, 1, -20)
-		lightsButton.Position = UDim2.new(1, -20 - 170 - 6 - 64 - 6, 1, -20)
+		speedo.Position = UDim2.new(1, right, 1, bottom)
 		care.Position = UDim2.new(1, -20, 1, -106)
+	end
+	local x = right - speedoWidth - 6
+	local order: { TextButton } = if dashPolice then { sirenButton, lightsButton, toneButton, hornButton } else { hornButton }
+	for _, b in order do
+		b.Position = UDim2.new(1, x, 1, bottom)
+		x -= b.Size.X.Offset + 6
 	end
 end
 layoutDash()
@@ -273,6 +315,15 @@ RunService.Heartbeat:Connect(function()
 		hint.Visible = police and not UI.isCompact()
 		lightsButton.Visible = police
 		sirenButton.Visible = police
+		toneButton.Visible = police
+		hornButton.Visible = true
+		if police ~= dashPolice then
+			dashPolice = police
+			layoutDash()
+		end
+		local toneDef = Siren.toneById[tostring(car:GetAttribute("SirenTone"))]
+		toneButton.Text = if toneDef then toneDef.name else "Tone"
+		hornButton.BackgroundColor3 = if hornDown then UI.ACCENT else UI.DARK
 		lightsButton.BackgroundColor3 = if car:GetAttribute("Lights") == true then UI.ACCENT else UI.DARK
 		sirenButton.BackgroundColor3 = if car:GetAttribute("Siren") == true then UI.ACCENT else UI.DARK
 		updateCare(car)
@@ -281,6 +332,12 @@ RunService.Heartbeat:Connect(function()
 		hint.Visible = false
 		lightsButton.Visible = false
 		sirenButton.Visible = false
+		toneButton.Visible = false
+		hornButton.Visible = false
+		if hornDown then
+			hornDown = false
+			vehicleAction:FireServer("horn", false)
+		end
 		care.Visible = false
 	end
 end)
@@ -306,6 +363,22 @@ task.spawn(function()
 			end
 		end
 		task.wait(0.3)
+	end
+end)
+
+-- Siren tones: the server sets SirenTone and plays the sound; each client sweeps the pitch locally
+-- so a wail or yelp doesn't need constant property replication.
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	for _, car in CollectionService:GetTagged("OCVehicle") do
+		if car:GetAttribute("Siren") == true then
+			local tone = Siren.toneById[tostring(car:GetAttribute("SirenTone"))]
+			local chassis = car:IsA("Model") and car.PrimaryPart
+			local sound = chassis and chassis:FindFirstChild("Siren")
+			if tone and sound and sound:IsA("Sound") then
+				sound.PlaybackSpeed = Siren.speedAt(tone, now)
+			end
+		end
 	end
 end)
 
@@ -454,6 +527,19 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if car and car:GetAttribute("Police") then
 			vehicleAction:FireServer(if input.KeyCode == Enum.KeyCode.L then "lights" else "siren")
 		end
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		local _, car = currentCar()
+		if car and car:GetAttribute("Police") then
+			vehicleAction:FireServer("tone")
+		end
+	elseif input.KeyCode == Enum.KeyCode.X then
+		setHorn(true)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.X then
+		setHorn(false)
 	end
 end)
 

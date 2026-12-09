@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-09
+- Siren tones (Q: wail, yelp, phaser, hi-lo for fire and EMS) and a horn for every car (hold X). Silent until sound files are picked.
 - Speed cameras on the highways mail tickets to the car's owner. Officers who see you speeding can pull you over and write a ticket.
 - Officers can signal any car to pull over. If they had no reason, you're free to drive off with no consequences.
 - Every car you own now has its own permanent plate and registration. Unpaid camera fines can flag or suspend it. Pay fines from the V menu.

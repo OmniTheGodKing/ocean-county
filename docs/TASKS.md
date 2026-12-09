@@ -67,7 +67,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
 - [ ] ID interaction (voluntary vs compulsory), detention validation
 - [x] Traffic: observed speeding grants, cameras mail fines to owner, ALPR ping, suspended-registration charge; K signals freely, enforcement only on grounded stops (static)
-- [ ] **next** Siren tones + horn (always manual); ID interaction (voluntary vs compulsory) and cuff grounds (cuffing stays free, MDT/enforcement need grounds)
+- [x] Siren tones (Q) + horn (hold X), always manual (static; silent until Kendrick picks audio IDs)
+- [ ] **next** ID interaction (voluntary vs compulsory) and cuff grounds (cuffing stays free, MDT/enforcement need grounds)
 ### Phase 3: civilian services
 - [ ] Tow contract queue (player requests, police impounds, NPC fallback); mechanic repair orders; impound release
 - [ ] Civilian phone (bank, mail, fines, vehicles, jobs, requests, 911)
