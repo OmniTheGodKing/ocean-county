@@ -38,7 +38,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] Vehicle customization, fuel, repairs
 - [x] NPC medical calls, 90s downed window (static, ebdf82f)
 - [ ] Fire categories + rescue
-- [ ] Body cam
+- [x] Body cam (static)
 - [x] Weather + day/night (static, 1cd82f9)
 - [ ] Mobile UI pass
 - [ ] Moderation reports + logs

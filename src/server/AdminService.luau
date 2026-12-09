@@ -10,6 +10,7 @@
 --   :rank name Rank Name      :xp name amount          :cert name academy
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
+--   :bodycam [name]           (last 10 body cam events for them, or overall)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -18,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Teams = game:GetService("Teams")
 
+local BodyCamService = require(script.Parent.BodyCamService)
 local DataService = require(script.Parent.DataService)
 local FireService = require(script.Parent.FireService)
 local JailService = require(script.Parent.JailService)
@@ -165,6 +167,20 @@ local function run(admin: Player, message: string)
 		for i = from, #recentLog do
 			local e = recentLog[i]
 			notify:FireClient(admin, `{os.date("!%H:%M", e.t)} {e.admin}: {e.text}`, 8)
+		end
+	elseif command == "bodycam" then
+		if args[1] and not target then
+			notify:FireClient(admin, `No player matches "{args[1]}".`)
+			return
+		end
+		local entries = BodyCamService.recent(if target then target.UserId else nil, 10)
+		if #entries == 0 then
+			notify:FireClient(admin, "No body cam events yet.")
+		end
+		for _, e in entries do
+			local ref = if e.incident then ` [{e.incident}]` else ""
+			local reason = if e.reason then ` {e.reason}` else ""
+			notify:FireClient(admin, `{os.date("!%H:%M", e.t)} {e.name} {e.event}{ref}{reason}`, 8)
 		end
 	elseif command == "tp" and need() then
 		local a, b = rootOf(admin), rootOf(target :: Player)
