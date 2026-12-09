@@ -5,6 +5,12 @@
 --
 --   Client -> server:  TrafficStop:FireServer("start", reason) / ("resolve", "warning"|"citation"|"assist"|"close")
 --   Server -> client:  TrafficStop:FireClient(p, "state", { ref, role, other, plate, reason }) or ("state", nil)
+-- K only SIGNALS a pull-over, always, at the officer's discretion (nearest civilian driver). Whether the stop is
+-- GROUNDED is decided here on the server: an observed-violation grant ("traffic_stop", 120s) or a suspended /
+-- wanted vehicle. Ungrounded stops are voluntary contact: warn/assist/close only, no compulsory ID, no citation
+-- ("No grounds for enforcement on this stop."), and driving off is not a crime. The driver never sees the grounds.
+-- Tickets written during a stop go on the driver's personal record (CrimeService), never on the car (cameras
+-- are separate, see TrafficService).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -18,6 +24,7 @@ local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
+local VehicleRecords = require(script.Parent.VehicleRecords)
 
 local START_RANGE = 80 -- vehicle must be this close to the officer
 local FLEE_DISTANCE = 300
@@ -41,6 +48,8 @@ type Stop = {
 	incidentId: number,
 	ref: string,
 	reason: string,
+	grounded: boolean, -- server-side only; enforcement (citation, compulsory ID, flee penalty) needs it
+	groundsReason: string, -- shown to the officer only
 	started: number,
 	citations: { string },
 	farSince: number?, -- when the driver first got beyond FLEE_DISTANCE (continuous)
@@ -65,6 +74,7 @@ local function sendState(stop: Stop, clear: boolean)
 				trafficStop:FireClient(p, "state", nil)
 			else
 				trafficStop:FireClient(p, "state", {
+					grounds = if p == stop.officer then stop.groundsReason else nil, -- officer's own view only
 					ref = stop.ref,
 					role = if p == stop.officer then "officer" else "driver",
 					other = if p == stop.officer then stop.driver.DisplayName else stop.officer.DisplayName,
@@ -83,6 +93,19 @@ local function driverOf(vehicle: Model): Player?
 	return if character then Players:GetPlayerFromCharacter(character) else nil
 end
 
+-- Why this stop is legally grounded (Addendum v1 s7), or nil for a voluntary contact. Server-side only;
+-- the text goes to the officer, never the driver.
+local function groundsFor(officer: Player, vehicle: Model, driver: Player): string?
+	if Authorization.has(officer, driver, "traffic_stop") then
+		return "observed speeding"
+	end
+	if VehicleRecords.isWantedVehicle(vehicle) then
+		return "suspended registration"
+	end
+	return nil
+end
+
+-- Nearest civilian driver in range. Signaling a pull-over is always at the officer's discretion.
 local function findTarget(officer: Player): (Model?, Player?)
 	local root = Util.rootOf(officer)
 	if not root then
@@ -152,6 +175,8 @@ local function onStart(officer: Player, rawReason: unknown)
 		notify:FireClient(officer, "No driver to stop nearby. Get behind a civilian car.")
 		return
 	end
+	local groundsReason = groundsFor(officer, vehicle, driver)
+	local grounded = groundsReason ~= nil
 	local plate = vehicle:GetAttribute("Plate")
 	local plateText = if typeof(plate) == "string" and plate ~= "" then plate else "NO PLATE"
 
@@ -176,15 +201,24 @@ local function onStart(officer: Player, rawReason: unknown)
 		incidentId = incident.id,
 		ref = incident.ref,
 		reason = reason,
+		grounded = grounded,
+		groundsReason = groundsReason or "voluntary contact",
 		started = now(),
 		citations = {},
 		farSince = nil,
 	}
 	stops[officer] = stop
 	byDriver[driver] = stop
-	Authorization.grant(officer, driver, "identity", "traffic_stop", nil) -- until the stop ends
-	notify:FireClient(driver, `Pull over. {officer.DisplayName} is stopping you.`, 5)
-	notify:FireClient(officer, `Stopped {driver.DisplayName} ({plateText}). Write a ticket with T, then pick a resolution.`, 5)
+	if grounded then
+		Authorization.grant(officer, driver, "identity", "traffic_stop", nil) -- until the stop ends
+		Authorization.revoke(officer, driver, "traffic_stop", "observed_speeding") -- the stop now holds the grounds
+	end
+	notify:FireClient(driver, `Officer {officer.DisplayName} is signaling you to pull over.`, 5)
+	if grounded then
+		notify:FireClient(officer, `Stopped {driver.DisplayName} ({plateText}). Grounds: {stop.groundsReason}. Write a ticket with T, then pick a resolution.`, 5)
+	else
+		notify:FireClient(officer, `Signaled {driver.DisplayName} ({plateText}). No grounds: voluntary contact. Warn, assist or close only.`, 5)
+	end
 	sendState(stop, false)
 end
 
@@ -197,12 +231,16 @@ local function onResolve(officer: Player, kind: unknown)
 	if not info then
 		return
 	end
+	if kind == "citation" and not stop.grounded then
+		notify:FireClient(officer, "No grounds for enforcement on this stop.")
+		return
+	end
 	if kind == "citation" and #stop.citations == 0 then
 		notify:FireClient(officer, "Write a ticket first (T).")
 		return
 	end
 	local driver = stop.driver
-	finish(stop, info.resolution, false, true)
+	finish(stop, info.resolution, false, stop.grounded) -- voluntary contacts leave no record on the driver
 	ProgressionService.recordStat(officer, nil, "traffic_stops") -- service stat only
 	notify:FireClient(officer, `Stop {stop.ref} closed: {info.label}.`)
 	if driver.Parent == Players then
@@ -219,7 +257,7 @@ local function checkStop(stop: Stop)
 		return
 	end
 	if now() - stop.started > MAX_STOP_SECONDS then
-		finish(stop, "Closure", false, true)
+		finish(stop, "Closure", false, stop.grounded)
 		notify:FireClient(officer, `Stop {stop.ref} timed out.`)
 		notify:FireClient(driver, `Traffic stop {stop.ref} ended.`)
 		return
@@ -230,10 +268,16 @@ local function checkStop(stop: Stop)
 		if not since then
 			stop.farSince = now()
 		elseif now() - since >= FLEE_SECONDS then
-			CrimeService.makeWanted(driver, "Failure to stop", 1)
-			finish(stop, "Fled", false, true)
-			notify:FireClient(officer, `{driver.DisplayName} fled the stop.`)
-			notify:FireClient(driver, "You fled a traffic stop. You're wanted.")
+			if stop.grounded then
+				CrimeService.makeWanted(driver, "Failure to stop", 1)
+				finish(stop, "Fled", false, true)
+				notify:FireClient(officer, `{driver.DisplayName} fled the stop.`)
+				notify:FireClient(driver, "You fled a traffic stop. You're wanted.")
+			else
+				-- Voluntary contact: leaving is allowed, no wanted level, no charge, no record
+				finish(stop, "Voluntary contact ended", true, false)
+				notify:FireClient(officer, "Driver left (voluntary contact).")
+			end
 		end
 	else
 		stop.farSince = nil
@@ -250,6 +294,14 @@ function TrafficStopService.start()
 		elseif action == "resolve" then
 			onResolve(player, arg)
 		end
+	end)
+
+	CrimeService.setCiteGate(function(officer, target)
+		local stop = stops[officer]
+		if stop and stop.driver == target and not stop.grounded then
+			return "No grounds for enforcement on this stop."
+		end
+		return nil
 	end)
 
 	CrimeService.onCited(function(officer, target, citationId, _violation)

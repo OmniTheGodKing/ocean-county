@@ -9,6 +9,7 @@
 --   pay(player, vehicleId, index)    -> boolean, amount           (one mailed citation, takes cash)
 --   payAll(player)                   -> boolean, amount           (all-or-nothing)
 --   registrationStatus(record)       -> "valid" | "flagged" | "suspended"
+--   isWantedVehicle(model)           -> boolean                   (suspended registration; server-only flag)
 --   onRegistrationChanged(fn)        fn(owner, record, oldStatus, newStatus)
 -- Registration comes from OUTSTANDING mailed citations (thresholds in Shared.Registration), so paying clears it.
 -- Owners see their own cars through PrivateStatus "vehicles" and pay through the PayFines remote.
@@ -40,6 +41,13 @@ end
 
 function VehicleRecords.registrationStatus(record: DataService.VehicleRecord): string
 	return Registration.status(record.unpaidCamera)
+end
+
+-- Vehicle-based wanted flag (suspended registration). Server-only, never replicated; police learn it
+-- through MDT plate lookups and the ALPR ping. Separate from personal warrants.
+function VehicleRecords.isWantedVehicle(model: Model): boolean
+	local record = VehicleRecords.recordOf(model)
+	return record ~= nil and record.registration == "suspended"
 end
 
 local function owedOn(record: DataService.VehicleRecord): number

@@ -8,6 +8,8 @@ export type Charge = {
 }
 
 local list: { Charge } = {
+	-- Server-validated: only valid if the cuffed person drove a suspended-registration car in the last 5 min
+	{ id = "SuspendedReg", name = "Driving with suspended registration", seconds = 45 },
 	{ id = "Trespassing", name = "Trespassing", seconds = 60 },
 	{ id = "Reckless", name = "Reckless driving", seconds = 60 },
 	{ id = "Larceny", name = "Larceny (theft)", seconds = 90 },

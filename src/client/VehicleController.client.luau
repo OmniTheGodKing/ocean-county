@@ -25,7 +25,7 @@ local REVERSE_SPEED = 30
 local DRIVE_TORQUE = 4000
 local BRAKE_TORQUE = 9000
 local COAST_TORQUE = 250
-local MPH = 0.6 -- studs/s to mph, roughly
+local MPH = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Traffic")).MPH_PER_STUD -- studs/s to mph
 local LIMP_SPEED_MULT = 0.45 -- top speed multiplier while the car is in limp mode (Health < 35)
 local LOW_FUEL = 15
 

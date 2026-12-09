@@ -214,10 +214,23 @@ function CrimeService.onCited(fn: (Player, Player, string, string) -> ())
 	table.insert(citedCallbacks, fn)
 end
 
+-- TrafficStopService installs this: returns a refusal text when the officer is in an ungrounded
+-- (voluntary) stop with that target, so no ticket can be written there.
+local citeGate: ((Player, Player) -> string?)? = nil
+function CrimeService.setCiteGate(fn: (Player, Player) -> string?)
+	citeGate = fn
+end
+
 local function cite(officer: Player, target: Player, violationId: string)
 	local violation = Charges.citationById[violationId]
 	local a, b = rootOf(officer), rootOf(target)
 	if not violation or not a or not b or target == officer or isLaw(target) then
+		return
+	end
+	local gate = citeGate
+	local refusal = if gate then gate(officer, target) else nil
+	if refusal then
+		notify:FireClient(officer, refusal)
 		return
 	end
 	if (a.Position - b.Position).Magnitude > CITATION_RANGE then

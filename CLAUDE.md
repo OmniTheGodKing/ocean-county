@@ -23,6 +23,7 @@ Roblox police/civilian roleplay game. Kendrick is owner and creative director; C
 - Emergency services are paid for active duty time only. Never add cash for arrests, calls, tickets, treatments, fires or other outcomes.
 - No overhead WANTED markers. Never replicate hidden suspect/warrant state to other clients (player attributes replicate to everyone). Lookups only return what the officer could legitimately know.
 - Civilians can refuse ID unless the server has real grounds (stop or incident-linked detention). Clients can't assign suspicion.
+- Player freedom first: never gate manual controls or ordinary RP actions (lights, siren, tones, horn, attempting a stop). Server checks go at the enforcement step (compulsory ID, detention, citations, charges). An ungrounded encounter can be refused or left with no wanted level or charges.
 - Every job must work solo. Players serve first; AI generates work and fills missing roles with delayed fallbacks. Use the shared event director, not per-service spawners.
 - Numbers in the addendum are proposals; behaviours marked CONFIRMED are not.
 - Delegate well-specified work to cheaper models (Sonnet for features, Haiku for docs); keep design, review and commits here.

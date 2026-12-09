@@ -4,14 +4,15 @@
 -- and an optional expiry. Nothing here is a yes/no question a client can ask.
 --
 -- Granted by: traffic stops (driver, until the stop ends), cuffing (until uncuffed + 5 min),
--- booking (10 min). Cleared when either side leaves.
+-- booking (10 min), observed speeding (traffic_stop scope, 120s). Cleared when either side leaves.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Util = require(ReplicatedStorage.Shared.Util)
 
-export type Scope = "identity"
+-- "identity": MDT person lookup / ID. "traffic_stop": may start a stop on that driver (observed violation).
+export type Scope = "identity" | "traffic_stop"
 
 type Grant = {
 	expiresAt: number?, -- nil = until revoked

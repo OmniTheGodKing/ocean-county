@@ -276,6 +276,19 @@ local function buildRoads()
 	-- Millbrook and Hardenville off I-40
 	road(-1000, -700, -650, -700, 24)
 	road(-1000, 700, -650, 700, 24)
+
+	-- Traffic cameras (TrafficService reads the tag; Radius/Limit/Powered attributes are optional)
+	local cameras = {
+		Vector3.new(-450, 0, -22), -- US-74 west
+		Vector3.new(500, 0, 22), -- US-74 east
+		Vector3.new(-678, 0, -600), -- I-40 north
+		Vector3.new(874, 0, -300), -- coastal road
+	}
+	for _, base in cameras do
+		part("CameraPole", Vector3.new(1, 14, 1), base + Vector3.new(0, 7, 0), Color3.fromRGB(90, 90, 95), Enum.Material.Metal)
+		local box = part("TrafficCamera", Vector3.new(3, 2, 4), base + Vector3.new(0, 14.5, 0), Color3.fromRGB(40, 40, 45), Enum.Material.Metal)
+		tag(box, "TrafficCamera", { Radius = 40, Powered = true })
+	end
 end
 
 local function buildDowntown(reserved: { [string]: boolean })

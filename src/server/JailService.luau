@@ -19,6 +19,7 @@ local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
+local TrafficService = require(script.Parent.TrafficService)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -256,7 +257,12 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	for _, id in chargeIds do
 		if typeof(id) == "string" and not seen[id] then
 			local charge = Charges.byId[id]
-			if charge then
+			local supported = true
+			if charge and id == "SuspendedReg" and not TrafficService.droveSuspendedRecently(suspect) then
+				notify:FireClient(officer, `Charge not supported: {charge.name}.`)
+				supported = false
+			end
+			if charge and supported then
 				seen[id] = true
 				total += charge.seconds
 				table.insert(names, charge.name)
