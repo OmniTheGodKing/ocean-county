@@ -1,0 +1,295 @@
+OCEAN COUNTY — MASTER DEVELOPMENT BLUEPRINT
+Claude Code Implementation Instructions — v1.0
+
+1. DEVELOPMENT MANDATE
+
+Ocean County is an original Roblox semi-serious emergency services and civilian roleplay game set in a fictional southeastern American county. Extend the existing Luau project, synchronized through Rojo, with ProfileStore persistence. Do not rebuild working systems unnecessarily.
+
+Implementation rules:
+- Inspect existing services, modules, remotes, dependencies and data structures first.
+- Preserve functional systems and compatibility with existing saves.
+- Extend existing interfaces rather than duplicate implementations.
+- Separate configuration from implementation; keep gameplay-critical decisions server-authoritative.
+- Support PC and touchscreen, with eventual controller support.
+- Implement and test incrementally; maintain a changelog and completion checklist.
+- Use original assets and do not assume placeholder geometry is final.
+
+Assumptions: 40-player servers, six development hours per week, one developer assisted by AI, PC/mobile support, 8,000 x 8,000 studs developed at launch. All new numbers are proposed targets, subject to testing.
+
+2. GAME IDENTITY
+
+An open-world roleplay experience with emergency services careers, civilian employment, vehicle and property ownership, and fictional criminal events. Build a functioning community, not an arena exclusively for police pursuits and combat.
+
+Design principles: accessible realism; independently enjoyable civilian gameplay; emergency-service activities even without player-generated incidents; meaningful progression; distinct specialty assignments; sustainable economy; no pay-to-win; support casual patrol and organized roleplay.
+
+3. EXISTING SYSTEMS
+
+Verify these reported working systems before modification:
+- Teams: six agencies and Civilian; join picker; M key switching; 10-second cooldown; 5-second respawn. SBI whitelisted.
+- Handcuffs: cuff, uncuff, escort; half walking speed; restricted jumping, tools, reset and team switching; no police-on-police cuffing.
+- Jail: booking zones, charges, persistent sentences, 60–300 seconds per charge, 10-minute cap; cuffed disconnect results in five minutes.
+- Citations: speeding $150, red light $100, careless driving $300, no headlights $75, parking $75, disorderly conduct $200, loitering $100.
+- Economy: $1,500 starting cash; five-minute salaries; arrest and wanted bonuses.
+- Jobs: route-based trucker, taxi and bus; stationary stocker, mechanic, construction, farmer and logger.
+- Crime: robberies, four-minute wanted status, taser.
+- Weapons and medical: pistols, downed state, EMS revival within 60 seconds.
+- Dispatch: 911, dispatch board, panic button and MDT lookups.
+- Fire: generated building fires and hold-to-extinguish interactions.
+- Vehicles: free agency cars, persistent purchased civilian vehicles, lights and sirens.
+- Admin commands: kick, ban, teleport, bring, team, jail, release, money, unwant, start fire, announce.
+- Placeholder map: automatically constructed county.
+
+4. COUNTY MAP DESIGN
+
+4.1 Geographic direction
+Greenville is loosely inspired by Greensboro, NC. Use the supplied reference maps for street density, road hierarchy, irregular municipal boundaries, interchanges, downtown blocks, suburban street patterns, commercial corridors and the transition between developed and rural areas. Do not reproduce Greensboro street-for-street. Avoid symmetrical districts, uniform blocks, isolated buildings and excessively straight roads.
+
+4.2 Development envelopes (studs)
+Initial county: 8,000 x 8,000; ultimate county: 12,000 x 12,000.
+Greenville: 3,200 x 3,000; downtown: 1,000 x 1,000.
+Millbrook: 800 x 800; Hardenville: 1,000 x 1,000; Pelican Cove: 800 x 600; Sandy Point: 900 x 700; Dunmore: 700 x 700; sheriff complex: 600 x 500.
+These are bounding envelopes, not rectangular city boundaries.
+
+4.3 Geographic layout
+NW: Millbrook, timberland, logging and rural homes.
+N: Greenville suburbs, lakes, parks, woodland.
+NE: Pelican Cove, marina and coastal neighborhoods.
+W: I-40, interchange, commercial development and western suburbs.
+Center: Greenville downtown, midtown, residential neighborhoods, commercial corridors, industry.
+E: Sandy Point, beaches, waterfront homes and businesses.
+SW: Hardenville, farmland and agricultural businesses.
+South of Greenville: Cape River, Main Street bridge, OCSO HQ and county jail.
+S: Dunmore, residential development, trucking and light industry.
+SE: wetlands and expansion land.
+
+4.4 Road network
+Use reusable spline/node definitions supporting curves, elevations, intersections, markings, sidewalks, medians, shoulders and traffic-control devices.
+Widths in studs: alley 16; residential 30; rural 32; collector 44; boulevard 60; highway carriageway 36; divided highway 92; sidewalk 6. Assumes passenger vehicles seven studs wide; validate against final models.
+I-40 runs north-south west of Greenville; US-74 runs east-west. Their principal interchange lies west of Greenville. Include ramps, overpasses, signage, shoulders, guardrails and connections to local roads.
+Posted speeds (mph): residential 25; downtown 35; rural 45; boulevard 45; US-74 55; I-40 70. Calibrate configurable speed conversion to vehicle behavior.
+
+4.5 Greenville districts
+Downtown: dense grid; GPD HQ, courthouse, government building, bank, parking garage, restaurants, apartments, public square, bus terminal.
+Midtown: hospital, fire substation, shopping center, grocery store, gas stations, restaurants, residences and dealership.
+Northside: parks, schools, apartments, subdivisions, winding streets, local businesses.
+West End: older residential areas, repair shops, convenience stores, highway-access businesses.
+Eastside: newer subdivisions, shopping plazas, roads toward Sandy Point and Pelican Cove.
+Industrial district: southern/eastern warehouses, factories, distribution centers, commercial garages and truck depots.
+
+4.6 Communities
+Millbrook: lumber yard, sawmill, logging roads, gas station, homes.
+Hardenville: farms, barns, agricultural supply, residences.
+Pelican Cove: marina, waterfront homes, restaurants and coastal roads.
+Sandy Point: beach, boardwalk, parking, lifeguard station and shops.
+Dunmore: truck depot, residential streets, businesses, light industry.
+Provide at least two public road connections from each community toward Greenville.
+
+4.7 Cape River
+Runs along Greenville's south edge east into the Atlantic. Include Main Street, interstate and eastern arterial bridges, riverfront parks, natural banks and estuary. River influences development. OCSO HQ and jail remain south of river on Main Street.
+
+4.8 Construction order
+Terrain/coastline > river/elevation > highway alignments > interchanges/bridges > arterials > downtown grid > secondary roads > neighborhoods > rural communities > building footprints > agency facilities > gameplay interiors > details > optimization.
+Obtain approval of road network before detailed county-wide building placement.
+
+5. CORE GAMEPLAY LOOPS
+
+GPD: urban patrol, traffic stops, calls and arrests; qualifications/ranks/assignments.
+OCSO: county patrol, jail, transport and mutual aid; deputy progression.
+CSHP: highway patrol, collisions, roadside assistance and traffic enforcement; trooper progression.
+SBI: case objectives and interagency assistance; approved investigative authority.
+OCFD: fire suppression, rescue and emergency response; apparatus qualifications.
+OCEMS: assessment, treatment and transportation; medical qualifications.
+Civilian: jobs, contracts, vehicles and property; wealth and proficiency.
+Criminal civilian: fictional event objectives, reputation and police encounters.
+Target meaningful activity within 60 seconds of spawning. Suggested 40-player distribution: 20 civilians, 6 GPD, 4 OCSO, 3 CSHP, 1 SBI, 3 fire, 3 EMS; soft targets only.
+
+6. AGENCY STRUCTURE
+
+6.1 GPD ranks (XP eligibility)
+Recruit 0; Police Officer I 250 and academy; Police Officer II 1,500 and qualifications; Corporal 4,000 and staff approval/FTO certification; Sergeant 8,000; Lieutenant 15,000; Captain 25,000; Major 40,000; Deputy Chief and Chief administration appointed. Sergeant and higher require appointment, not automatic command authority.
+
+6.2 Other agencies
+OCSO: Deputy Recruit, Deputy Sheriff, Senior Deputy, Corporal, Sergeant, Lieutenant, Captain, Major, Chief Deputy, Sheriff.
+CSHP: Cadet, Trooper, Trooper First Class, Master Trooper, Sergeant, First Sergeant, Lieutenant, Captain, Major, Commander.
+SBI: Special Agent, Senior Special Agent, Supervisory Special Agent, Assistant Director, Director. Whitelisted.
+OCFD: Recruit, Firefighter, Driver/Operator, Lieutenant, Captain, Battalion Chief, Assistant Chief, Fire Chief.
+OCEMS: EMT, Advanced EMT, Paramedic, Field Training Officer, Supervisor, Lieutenant, Captain, EMS Chief. Separate fire and medical qualifications.
+
+6.3 Special assignments
+GPD SWAT: scripted incident objectives; OCSO SERT: jail emergency events; CSHP ERT: major incident coordination; CSHP SORT and PIT: whitelisted event assignments; K9: abstract search objectives; traffic/motor units: traffic assignments; crisis response: dialogue events; drone unit: fictional observation interface; RTCC: in-game dispatch/camera information; SBI investigations: persistent case objectives.
+Specialties unlock distinct gameplay, not simply stronger equipment. Full-time elite unit, bomb squad and expanded specialties are post-launch.
+
+6.4 Equipment
+Configurable virtual standard loadout, restraints, nonlethal tools, radio, medical kit, body-camera interface, flashlight and certification-restricted items. Server verifies agency, certification, player state and eligibility. Balance for fictional gameplay, not realistic weapon performance or operational procedures.
+
+7. VEHICLES
+
+7.1 Initial fleet
+GPD: patrol SUV, full-size SUV, sedan, slicktop SUV.
+OCSO: sheriff sedan, full-size SUV, rural pickup.
+CSHP: highway sedan, SUV, slicktop sedan.
+SBI: unmarked SUV and sedan.
+OCFD: fire engine, command SUV, rescue truck.
+OCEMS: ambulance and supervisor SUV.
+Beach services: yellow lifeguard SUV.
+Original models, branding and decals.
+
+7.2 Architecture
+Chassis-independent vehicle service handles ownership, spawning, permissions, registration, state, lights, sirens, fuel, damage and customization. Integrate A-Chassis after Blender models are ready. Keep economy/ownership/permissions outside individual models. One active owned vehicle per civilian; 20-second spawn cooldown.
+
+8. CRIMINAL GAMEPLAY
+
+Criminals remain civilians; no separate criminal team. Use fictional server-controlled event objectives.
+Event / reward / cooldown: convenience store $450 / 6 minutes; commercial $900 / 10 minutes; warehouse $1,200 / 15 minutes; bank $2,500 / 25 minutes. Minimum officers: small 2, commercial/warehouse 3, bank 5. One major event active per server.
+Wanted levels: 1 = 4 minutes, 2 = 6, 3 = 8, 4 = 10. Server controls status; disconnect does not automatically clear unresolved status. Prevent repeated-pair reward farming.
+Persistent criminal reputation unlocks cosmetics, titles and additional fictional event types, not damage increases or immunity.
+No rewards for downing players or random combat. Protect spawns, associate damage logs with incidents, provide reporting, moderate RDM and VDM.
+
+9. CIVILIAN LIFE
+
+9.1 Employment
+Retain all existing jobs. Provide clear objectives, progress UI, persistent proficiency and server-validated completion.
+Job / reward / target duration: trucker $350 / 120s; taxi $220 / 90s; bus $140 / 60s; stocker $60 / 30s; mechanic $95 / 45s; construction $90 / 40s; farmer $75 / 35s; logger $95 / 45s; tow $250 / 90s. Rebalance after measuring actual travel and task times.
+
+9.2 Housing
+Apartment rental $500/week; small house $12,000; suburban $25,000; luxury $60,000. Personal spawn, furnishings, visitor permissions, parking and persistent ownership/customization. No full real estate market at launch.
+
+9.3 Vehicles
+Retain pickup $6,000; SUV $9,000; sports coupe $28,000. Add economy sedan $3,500; family sedan $5,000; motorcycle $4,500; luxury sedan $35,000. Customize paint, wheels, interior, plates and cosmetic accessories; filter plate text.
+
+9.4 Tow employment
+Dispatch/vehicle-linked contracts for disabled NPC vehicles, player requests, abandoned vehicle events, authorized removals and collision cleanup. Simplified attachment and delivery interactions; server validates eligibility, ownership, proximity and completion. $250 per completed contract. No unauthorized removal of player-owned vehicles.
+
+10. NEW GAMEPLAY SYSTEMS
+
+10.1 Traffic stops
+Optional structured interaction records: incident ID, officer, civilian, vehicle, location, reason, timestamps, resolution and citation IDs. Resolutions: warning, citation, assistance or closure. Server verifies permissions, proximity and eligibility. Save finalized records/citations; active interactions session-only.
+
+10.2 Fictional dart-tag pursuit mechanic
+Implement an abstract non-ballistic vehicle-tag ability through authorized game interaction, not realistic projectile simulation. Duration 90 seconds, cooldown 180 seconds, one active tag per officer. Temporary vehicle marker visible to eligible incident participants. Server controls creation, expiration, permissions and association; remove when incident ends; session-only. Provide an alternative to continuous high-speed pursuits.
+
+10.3 Radio and dispatch
+Channels: GPD, OCSO, CSHP, SBI, Fire, EMS, countywide mutual aid. Statuses: available, assigned, en route, on scene, transporting, unavailable. Calls contain unique ID, category, priority, location, description, assigned units, status, creation/resolution times. Priority 1 emergency, 2 urgent, 3 routine. Filter radio text; predefined status messages for mobile.
+
+10.4 Progression
+Independent agency XP and qualifications. Routine call 20 XP; emergency call 35; medical treatment 25; fire completion 30; approved booking 20; academy 250. No XP for individual weapon use. Unique incident completion IDs prevent duplicate rewards. Persist XP, ranks, certifications, approved assignments and academy completion.
+
+10.5 Academy and field training
+Modules: controls, agency responsibilities, MDT/dispatch, roleplay rules, communication, fictional incident resolution, medical assistance, vehicle operation. Minimum score 80%. Staff-supervised field training for advanced assignments; basic gameplay available without scheduled sessions.
+
+10.6 K9
+AI companion for fictional search objectives. States: following, waiting, searching, returning, unavailable. Server-generated objective zones and progress indicators; no realistic scent-tracking or attack behavior. Server validates completion; client handles animation/audio. Persist certifications and cosmetics only.
+
+10.7 EMS
+Expand downed-player system to NPC medical incidents, collision scenes and scripted injuries. Lifecycle: call, response, assessment UI, simplified treatment, stabilization, optional transport, hospital handoff, resolution. Extend downed window from 60 to 90 seconds. Generate one NPC medical call every five minutes while EMS is active and no generated call remains unresolved.
+
+10.8 Fire
+Extend existing random fires with categories, visual effects, simplified apparatus interactions, rescue objectives, completion tracking and dispatch. One active generated fire; new event every eight minutes while firefighters active and no generated fire remains unresolved.
+
+10.9 Body camera
+Roleplay recording indicator, auto-activation with emergency lights/sirens, manual activation, incident association, timestamps and server event history. No continuous video storage.
+
+10.10 Weather and time
+60-minute day cycle: 45 minutes daylight, 15 night. Weather selection every 15 minutes: clear 60%, cloudy 20%, light rain 12%, heavy rain 5%, fog 3%. Server owns global state; client renders lighting, atmosphere, particles and sound. Reduce effects on weaker devices.
+
+11. ECONOMY
+
+11.1 Salaries every five minutes of eligible participation
+Current -> proposed: GPD $450 -> $400; OCSO $450 -> $400; CSHP $500 -> $400; SBI $550 -> $400; Fire/EMS $400 -> $400; Civilian $100 -> $100. Equalization discourages agency choice based solely on pay. Avoid substantial rank-based income increases.
+
+11.2 Activity rewards
+Arrest $100 (previously $200); wanted bonus $50 (previously $150); completed non-arrest call $100; medical incident $150; fire incident $200. Once per eligible participant/incident. Starting cash remains $1,500.
+
+11.3 Citations
+Retain existing fines listed in section 3. No revenue directly to issuing officers.
+
+11.4 Money sinks
+Fuel $50; basic repair $100; major repair $300; paint $250; wheels $500; recovery $150; custom plate $750. Track currency sources/sinks. Target economy sedan purchase after approximately 20 minutes of productive civilian gameplay; validate by testing.
+
+12. TECHNICAL ARCHITECTURE
+
+Proposed structure (adapt to actual repository):
+src/server/Services/: PlayerDataService, TeamService, EconomyService, VehicleService, DispatchService, IncidentService, CrimeService, JusticeService, ProgressionService, CertificationService, EmploymentService, PropertyService, MedicalService, FireService, WeatherService, ModerationService.
+src/shared/Config/: Agencies, Ranks, Vehicles, Jobs, Charges, Economy, Incidents, Weather, Map.
+src/shared/: Types, Utilities, Network.
+src/client/Controllers/: TeamController, VehicleController, DispatchController, MDTController, InteractionController, HUDController, WeatherController, MobileController.
+src/map/: Definitions, Roads, Districts, SpawnPoints.
+Consistent interfaces, no circular dependencies. Shared incident lifecycle across all agencies and civilian events.
+
+12.1 Persistence
+ProfileStore reconciliation and compatible migrations. Persist cash, vehicles/customization, properties, agency progression, qualifications, ranks, employment proficiency, criminal reputation, jail, outstanding wanted status, citations, relevant moderation history and settings.
+Session-only: active dispatch assignments, unit status, vehicle instance, K9 state, temporary markers, weather effects and job contracts. No unnecessary per-frame writes.
+
+12.2 Client/server
+Server owns transactions, permissions, ownership, incident state, progression, arrest validation, vehicle authorization, medical state and persistence. Client owns HUD, menus, animations, effects, input, prompts, cameras, audio and map presentation. Never trust client-supplied rewards, authority, completion or arbitrary targets.
+
+13. ANTI-EXPLOIT AND MODERATION
+
+Remote limits: general interactions 5/s; MDT 2/s; radio 1/2s; 911 1/30s; vehicle spawn 1/20s; team change 1/10s; purchases 2/s.
+Validate types, finite numbers, permissions, distance, character state, duplicate transactions and state transitions. Log admin actions. Separate suspicious behavior detection from punishment. No permanent ban based solely on a single unreliable latency/movement flag.
+Moderation: RDM, VDM, fail-RP, harassment, exploiting, combat logging, agency abuse, reward farming. Provide incident, transaction and relevant interaction logs.
+
+14. MONETIZATION
+
+Proposed Robux prices: additional civilian vehicle storage 199; cosmetic pack 149; outfit slots 99; housing decoration 199; supporter title/cosmetics 299; private server 99/month. No superior weapons, faster emergency vehicles, immunity, command ranks, damage increases or exclusive competitive equipment. Essential gameplay remains free. Verify platform requirements before launch.
+
+15. ASSET PRODUCTION
+
+Blender: original agency/civilian vehicles, interiors, lightbars, emergency props, GPD/OCSO HQ, jail, hospital, fire stations, modular commercial/residential buildings, bridges, signs, highway infrastructure, uniforms and logos.
+Creator Store candidates: generic vegetation, rocks, landscaping, furniture, construction props, environmental audio and ambient effects. Inspect licensing, unwanted scripts and geometry. Prefer original identity-defining assets.
+
+16. OPTIMIZATION
+
+Targets: 40 players, 40 active player vehicles, 30 FPS supported lower-end mobile, 60 FPS typical gaming PC. StreamingEnabled, simplified distant geometry, selective interiors, distance-based effects, reusable modular meshes, limited NPC incidents. These are targets, not verified benchmarks.
+
+17. ROADMAP
+
+NEXT UP — FOUNDATION
+[ ] Audit code and service interfaces.
+[ ] Remote security and ProfileStore schema.
+[ ] Centralized configuration and shared incident lifecycle.
+[ ] Dispatch expansion and agency progression.
+[ ] Road-generation architecture and chassis-independent vehicle architecture.
+
+V1 LAUNCH
+[ ] Greenville roads, highways, five communities and core facilities.
+[ ] Original fleet and civilian dealership.
+[ ] Traffic stops, dispatch, radio and employment.
+[ ] Tow job, basic housing and vehicle customization.
+[ ] Fictional pursuit mechanics and criminal events.
+[ ] NPC medical and fire incidents.
+[ ] Academy, ranks, weather and time.
+[ ] Mobile UI, moderation, economy and closed multiplayer testing.
+
+POST-LAUNCH
+[ ] Additional specialties, expanded K9, drone/RTCC interfaces and investigation cases.
+[ ] Expanded housing, businesses, communities and coastline.
+[ ] Seasonal events, vehicle models and county footprint.
+
+18. DEPENDENCIES
+
+Progression: player data + incidents. Certifications: progression. Specialties: certifications + permissions. Traffic stops: MDT + citations + incidents. Tow: vehicles + dispatch. Medical/fire: existing services + incidents. Customization: vehicle ownership. Housing: economy + data. Final map: terrain + road architecture. A-Chassis: vehicle abstraction + Blender models. Monetization: persistence + purchase validation.
+
+19. WEEK-BY-WEEK DEVELOPMENT PLAN
+
+1 code audit/documentation; 2 remote security/configuration; 3 persistence/migrations; 4 incident service; 5 dispatch; 6 radio/status; 7 rank/XP; 8 certifications/academy; 9 vehicle abstraction; 10 first production chassis; 11 spawning/ownership; 12 terrain/coastline; 13 highways; 14 interchanges/bridges; 15 arterials; 16 downtown roads; 17 residential/commercial roads; 18 rural roads; 19 modular buildings; 20 GPD HQ; 21 sheriff HQ/jail; 22 hospital/EMS; 23 fire/highway facilities; 24 civilian commercial locations; 25 rural development; 26 traffic stops; 27 fictional pursuit gameplay; 28 criminal events; 29 jobs; 30 tow; 31 housing; 32 customization; 33 medical; 34 fire; 35 weather/time; 36 mobile UI; 37 economy; 38 moderation; 39 optimization; 40 closed multiplayer testing; 41 fixes/balance; 42 launch candidate testing.
+
+252 scheduled hours at six hours/week. This is a planning allocation, not a guaranteed completion schedule. Map and asset production may require substantially more time.
+
+20. IMMEDIATE INSTRUCTIONS TO CLAUDE CODE
+
+Do not attempt to implement everything simultaneously.
+1. Inspect the complete existing Rojo project.
+2. Inventory implemented systems.
+3. Compare actual implementation against this blueprint.
+4. Identify gaps, security issues, technical debt and dependencies.
+5. Identify existing modules to extend.
+6. Propose implementation order based on actual code.
+7. Maintain a persistent development checklist.
+8. Flag design decisions needing developer approval.
+9. Begin foundation phase after audit.
+
+For each completed task, report files created/modified, existing behavior preserved, new behavior, schema changes, security considerations, tests and limitations. Never claim Roblox Studio verification without actual testing. Build incrementally into a polished, maintainable roleplay game.
+
+PLANNING DISCLOSURES
+The 40-player target, map dimensions, numerical balance, equalized salaries, reduced arrest bonuses, 42-week schedule and service structure are proposed design decisions. The actual Luau repository has not been inspected. Preserve working systems over unnecessary architectural duplication. All proposed values require validation.

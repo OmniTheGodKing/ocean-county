@@ -1,0 +1,3 @@
+ProfileStore by loleris (MAD STUDIO)
+Source: https://github.com/MadStudioRoblox/ProfileStore (commit 45c9847, 2025-07-31)
+License: Apache-2.0, see LICENSE. Unmodified.

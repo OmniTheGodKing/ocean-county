@@ -1,0 +1,485 @@
+--!strict
+-- Builds a blocky placeholder Ocean County when the place has no Workspace.Map.
+-- Once a real map exists (folder named "Map"), none of this runs.
+--
+-- Layout (north = -Z):
+--   Greenville downtown grid in the middle, roads every 100 studs from -300 to 300
+--   Cape River along Greenville's south edge (z 400 to 480), out to the ocean in the east
+--   I-40 runs north-south at x = -650, US-74 east-west at z = 0, meeting west of Greenville
+--   OCSO HQ and the county jail south of the river on Main St (x = 0)
+--   Millbrook (NW), Hardenville (SW), Pelican Cove (NE coast), Sandy Point (E coast), Dunmore (S)
+--
+-- Gameplay hooks the other systems look for (CollectionService tags):
+--   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
+--   BusStop, Dealership, FireSpot. Plus Workspace.Jail (see JailService) and team SpawnLocations.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+
+local MapBuilder = {}
+
+local rng = Random.new(1740) -- fixed seed: same city every time
+
+local GRASS = Color3.fromRGB(86, 130, 70)
+local ASPHALT = Color3.fromRGB(45, 45, 50)
+local HIGHWAY = Color3.fromRGB(38, 38, 42)
+local SIDEWALK = Color3.fromRGB(170, 170, 165)
+local SAND = Color3.fromRGB(220, 200, 150)
+
+local map: Folder
+local jail: Folder
+
+-- Helpers -----------------------------------------------------------------
+
+local function part(name: string, size: Vector3, cf: CFrame | Vector3, color: Color3, material: Enum.Material?, parent: Instance?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = if typeof(cf) == "Vector3" then CFrame.new(cf) else cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent or map
+	return p
+end
+
+local function sign(target: BasePart, text: string, height: number?)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(220, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, target.Size.Y / 2 + (height or 4), 0)
+	gui.MaxDistance = 400
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = gui
+	gui.Parent = target
+end
+
+local function tag(instance: Instance, name: string, attributes: { [string]: any }?)
+	CollectionService:AddTag(instance, name)
+	if attributes then
+		for key, value in attributes do
+			instance:SetAttribute(key, value)
+		end
+	end
+end
+
+-- Axis-aligned road from (x1, z1) to (x2, z2)
+local function road(x1: number, z1: number, x2: number, z2: number, width: number, color: Color3?)
+	local horizontal = z1 == z2
+	local length = if horizontal then math.abs(x2 - x1) + width else math.abs(z2 - z1) + width
+	local size = if horizontal then Vector3.new(length, 0.2, width) else Vector3.new(width, 0.2, length)
+	part("Road", size, Vector3.new((x1 + x2) / 2, 0.1, (z1 + z2) / 2), color or ASPHALT, Enum.Material.Asphalt)
+end
+
+local function building(position: Vector3, size: Vector3, color: Color3, label: string?): Part
+	local b = part(label or "Building", size, position + Vector3.new(0, size.Y / 2, 0), color, Enum.Material.Concrete)
+	-- Window bands so they read as buildings from the street
+	if size.Y > 14 then
+		for y = 8, size.Y - 4, 10 do
+			part("Windows", Vector3.new(size.X + 0.2, 3, size.Z + 0.2), position + Vector3.new(0, y, 0), Color3.fromRGB(60, 80, 100), Enum.Material.Glass, b).Transparency = 0.2
+		end
+	end
+	if label then
+		sign(b, label)
+	end
+	return b
+end
+
+local function house(position: Vector3, facing: number)
+	local colors = { Color3.fromRGB(230, 225, 210), Color3.fromRGB(180, 200, 215), Color3.fromRGB(210, 190, 160), Color3.fromRGB(200, 210, 190) }
+	local cf = CFrame.new(position) * CFrame.Angles(0, facing, 0)
+	part("House", Vector3.new(20, 10, 16), cf * CFrame.new(0, 5, 0), colors[rng:NextInteger(1, #colors)], Enum.Material.WoodPlanks)
+	part("Roof", Vector3.new(22, 2, 18), cf * CFrame.new(0, 11, 0), Color3.fromRGB(90, 60, 50), Enum.Material.Slate)
+end
+
+local function tree(position: Vector3)
+	part("Trunk", Vector3.new(1.5, 10, 1.5), position + Vector3.new(0, 5, 0), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
+	local leaves = part("Leaves", Vector3.new(9, 9, 9), position + Vector3.new(0, 12, 0), Color3.fromRGB(50, 100, 45), Enum.Material.Grass)
+	leaves.Shape = Enum.PartType.Ball
+end
+
+local function spawnPad(teamId: string, position: Vector3)
+	local config = TeamConfig.byId[teamId]
+	local pad = Instance.new("SpawnLocation")
+	pad.Name = teamId .. "Spawn"
+	pad.Anchored = true
+	pad.Size = Vector3.new(10, 1, 10)
+	pad.Position = position + Vector3.new(0, 0.5, 0)
+	pad.BrickColor = config.color
+	pad.TeamColor = config.color
+	pad.Neutral = false
+	pad.AllowTeamChangeOnTouch = false
+	pad.Duration = 0
+	pad.Material = Enum.Material.SmoothPlastic
+	pad.Parent = map
+end
+
+local function vehiclePad(teams: string, position: Vector3, facing: number)
+	local pad = part("VehicleSpawn", Vector3.new(14, 0.3, 24), CFrame.new(position + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, facing, 0), Color3.fromRGB(230, 200, 40), Enum.Material.SmoothPlastic)
+	pad.Transparency = 0.5
+	pad.CanCollide = false
+	tag(pad, "VehicleSpawn", { Teams = teams })
+	sign(pad, "Vehicles (V)", 2)
+end
+
+local function prompt(name: string, size: Vector3, position: Vector3, color: Color3, tagName: string, attributes: { [string]: any }): Part
+	local p = part(name, size, position + Vector3.new(0, size.Y / 2, 0), color, Enum.Material.SmoothPlastic)
+	tag(p, tagName, attributes)
+	return p
+end
+
+-- Terrain water. Top of the water sits at y = -1.
+local function water(x1: number, z1: number, x2: number, z2: number)
+	local center = Vector3.new((x1 + x2) / 2, -9, (z1 + z2) / 2)
+	local size = Vector3.new(math.abs(x2 - x1), 16, math.abs(z2 - z1))
+	workspace.Terrain:FillBlock(CFrame.new(center), size, Enum.Material.Water)
+	part("Riverbed", Vector3.new(size.X, 2, size.Z), center - Vector3.new(0, 9, 0), SAND, Enum.Material.Sand)
+end
+
+local function bridge(x: number, width: number, z1: number, z2: number)
+	part("Bridge", Vector3.new(width + 6, 1, z2 - z1 + 10), Vector3.new(x, -0.5, (z1 + z2) / 2), Color3.fromRGB(150, 150, 150), Enum.Material.Concrete)
+	for _, side in { -1, 1 } do
+		part("Railing", Vector3.new(1, 3, z2 - z1 + 10), Vector3.new(x + side * (width / 2 + 2.5), 1.5, (z1 + z2) / 2), Color3.fromRGB(120, 120, 120), Enum.Material.Metal)
+	end
+	road(x, z1 - 5, x, z2 + 5, width)
+end
+
+-- The county ----------------------------------------------------------------
+
+local function buildGround()
+	-- North of the river, south of the river, the beach. Ground top is y = 0.
+	-- (Parts max out at 2048 studs, so big pieces come in halves)
+	for _, x in { -675, 375 } do
+		part("Ground", Vector3.new(1050, 20, 1600), Vector3.new(x, -10, -400), GRASS, Enum.Material.Grass)
+		part("Ground", Vector3.new(1050, 20, 720), Vector3.new(x, -10, 840), GRASS, Enum.Material.Grass)
+	end
+	-- Beach has a gap where the river meets the ocean (z 400 to 480)
+	part("Beach", Vector3.new(100, 20, 1600), Vector3.new(950, -10.5, -400), SAND, Enum.Material.Sand)
+	part("Beach", Vector3.new(100, 20, 720), Vector3.new(950, -10.5, 840), SAND, Enum.Material.Sand)
+	for _, z in { -600, 600 } do
+		part("Seabed", Vector3.new(300, 2, 1200), Vector3.new(1150, -18, z), SAND, Enum.Material.Sand)
+	end
+	water(-1200, 400, -150, 480) -- Cape River, west half
+	water(-150, 400, 900, 480) -- Cape River, east half
+	water(900, 400, 1000, 480) -- river mouth through the beach
+	water(1000, -1200, 1300, 0) -- Atlantic
+	water(1000, 0, 1300, 1200)
+end
+
+local function buildRoads()
+	-- Greenville grid
+	for i = -300, 300, 100 do
+		road(i, -300, i, 300, 24)
+		road(-300, i, 300, i, 24)
+	end
+	-- Sidewalk pads under every block so it reads as a city
+	for bx = -250, 250, 100 do
+		for bz = -250, 250, 100 do
+			part("Sidewalk", Vector3.new(76, 0.4, 76), Vector3.new(bx, 0.2, bz), SIDEWALK, Enum.Material.Concrete)
+		end
+	end
+
+	-- US-74 (east-west, z = 0) and I-40 (north-south, x = -650)
+	road(-1150, 0, -300, 0, 32, HIGHWAY)
+	road(300, 0, 900, 0, 32, HIGHWAY)
+	road(-650, -1150, -650, 395, 40, HIGHWAY)
+	bridge(-650, 40, 400, 480)
+	road(-650, 485, -650, 1150, 40, HIGHWAY)
+	-- I-40 / US-74 interchange: a wide pad where they meet
+	part("Interchange", Vector3.new(90, 0.2, 90), Vector3.new(-650, 0.11, 0), HIGHWAY, Enum.Material.Asphalt)
+
+	-- Main St south over the river to OCSO and the county jail, on to Dunmore
+	road(0, 300, 0, 395, 24)
+	bridge(0, 24, 400, 480)
+	road(0, 485, 0, 820, 24)
+	road(0, 820, 600, 820, 24) -- to Dunmore
+
+	-- Coastal road: Pelican Cove to Sandy Point
+	road(850, -650, 850, 380, 24)
+	-- Millbrook and Hardenville off I-40
+	road(-1000, -700, -650, -700, 24)
+	road(-1000, 700, -650, 700, 24)
+end
+
+local function buildDowntown(reserved: { [string]: boolean })
+	local palette = {
+		Color3.fromRGB(150, 120, 100), Color3.fromRGB(120, 110, 105), Color3.fromRGB(170, 160, 140),
+		Color3.fromRGB(100, 105, 115), Color3.fromRGB(140, 90, 75), Color3.fromRGB(185, 180, 170),
+	}
+	for bx = -250, 250, 100 do
+		for bz = -250, 250, 100 do
+			if reserved[`{bx},{bz}`] then
+				continue
+			end
+			local downtown = math.abs(bx) <= 150 and math.abs(bz) <= 150
+			-- Two buildings per block, split along X
+			for _, offset in { -18, 18 } do
+				local height = if downtown then rng:NextInteger(30, 90) else rng:NextInteger(14, 34)
+				building(
+					Vector3.new(bx + offset, 0.4, bz),
+					Vector3.new(32, height, rng:NextInteger(44, 64)),
+					palette[rng:NextInteger(1, #palette)]
+				)
+			end
+		end
+	end
+end
+
+local function buildLocations()
+	local reserved: { [string]: boolean } = {}
+	local function reserve(bx: number, bz: number)
+		reserved[`{bx},{bz}`] = true
+	end
+
+	jail = Instance.new("Folder")
+	jail.Name = "Jail"
+
+	-- GPD headquarters ---------------------------------------------------------
+	reserve(-150, -50)
+	building(Vector3.new(-150, 0.4, -68), Vector3.new(60, 24, 30), Color3.fromRGB(70, 80, 110), "Greenville Police Department")
+	spawnPad("GPD", Vector3.new(-170, 0.4, -35))
+	vehiclePad("GPD", Vector3.new(-130, 0.4, -35), math.pi)
+	local gpdBooking = part("BookingZone", Vector3.new(20, 10, 14), Vector3.new(-150, 5.4, -20), Color3.fromRGB(60, 120, 255), Enum.Material.ForceField, jail)
+	sign(gpdBooking, "Booking", 1)
+
+	-- Civilian spawn: Greenville plaza ------------------------------------------
+	reserve(50, -50)
+	part("Plaza", Vector3.new(76, 0.6, 76), Vector3.new(50, 0.3, -50), Color3.fromRGB(190, 180, 160), Enum.Material.Brick)
+	local fountain = part("Fountain", Vector3.new(14, 3, 14), Vector3.new(50, 1.5, -50), Color3.fromRGB(200, 200, 205), Enum.Material.Marble)
+	fountain.Shape = Enum.PartType.Cylinder
+	fountain.CFrame = CFrame.new(50, 1.5, -50) * CFrame.Angles(0, 0, math.pi / 2)
+	sign(fountain, "Greenville Plaza", 8)
+	spawnPad("Civilian", Vector3.new(30, 0.6, -30))
+	vehiclePad("Civilian", Vector3.new(75, 0.6, -30), math.pi)
+
+	-- Job Center -------------------------------------------------------------
+	reserve(-50, 50)
+	building(Vector3.new(-50, 0.4, 35), Vector3.new(50, 16, 30), Color3.fromRGB(160, 140, 110), "Job Center")
+	prompt("JobBoard", Vector3.new(8, 6, 1), Vector3.new(-50, 0.4, 55), Color3.fromRGB(90, 60, 30), "JobBoard", {})
+
+	-- Dealership -------------------------------------------------------------
+	reserve(250, -50)
+	building(Vector3.new(250, 0.4, -75), Vector3.new(60, 14, 24), Color3.fromRGB(230, 230, 235), "Greenville Motors")
+	prompt("Dealership", Vector3.new(6, 5, 2), Vector3.new(250, 0.4, -58), Color3.fromRGB(40, 90, 200), "Dealership", {})
+	vehiclePad("Civilian", Vector3.new(250, 0.4, -25), math.pi)
+
+	-- Robbable businesses -------------------------------------------------------
+	local function store(bx: number, bz: number, label: string, payout: number, hold: number, color: Color3)
+		reserve(bx, bz)
+		building(Vector3.new(bx, 0.4, bz - 12), Vector3.new(50, 16, 40), color, label)
+		prompt("Register", Vector3.new(4, 4, 2), Vector3.new(bx, 0.4, bz + 12), Color3.fromRGB(60, 60, 60), "Robbable", {
+			DisplayName = label,
+			Payout = payout,
+			HoldTime = hold,
+		})
+	end
+	store(50, 150, "Quik Mart", 600, 8, Color3.fromRGB(200, 60, 50))
+	store(-250, 250, "Coastal Fuel", 500, 8, Color3.fromRGB(230, 180, 40))
+	store(150, -150, "Greenville Savings Bank", 2500, 20, Color3.fromRGB(190, 185, 170))
+	store(-50, -250, "Carolina Jewelers", 1800, 15, Color3.fromRGB(120, 60, 120))
+
+	-- Gun store
+	reserve(-150, 250)
+	building(Vector3.new(-150, 0.4, 238), Vector3.new(50, 14, 36), Color3.fromRGB(80, 75, 60), "Carolina Arms")
+	prompt("GunCounter", Vector3.new(4, 4, 2), Vector3.new(-150, 0.4, 262), Color3.fromRGB(50, 50, 50), "GunStore", {})
+
+	-- Fire, EMS, SBI ------------------------------------------------------------
+	reserve(-250, -150)
+	building(Vector3.new(-250, 0.4, -170), Vector3.new(56, 18, 30), Color3.fromRGB(170, 40, 35), "OCFD Station 1 (Greenville)")
+	spawnPad("OCFD", Vector3.new(-270, 0.4, -135))
+	vehiclePad("OCFD", Vector3.new(-230, 0.4, -135), math.pi)
+
+	reserve(250, 50)
+	building(Vector3.new(250, 0.4, 30), Vector3.new(60, 40, 34), Color3.fromRGB(235, 235, 240), "Ocean County Medical Center")
+	spawnPad("OCEMS", Vector3.new(230, 0.4, 70))
+	vehiclePad("OCEMS", Vector3.new(270, 0.4, 70), math.pi)
+
+	reserve(150, -250)
+	building(Vector3.new(150, 0.4, -268), Vector3.new(56, 30, 30), Color3.fromRGB(40, 45, 55), "State Bureau of Investigation")
+	spawnPad("SBI", Vector3.new(130, 0.4, -235))
+	vehiclePad("SBI", Vector3.new(170, 0.4, -235), math.pi)
+
+	-- Mechanic + construction site (jobs) -----------------------------------
+	reserve(-150, 150)
+	building(Vector3.new(-150, 0.4, 135), Vector3.new(56, 14, 30), Color3.fromRGB(110, 110, 120), "Greenville Auto Repair")
+	for i = 1, 3 do
+		prompt("WorkSpot", Vector3.new(4, 3, 4), Vector3.new(-175 + i * 12, 0.4, 165), Color3.fromRGB(80, 80, 85), "WorkSpot", { Job = "Mechanic" })
+	end
+
+	reserve(250, 250)
+	part("Dirt", Vector3.new(76, 0.6, 76), Vector3.new(250, 0.3, 250), Color3.fromRGB(140, 110, 80), Enum.Material.Ground)
+	local frame = part("Frame", Vector3.new(40, 30, 30), Vector3.new(250, 15, 250), Color3.fromRGB(200, 130, 40), Enum.Material.Metal)
+	frame.Transparency = 0.7
+	sign(frame, "Construction Site")
+	for i = 1, 4 do
+		prompt("WorkSpot", Vector3.new(4, 2, 4), Vector3.new(220 + i * 12, 0.6, 280), Color3.fromRGB(200, 160, 60), "WorkSpot", { Job = "Construction" })
+	end
+
+	-- Store stocking shelves at Quik Mart
+	for i = 1, 3 do
+		prompt("WorkSpot", Vector3.new(3, 5, 1), Vector3.new(30 + i * 10, 0.4, 172), Color3.fromRGB(220, 220, 220), "WorkSpot", { Job = "Stocker" })
+	end
+
+	-- Trucking depot west of town, by I-40 --------------------------------------
+	part("Lot", Vector3.new(90, 0.4, 70), Vector3.new(-480, 0.2, 180), ASPHALT, Enum.Material.Asphalt)
+	building(Vector3.new(-500, 0.4, 155), Vector3.new(50, 18, 24), Color3.fromRGB(140, 120, 90), "Ocean County Freight")
+	vehiclePad("Civilian", Vector3.new(-450, 0.4, 195), math.pi / 2)
+	road(-480, 180, -300, 180, 20)
+
+	-- Bus stops around Greenville
+	for _, pos in { Vector3.new(-14, 0.4, -112), Vector3.new(112, 0.4, 14), Vector3.new(-112, 0.4, 186), Vector3.new(186, 0.4, -112), Vector3.new(-212, 0.4, -14) } do
+		local stop = prompt("BusStop", Vector3.new(6, 0.4, 3), pos, Color3.fromRGB(40, 120, 200), "BusStop", {})
+		stop.CanCollide = false
+		sign(stop, "Bus Stop", 3)
+	end
+
+	-- Highway Patrol post by the interchange -------------------------------------
+	building(Vector3.new(-720, 0.4, -110), Vector3.new(50, 16, 26), Color3.fromRGB(110, 110, 115), "CSHP Troop B Post")
+	part("Lot", Vector3.new(60, 0.4, 40), Vector3.new(-720, 0.2, -70), ASPHALT, Enum.Material.Asphalt)
+	spawnPad("CSHP", Vector3.new(-735, 0.4, -70))
+	vehiclePad("CSHP", Vector3.new(-705, 0.4, -70), math.pi)
+	road(-720, -50, -650, -50, 20)
+
+	-- OCSO HQ and the county jail, south of the river ------------------------------
+	building(Vector3.new(-60, 0.4, 600), Vector3.new(60, 22, 34), Color3.fromRGB(120, 95, 70), "Ocean County Sheriff's Office")
+	spawnPad("OCSO", Vector3.new(-45, 0.4, 640))
+	vehiclePad("OCSO", Vector3.new(-75, 0.4, 640), math.pi)
+	local ocsoBooking = part("BookingZone", Vector3.new(20, 10, 14), Vector3.new(40, 5.4, 610), Color3.fromRGB(60, 120, 255), Enum.Material.ForceField, jail)
+	sign(ocsoBooking, "Booking", 1)
+
+	-- Jail compound: walled yard with a transparent roof, cells inside
+	local jx, jz = 80, 680
+	local grey = Color3.fromRGB(125, 125, 130)
+	part("JailFloor", Vector3.new(70, 1, 60), Vector3.new(jx, 0.5, jz), grey, Enum.Material.Concrete, jail)
+	part("JailRoof", Vector3.new(70, 1, 60), Vector3.new(jx, 17, jz), grey, Enum.Material.Glass, jail).Transparency = 0.7
+	part("JailWall", Vector3.new(70, 16, 2), Vector3.new(jx, 9, jz - 30), grey, Enum.Material.Concrete, jail)
+	part("JailWall", Vector3.new(70, 16, 2), Vector3.new(jx, 9, jz + 30), grey, Enum.Material.Concrete, jail)
+	part("JailWall", Vector3.new(2, 16, 60), Vector3.new(jx - 35, 9, jz), grey, Enum.Material.Concrete, jail)
+	part("JailWall", Vector3.new(2, 16, 60), Vector3.new(jx + 35, 9, jz), grey, Enum.Material.Concrete, jail)
+	sign(part("JailSign", Vector3.new(1, 1, 1), Vector3.new(jx, 18, jz), grey, nil, jail), "Ocean County Detention Center", 2)
+	for i = -1, 1 do
+		local cell = part("CellSpawn", Vector3.new(6, 0.2, 6), Vector3.new(jx + i * 20, 1.1, jz), Color3.fromRGB(255, 170, 0), nil, jail)
+		cell.CanCollide = false
+	end
+	part("ReleasePoint", Vector3.new(8, 0.4, 8), Vector3.new(jx, 0.2, jz - 45), Color3.fromRGB(80, 200, 120), nil, jail)
+
+	jail.Parent = workspace
+
+	-- Communities --------------------------------------------------------------
+	local function community(name: string, center: Vector3, roadAxis: string)
+		local marker = part(name, Vector3.new(1, 1, 1), center + Vector3.new(0, 30, 0), GRASS, nil)
+		marker.Transparency = 1
+		marker.CanCollide = false
+		sign(marker, name, 0)
+		for i = -2, 1 do
+			for _, side in { -1, 1 } do
+				local offset = if roadAxis == "x" then Vector3.new(i * 40 + 20, 0, side * 32) else Vector3.new(side * 32, 0, i * 40 + 20)
+				house(center + offset, if roadAxis == "x" then (if side > 0 then 0 else math.pi) else side * math.pi / 2)
+			end
+		end
+		prompt("DropPoint", Vector3.new(6, 0.4, 6), center + Vector3.new(0, 0, 0), Color3.fromRGB(255, 140, 0), "DropPoint", { DisplayName = name }).CanCollide = false
+	end
+	community("Millbrook", Vector3.new(-860, 0, -700), "x")
+	community("Hardenville", Vector3.new(-860, 0, 700), "x")
+	community("Pelican Cove", Vector3.new(850, 0, -450), "z")
+	community("Sandy Point", Vector3.new(850, 0, 250), "z")
+	community("Dunmore", Vector3.new(450, 0, 820), "x")
+
+	-- Pelican Cove bait shop (robbable)
+	building(Vector3.new(800, 0.4, -300), Vector3.new(30, 12, 24), Color3.fromRGB(70, 140, 160), "Pelican Cove Bait & Tackle")
+	prompt("Register", Vector3.new(4, 4, 2), Vector3.new(818, 0.4, -300), Color3.fromRGB(60, 60, 60), "Robbable", {
+		DisplayName = "Pelican Cove Bait & Tackle",
+		Payout = 450,
+		HoldTime = 8,
+	})
+
+	-- Extra delivery stops in town
+	for _, spot in { { "Quik Mart", Vector3.new(80, 0.4, 172) }, { "Coastal Fuel", Vector3.new(-225, 0.4, 272) }, { "Greenville Auto Repair", Vector3.new(-125, 0.4, 172) } } do
+		prompt("DropPoint", Vector3.new(6, 0.4, 6), spot[2], Color3.fromRGB(255, 140, 0), "DropPoint", { DisplayName = spot[1] }).CanCollide = false
+	end
+
+	-- Farm (Hardenville) and logging (Millbrook)
+	for i = 0, 5 do
+		local row = part("Crops", Vector3.new(60, 1, 4), Vector3.new(-930, 0.5, 760 + i * 10), Color3.fromRGB(110, 150, 50), Enum.Material.Grass)
+		if i % 2 == 0 then
+			tag(row, "WorkSpot", { Job = "Farmer" })
+		end
+	end
+	for i = 0, 9 do
+		local spot = Vector3.new(-960 + (i % 5) * 18, 0, -780 - math.floor(i / 5) * 20)
+		tree(spot)
+		if i % 2 == 0 then
+			prompt("WorkSpot", Vector3.new(2, 2, 2), spot + Vector3.new(2, 0, 0), Color3.fromRGB(100, 70, 45), "WorkSpot", { Job = "Logger" })
+		end
+	end
+
+	-- Fire spots: places a fire can break out
+	for _, pos in { Vector3.new(-50, 0.4, 150), Vector3.new(150, 0.4, 50), Vector3.new(-250, 0.4, 50), Vector3.new(50, 0.4, 250), Vector3.new(-860, 0, -668), Vector3.new(850, 0, 250) } do
+		local spot = part("FireSpot", Vector3.new(1, 1, 1), pos + Vector3.new(0, 0.5, 0), GRASS, nil)
+		spot.Transparency = 1
+		spot.CanCollide = false
+		tag(spot, "FireSpot", {})
+	end
+
+	return reserved
+end
+
+local function buildTrees()
+	for _ = 1, 140 do
+		local x = rng:NextNumber(-1150, 880)
+		local z = rng:NextNumber(-1150, 1150)
+		-- Keep clear of town, the river, the highways and main roads
+		local inTown = math.abs(x) < 340 and math.abs(z) < 340
+		local nearRoad = math.abs(x + 650) < 40 or math.abs(z) < 30 or math.abs(x) < 25 or math.abs(x - 850) < 30
+		local inRiver = z > 380 and z < 500
+		if not inTown and not nearRoad and not inRiver then
+			tree(Vector3.new(x, 0, z))
+		end
+	end
+end
+
+local function dayNightCycle()
+	-- One full day every 24 minutes
+	Lighting.ClockTime = 9
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			Lighting.ClockTime = (Lighting.ClockTime + 1 / 60) % 24 -- 1 game minute per second
+		end
+	end)
+end
+
+function MapBuilder.start()
+	dayNightCycle()
+	if workspace:FindFirstChild("Map") then
+		return
+	end
+	-- The Rojo test baseplate gets in the way of the river
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate then
+		baseplate:Destroy()
+	end
+
+	map = Instance.new("Folder")
+	map.Name = "Map"
+	buildGround()
+	buildRoads()
+	local reserved = buildLocations()
+	buildDowntown(reserved)
+	buildTrees()
+	map.Parent = workspace
+	print("[MapBuilder] Built placeholder Ocean County")
+end
+
+return MapBuilder

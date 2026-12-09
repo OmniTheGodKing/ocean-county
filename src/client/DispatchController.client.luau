@@ -1,0 +1,288 @@
+--!strict
+-- 911 (N) for everyone. For police / fire / EMS: the calls board (C) with a waypoint
+-- to the call you're responding to. For police: MDT (J) and the panic button (P).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local Toast = require(script.Parent:WaitForChild("Toast"))
+local UI = require(script.Parent:WaitForChild("UI"))
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local call911 = remotes:WaitForChild("Call911") :: RemoteEvent
+local dispatchAction = remotes:WaitForChild("DispatchAction") :: RemoteEvent
+local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
+local mdtLookup = remotes:WaitForChild("MDTLookup") :: RemoteFunction
+
+local player = Players.LocalPlayer
+local gui = UI.screen("Dispatch")
+
+local function teamConfig(): TeamConfig.TeamConfig?
+	local team = player.Team
+	local id = team and team:GetAttribute("TeamId")
+	return if typeof(id) == "string" then TeamConfig.byId[id] else nil
+end
+
+local function isResponder(): boolean
+	local config = teamConfig()
+	return config ~= nil and (config.isLaw or config.id == "OCFD" or config.id == "OCEMS")
+end
+
+local function isLaw(): boolean
+	local config = teamConfig()
+	return config ~= nil and config.isLaw
+end
+
+-- 911 ----------------------------------------------------------------------------
+
+local callMenu, callList = UI.panel(gui, "Call 911")
+local service = "police"
+local serviceButtons: { [string]: TextButton } = {}
+local reasonBox: TextBox
+
+local function pickService(kind: string)
+	service = kind
+	for k, b in serviceButtons do
+		b.BackgroundColor3 = if k == kind then UI.ACCENT else UI.DARK
+	end
+end
+
+UI.label(callList, "What do you need?", 14)
+for _, pair in { { "police", "Police" }, { "fire", "Fire" }, { "medical", "EMS" } } do
+	serviceButtons[pair[1]] = UI.button(callList, pair[2], function()
+		pickService(pair[1])
+	end)
+end
+reasonBox = UI.textbox(callList, "What's happening? (e.g. guy with a gun at Quik Mart)")
+UI.button(callList, "Call", function()
+	call911:FireServer(service, reasonBox.Text)
+	reasonBox.Text = ""
+	callMenu.Visible = false
+end, UI.BAD)
+pickService("police")
+
+-- Calls board ---------------------------------------------------------------------
+
+type CallInfo = {
+	id: number,
+	kind: string,
+	text: string,
+	position: Vector3,
+	caller: string,
+	created: number,
+	responders: { string },
+	priority: boolean,
+}
+
+local board, boardList = UI.panel(gui, "Active Calls", 420)
+local calls: { CallInfo } = {}
+local respondingTo: number? = nil
+
+-- Waypoint marker for the call you're on
+local marker = Instance.new("Part")
+marker.Name = "CallWaypoint"
+marker.Anchored = true
+marker.CanCollide = false
+marker.CanQuery = false
+marker.CanTouch = false
+marker.Transparency = 1
+marker.Size = Vector3.new(1, 1, 1)
+local markerGui = Instance.new("BillboardGui")
+markerGui.AlwaysOnTop = true
+markerGui.Size = UDim2.fromOffset(160, 44)
+markerGui.StudsOffset = Vector3.new(0, 6, 0)
+markerGui.Parent = marker
+local markerText = Instance.new("TextLabel")
+markerText.Size = UDim2.fromScale(1, 1)
+markerText.BackgroundColor3 = UI.BAD
+markerText.BackgroundTransparency = 0.2
+markerText.TextColor3 = UI.TEXT
+markerText.Font = Enum.Font.GothamBold
+markerText.TextSize = 14
+markerText.Parent = markerGui
+UI.corner(markerText)
+
+local function refreshBoard()
+	UI.clear(boardList)
+	if #calls == 0 then
+		UI.label(boardList, "No active calls.", 14)
+	end
+	local now = workspace:GetServerTimeNow()
+	for _, c in calls do
+		local age = math.floor((now - c.created) / 60)
+		local who = if #c.responders > 0 then table.concat(c.responders, ", ") else "nobody yet"
+		UI.label(boardList, `{if c.priority then "[PRIORITY] " else ""}#{c.id} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
+		UI.label(boardList, c.text, 15, UI.TEXT)
+		UI.label(boardList, `Responding: {who}`, 12)
+		local mine = respondingTo == c.id
+		UI.button(boardList, if mine then "Stop responding" else "Respond (set waypoint)", function()
+			if mine then
+				respondingTo = nil
+				dispatchAction:FireServer("unrespond", c.id)
+			else
+				respondingTo = c.id
+				dispatchAction:FireServer("respond", c.id)
+			end
+		end, if mine then UI.DARK else UI.ACCENT)
+		UI.button(boardList, "Clear call", function()
+			if respondingTo == c.id then
+				respondingTo = nil
+			end
+			dispatchAction:FireServer("clear", c.id)
+		end)
+	end
+end
+
+dispatchUpdate.OnClientEvent:Connect(function(list: unknown)
+	if typeof(list) ~= "table" then
+		return
+	end
+	calls = list :: { CallInfo }
+	local stillThere = false
+	for _, c in calls do
+		if c.id == respondingTo then
+			stillThere = true
+		end
+	end
+	if not stillThere then
+		respondingTo = nil
+	end
+	if board.Visible then
+		refreshBoard()
+	end
+end)
+
+-- MDT -----------------------------------------------------------------------------
+
+local mdt, mdtList = UI.panel(gui, "MDT", 460)
+local query = UI.textbox(mdtList, "Name or plate (ABC-1234)")
+local results = Instance.new("Frame")
+results.LayoutOrder = 99999
+results.Size = UDim2.new(1, 0, 0, 0)
+results.AutomaticSize = Enum.AutomaticSize.Y
+results.BackgroundTransparency = 1
+results.Parent = mdtList
+local resultsLayout = Instance.new("UIListLayout")
+resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+resultsLayout.Parent = results
+
+local function runLookup()
+	UI.clear(results)
+	local ok, lines = pcall(function()
+		return mdtLookup:InvokeServer(query.Text)
+	end)
+	if not ok or typeof(lines) ~= "table" then
+		UI.label(results, "MDT offline. Try again.", 14)
+		return
+	end
+	for _, line in lines :: { string } do
+		local color = if string.find(line, "WANTED") then Color3.fromRGB(255, 110, 100) else UI.TEXT
+		UI.label(results, line, 14, color).Font = Enum.Font.Code
+	end
+end
+UI.button(mdtList, "Search", runLookup, UI.ACCENT)
+query.FocusLost:Connect(function(enter)
+	if enter then
+		runLookup()
+	end
+end)
+
+-- Buttons and keys -------------------------------------------------------------------
+
+local bar = Instance.new("Frame")
+bar.AnchorPoint = Vector2.new(0, 1)
+bar.Position = UDim2.new(0, 312, 1, -16)
+bar.Size = UDim2.fromOffset(500, 36)
+bar.BackgroundTransparency = 1
+bar.Parent = gui
+local barLayout = Instance.new("UIListLayout")
+barLayout.FillDirection = Enum.FillDirection.Horizontal
+barLayout.Padding = UDim.new(0, 8)
+barLayout.Parent = bar
+
+local function barButton(text: string, color: Color3, callback: () -> ()): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(100, 36)
+	b.BackgroundColor3 = color
+	b.Text = text
+	b.TextColor3 = UI.TEXT
+	b.Font = Enum.Font.GothamMedium
+	b.TextSize = 14
+	b.Parent = bar
+	UI.corner(b)
+	b.Activated:Connect(callback)
+	return b
+end
+
+local function toggle(frame: Frame, onOpen: (() -> ())?)
+	frame.Visible = not frame.Visible
+	if frame.Visible and onOpen then
+		onOpen()
+	end
+end
+
+local b911 = barButton("911 (N)", UI.BAD, function()
+	toggle(callMenu)
+end)
+local bCalls = barButton("Calls (C)", UI.PANEL, function()
+	toggle(board, refreshBoard)
+end)
+local bMdt = barButton("MDT (J)", UI.PANEL, function()
+	toggle(mdt)
+end)
+local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), function()
+	dispatchAction:FireServer("panic")
+	Toast.show("Panic button pressed. Units notified.")
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed or not player.Character then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.N then
+		toggle(callMenu)
+	elseif key == Enum.KeyCode.C and isResponder() then
+		toggle(board, refreshBoard)
+	elseif key == Enum.KeyCode.J and isLaw() then
+		toggle(mdt)
+	elseif key == Enum.KeyCode.P and isLaw() then
+		dispatchAction:FireServer("panic")
+		Toast.show("Panic button pressed. Units notified.")
+	end
+end)
+
+-- Keep buttons and the waypoint current
+task.spawn(function()
+	while true do
+		local alive = player.Character ~= nil
+		local jailed = player:GetAttribute("JailUntil") ~= nil
+		b911.Visible = alive and not jailed
+		bCalls.Visible = alive and isResponder()
+		bMdt.Visible = alive and isLaw()
+		bPanic.Visible = alive and isLaw()
+
+		local target: CallInfo? = nil
+		for _, c in calls do
+			if c.id == respondingTo then
+				target = c
+			end
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if target and root and root:IsA("BasePart") then
+			marker.Position = target.position
+			local distance = math.floor((target.position - root.Position).Magnitude)
+			markerText.Text = `#{target.id}  {distance} studs`
+			marker.Parent = workspace
+			if distance < 30 then
+				Toast.show("You're on scene.")
+				respondingTo = nil
+			end
+		else
+			marker.Parent = nil
+		end
+		task.wait(0.5)
+	end
+end)

@@ -1,0 +1,634 @@
+--!strict
+-- Spawns, builds and manages vehicles. Cars are built from parts in code (no models needed):
+-- a chassis, four motor-driven wheels, servo steering on the front, seats with F prompts.
+-- The driver's client does the actual driving (VehicleController); the server owns everything else.
+
+local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DataService = require(script.Parent.DataService)
+local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+
+local remotes = ReplicatedStorage.Remotes
+local vehicleAction = remotes.VehicleAction :: RemoteEvent
+local openMenu = remotes.OpenMenu :: RemoteEvent
+local notify = remotes.Notify :: RemoteEvent
+
+type Shape = {
+	L: number, -- length
+	W: number, -- width
+	bodyH: number,
+	cabH: number,
+	cabL: number,
+	cabZ: number, -- cabin center, negative = toward the front
+	wheelR: number,
+	box: number?, -- height of a cargo box behind the cab
+}
+
+local SHAPES: { [string]: Shape } = {
+	sedan = { L = 13, W = 6.4, bodyH = 2.2, cabH = 1.8, cabL = 6.5, cabZ = 0.6, wheelR = 1.4 },
+	suv = { L = 14, W = 6.8, bodyH = 3, cabH = 2.4, cabL = 9, cabZ = 1.5, wheelR = 1.6 },
+	pickup = { L = 15, W = 6.8, bodyH = 2.8, cabH = 2.4, cabL = 5, cabZ = -1.5, wheelR = 1.6 },
+	sports = { L = 12.5, W = 6.4, bodyH = 1.7, cabH = 1.4, cabL = 5, cabZ = 0.8, wheelR = 1.3 },
+	box = { L = 20, W = 7.4, bodyH = 3, cabH = 2.6, cabL = 4.5, cabZ = -6.5, wheelR = 1.7, box = 8 },
+	engine = { L = 24, W = 7.6, bodyH = 4, cabH = 3, cabL = 6, cabZ = -8, wheelR = 1.8, box = 5 },
+	bus = { L = 30, W = 8, bodyH = 3, cabH = 5, cabL = 29, cabZ = 0, wheelR = 1.8 },
+}
+
+local VehicleService = {}
+
+local BODY_GROUP = "VehicleBody"
+local WHEEL_GROUP = "VehicleWheel"
+
+local owned: { [Player]: Model } = {}
+local usedPlates: { [string]: boolean } = {}
+
+-- Helpers ------------------------------------------------------------------
+
+local function teamIdOf(player: Player): string?
+	local team = player.Team
+	local id = team and team:GetAttribute("TeamId")
+	return if typeof(id) == "string" then id else nil
+end
+
+local function isLaw(player: Player): boolean
+	local id = teamIdOf(player)
+	return id ~= nil and TeamConfig.byId[id] ~= nil and TeamConfig.byId[id].isLaw
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function newPlate(): string
+	local letters = "ABCDEFGHJKLMNPRSTUVWXYZ"
+	for _ = 1, 50 do
+		local plate = ""
+		for _ = 1, 3 do
+			local i = math.random(1, #letters)
+			plate ..= string.sub(letters, i, i)
+		end
+		plate ..= "-" .. string.format("%04d", math.random(0, 9999))
+		if not usedPlates[plate] then
+			usedPlates[plate] = true
+			return plate
+		end
+	end
+	return "OC-" .. math.random(10000, 99999)
+end
+
+local function weld(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+end
+
+-- Building -------------------------------------------------------------------
+
+local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame): Model
+	local s = SHAPES[config.body]
+	local model = Instance.new("Model")
+	model.Name = `{owner.Name}'s {config.name}`
+
+	local function piece(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = at * CFrame.new(offset)
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+
+	local chassis = piece("Chassis", Vector3.new(s.W, 1, s.L), Vector3.zero, Color3.fromRGB(30, 30, 30))
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(2, 0.3, 0, 1, 1)
+	model.PrimaryPart = chassis
+
+	local function bodyPart(p: Part, collide: boolean?)
+		p.Massless = true
+		p.CanCollide = collide ~= false
+		weld(chassis, p)
+	end
+
+	local top = 0.5 + s.bodyH
+	bodyPart(piece("Body", Vector3.new(s.W, s.bodyH, s.L), Vector3.new(0, 0.5 + s.bodyH / 2, 0), config.color))
+	local cabin = piece("Cabin", Vector3.new(s.W - 0.6, s.cabH, s.cabL), Vector3.new(0, top + s.cabH / 2, s.cabZ), Color3.fromRGB(40, 50, 60), Enum.Material.Glass)
+	cabin.Transparency = 0.35
+	bodyPart(cabin)
+	local roofTop = top + s.cabH
+
+	if s.box then
+		local boxStart = s.cabZ + s.cabL / 2 + 0.5
+		local boxLength = s.L / 2 - boxStart
+		bodyPart(piece("Box", Vector3.new(s.W + 0.2, s.box, boxLength), Vector3.new(0, top + s.box / 2, boxStart + boxLength / 2), config.color))
+	end
+	if config.accent then
+		bodyPart(piece("Stripe", Vector3.new(s.W + 0.1, s.bodyH * 0.45, s.L * 0.45), Vector3.new(0, 0.5 + s.bodyH * 0.55, s.cabZ * 0.5), config.accent), false)
+	end
+
+	-- Lights
+	for _, side in { -1, 1 } do
+		local head = piece("Headlight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, -s.L / 2 - 0.1), Color3.fromRGB(255, 250, 230), Enum.Material.Neon)
+		bodyPart(head, false)
+		local beam = Instance.new("SpotLight")
+		beam.Face = Enum.NormalId.Front
+		beam.Range = 60
+		beam.Angle = 70
+		beam.Brightness = 3
+		beam.Parent = head
+		bodyPart(piece("Taillight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, s.L / 2 + 0.1), Color3.fromRGB(200, 20, 20), Enum.Material.Neon), false)
+	end
+
+	if config.lightbar then
+		for _, side in { -1, 1 } do
+			local color = if side < 0 then Color3.fromRGB(255, 30, 30) else Color3.fromRGB(30, 80, 255)
+			local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5, 1), Vector3.new(side * s.W * 0.2, roofTop + 0.25, s.cabZ - s.cabL * 0.2), color, Enum.Material.Neon)
+			light.Transparency = 0.6 -- VehicleController makes them flash
+			bodyPart(light, false)
+			local glow = Instance.new("PointLight")
+			glow.Color = color
+			glow.Range = 24
+			glow.Brightness = 4
+			glow.Enabled = false
+			glow.Parent = light
+		end
+		if Vehicles.SIREN_SOUND ~= "" then
+			local siren = Instance.new("Sound")
+			siren.Name = "Siren"
+			siren.SoundId = Vehicles.SIREN_SOUND
+			siren.Looped = true
+			siren.RollOffMaxDistance = 400
+			siren.Volume = 1
+			siren.Parent = chassis
+		end
+	end
+
+	-- Plate
+	local plateText = newPlate()
+	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12), Color3.new(1, 1, 1))
+	bodyPart(plate, false)
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Back
+	surface.CanvasSize = Vector2.new(240, 90)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = plateText
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.fromRGB(20, 40, 120)
+	label.Parent = surface
+	surface.Parent = plate
+
+	-- Seats
+	local function seat(name: string, x: number, z: number, isDriver: boolean): Seat | VehicleSeat
+		local st: Seat | VehicleSeat = if isDriver then Instance.new("VehicleSeat") else Instance.new("Seat")
+		st.Name = name
+		st.Size = Vector3.new(2, 0.4, 2)
+		st.CFrame = at * CFrame.new(x, 1.2, z)
+		st.Transparency = 1
+		st.CanCollide = false
+		st.Massless = true
+		if st:IsA("VehicleSeat") then
+			st.MaxSpeed = 0
+			st.Torque = 0
+			st.HeadsUpDisplay = false
+		end
+		st.Parent = model
+		weld(chassis, st)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = if isDriver then "Drive" elseif string.find(name, "Rear") then "Ride (rear)" else "Ride"
+		prompt.ObjectText = config.name
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 9
+		prompt.Parent = st
+		return st
+	end
+	local frontZ = s.cabZ - s.cabL * 0.15
+	local rearZ = if s.box then s.cabZ + s.cabL / 2 + 3 else s.cabZ + s.cabL * 0.3
+	seat("DriverSeat", -s.W * 0.22, frontZ, true)
+	seat("FrontSeat", s.W * 0.22, frontZ, false)
+	seat("RearLeft", -s.W * 0.22, rearZ, false)
+	seat("RearRight", s.W * 0.22, rearZ, false)
+
+	-- Wheels: x outside the body, front at -Z
+	local wheelX = s.W / 2 + 0.7
+	local wheelZ = s.L * 0.33
+	for _, z in { -wheelZ, wheelZ } do
+		for _, side in { -1, 1 } do
+			local front = z < 0
+			local position = Vector3.new(side * wheelX, -0.3, z)
+			local wheel = piece(if front then "FrontWheel" else "RearWheel", Vector3.new(1.2, s.wheelR * 2, s.wheelR * 2), position, Color3.fromRGB(25, 25, 25))
+			wheel.Shape = Enum.PartType.Cylinder
+			wheel.CustomPhysicalProperties = PhysicalProperties.new(0.7, 2, 0, 100, 1)
+
+			local holder: BasePart = chassis
+			if front then
+				-- Steering knuckle: turns on a vertical servo, the wheel spins on it
+				-- Needs real mass: a weightless knuckle gets spun around by the wheel motor
+				local knuckle = piece("Knuckle", Vector3.new(1, 1, 1), position, Color3.new(0, 0, 0))
+				knuckle.Transparency = 1
+				knuckle.CanCollide = false
+				knuckle.CanQuery = false
+				knuckle.CustomPhysicalProperties = PhysicalProperties.new(4, 0.3, 0, 1, 1)
+				local upright = CFrame.Angles(0, 0, math.pi / 2) -- primary axis pointing up
+				local a0 = Instance.new("Attachment")
+				a0.CFrame = CFrame.new(position) * upright
+				a0.Parent = chassis
+				local a1 = Instance.new("Attachment")
+				a1.CFrame = upright
+				a1.Parent = knuckle
+				local steer = Instance.new("HingeConstraint")
+				steer.Name = "Steer"
+				steer.ActuatorType = Enum.ActuatorType.Servo
+				steer.ServoMaxTorque = 60000
+				steer.AngularSpeed = 5
+				steer.LimitsEnabled = true
+				steer.LowerAngle = -40
+				steer.UpperAngle = 40
+				steer.Attachment0 = a0
+				steer.Attachment1 = a1
+				steer.Parent = knuckle
+				holder = knuckle
+			end
+
+			local h0 = Instance.new("Attachment")
+			h0.CFrame = if holder == chassis then CFrame.new(position) else CFrame.new()
+			h0.Parent = holder
+			local h1 = Instance.new("Attachment")
+			h1.Parent = wheel
+			local motor = Instance.new("HingeConstraint")
+			motor.Name = "Motor"
+			motor.ActuatorType = Enum.ActuatorType.Motor
+			motor.MotorMaxTorque = 8000 -- parked: handbrake
+			motor.AngularVelocity = 0
+			motor.Attachment0 = h0
+			motor.Attachment1 = h1
+			motor.Parent = wheel
+		end
+	end
+
+	model:SetAttribute("VehicleId", config.id)
+	model:SetAttribute("Owner", owner.UserId)
+	model:SetAttribute("OwnerName", owner.DisplayName)
+	model:SetAttribute("Plate", plateText)
+	model:SetAttribute("MaxSpeed", config.maxSpeed)
+	model:SetAttribute("WheelRadius", s.wheelR)
+	model:SetAttribute("Police", config.lightbar)
+	model:SetAttribute("Lights", false)
+	model:SetAttribute("Siren", false)
+	-- Wheels sit right against the body, so they'd jam the steering if they could touch it
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = if part.Name == "FrontWheel" or part.Name == "RearWheel" then WHEEL_GROUP else BODY_GROUP
+		end
+	end
+	CollectionService:AddTag(model, "OCVehicle")
+	return model
+end
+
+-- Seats and ownership -------------------------------------------------------------
+
+local function canDrive(player: Player, model: Model): boolean
+	if model:GetAttribute("Owner") == player.UserId then
+		return true
+	end
+	-- Any officer can move a police car; civilians only drive their own
+	return model:GetAttribute("Police") == true and isLaw(player)
+end
+
+-- Seat:Sit can silently fail when the character is standing a few studs away and
+-- colliding with the body. Move them onto the seat first, then retry once.
+local function seatHumanoid(st: Seat, humanoid: Humanoid)
+	st:Sit(humanoid)
+	task.delay(0.25, function()
+		if humanoid.SeatPart == st or not st.Parent or humanoid.Health <= 0 or st.Occupant then
+			return
+		end
+		local character = humanoid.Parent :: Model
+		character:PivotTo(st.CFrame * CFrame.new(0, 3, 0))
+		st:Sit(humanoid)
+		task.delay(0.25, function()
+			if humanoid.SeatPart ~= st then
+				warn(`[Vehicles] Couldn't seat {character.Name} in {st:GetFullName()} (state {humanoid:GetState().Name})`)
+			end
+		end)
+	end)
+end
+
+local function enterSeat(player: Player, model: Model, st: Seat)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or st.Occupant or humanoid.SeatPart then
+		return
+	end
+	if player:GetAttribute("Cuffed") or player:GetAttribute("JailUntil") then
+		return
+	end
+	if st:IsA("VehicleSeat") and not canDrive(player, model) then
+		notify:FireClient(player, "That's not your vehicle.")
+		return
+	end
+	seatHumanoid(st, humanoid)
+end
+
+local function hookSeats(model: Model)
+	local chassis = model.PrimaryPart :: BasePart
+	for _, child in model:GetChildren() do
+		if not (child:IsA("Seat") or child:IsA("VehicleSeat")) then
+			continue
+		end
+		local st = child :: Seat
+		local prompt = st:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+		local lastOccupant: Humanoid? = nil
+
+		prompt.Triggered:Connect(function(player)
+			enterSeat(player, model, st)
+		end)
+
+		st:GetPropertyChangedSignal("Occupant"):Connect(function()
+			local occupant = st.Occupant
+			prompt.Enabled = occupant == nil
+			if occupant then
+				lastOccupant = occupant
+				if st:IsA("VehicleSeat") then
+					local driver = Players:GetPlayerFromCharacter(occupant.Parent)
+					if driver and chassis:CanSetNetworkOwnership() then
+						chassis:SetNetworkOwner(driver)
+					end
+				end
+				return
+			end
+			-- Someone got out: put them beside the car instead of inside it
+			local left = lastOccupant
+			lastOccupant = nil
+			if st:IsA("VehicleSeat") then
+				for _, motor in model:GetDescendants() do
+					if motor:IsA("HingeConstraint") and motor.Name == "Motor" then
+						motor.AngularVelocity = 0
+						motor.MotorMaxTorque = 8000
+					end
+				end
+				if chassis.Parent and chassis:CanSetNetworkOwnership() then
+					chassis:SetNetworkOwner(nil)
+				end
+			end
+			local character = left and left.Parent
+			local player = character and Players:GetPlayerFromCharacter(character)
+			if character and character:IsA("Model") and player and not player:GetAttribute("EscortedBy") and not player:GetAttribute("JailUntil") then
+				local side = if chassis.CFrame:PointToObjectSpace(st.Position).X < 0 then -1 else 1
+				local halfWidth = chassis.Size.X / 2
+				task.defer(function()
+					if character.Parent and chassis.Parent then
+						local seatZ = chassis.CFrame:PointToObjectSpace(st.Position).Z
+						character:PivotTo(chassis.CFrame * CFrame.new(side * (halfWidth + 4), 3, seatZ))
+					end
+				end)
+			end
+		end)
+	end
+end
+
+local function despawn(player: Player)
+	local model = owned[player]
+	if model then
+		owned[player] = nil
+		local plate = model:GetAttribute("Plate")
+		if typeof(plate) == "string" then
+			usedPlates[plate] = nil
+		end
+		model:Destroy()
+	end
+end
+
+-- Actions ------------------------------------------------------------------
+
+local function nearestTagged(tagName: string, position: Vector3, range: number): BasePart?
+	local best: BasePart? = nil
+	local bestDistance = range
+	for _, item in CollectionService:GetTagged(tagName) do
+		if item:IsA("BasePart") and item:IsDescendantOf(workspace) then
+			local d = (item.Position - position).Magnitude
+			if d < bestDistance then
+				best = item
+				bestDistance = d
+			end
+		end
+	end
+	return best
+end
+
+local function padAllows(pad: BasePart, teamId: string): boolean
+	local teams = pad:GetAttribute("Teams")
+	if typeof(teams) ~= "string" then
+		return false
+	end
+	for id in string.gmatch(teams, "[^,%s]+") do
+		if id == teamId then
+			return true
+		end
+	end
+	return false
+end
+
+local function spawnVehicle(player: Player, vehicleId: string)
+	local config = Vehicles.byId[vehicleId]
+	local teamId = teamIdOf(player)
+	local root = rootOf(player)
+	if not config or not teamId or not root or player:GetAttribute("JailUntil") or player:GetAttribute("Cuffed") then
+		return
+	end
+	if not Vehicles.allowed(config, teamId) then
+		return
+	end
+	if config.price > 0 and not DataService.ownsVehicle(player, vehicleId) then
+		notify:FireClient(player, "Buy it at Greenville Motors first.")
+		return
+	end
+	local pad = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE)
+	if not pad or not padAllows(pad, teamId) then
+		notify:FireClient(player, "Go to one of your vehicle pads.")
+		return
+	end
+
+	-- Don't spawn on top of another car
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local others = {}
+	for _, model in CollectionService:GetTagged("OCVehicle") do
+		if model ~= owned[player] then
+			table.insert(others, model)
+		end
+	end
+	params.FilterDescendantsInstances = others
+	if #workspace:GetPartBoundsInBox(pad.CFrame + Vector3.new(0, 4, 0), Vector3.new(12, 8, 26), params) > 0 then
+		notify:FireClient(player, "The pad is blocked. Move the car that's on it.")
+		return
+	end
+
+	despawn(player)
+	local s = SHAPES[config.body]
+	local at = CFrame.new(pad.Position + Vector3.new(0, s.wheelR + 1.5, 0)) * pad.CFrame.Rotation
+	local model = build(config, player, at)
+	model.Parent = workspace
+	hookSeats(model)
+	owned[player] = model
+	notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
+end
+
+local function buyVehicle(player: Player, vehicleId: string)
+	local config = Vehicles.byId[vehicleId]
+	local root = rootOf(player)
+	if not config or config.price <= 0 or not root then
+		return
+	end
+	if not nearestTagged("Dealership", root.Position, 25) then
+		return
+	end
+	if DataService.ownsVehicle(player, vehicleId) then
+		notify:FireClient(player, "You already own that.")
+		return
+	end
+	if not DataService.takeCash(player, config.price) then
+		notify:FireClient(player, `You need ${config.price}.`)
+		return
+	end
+	DataService.giveVehicle(player, vehicleId)
+	notify:FireClient(player, `Bought a {config.name}. Spawn it from any civilian vehicle pad.`)
+end
+
+local function onVehicleAction(player: Player, action: unknown, arg: unknown)
+	if action == "spawn" and typeof(arg) == "string" then
+		spawnVehicle(player, arg)
+	elseif action == "buy" and typeof(arg) == "string" then
+		buyVehicle(player, arg)
+	elseif action == "despawn" then
+		despawn(player)
+	elseif action == "lights" or action == "siren" then
+		-- Driver of a police vehicle toggles lights / siren
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = humanoid and humanoid.SeatPart
+		local model = seat and seat:IsA("VehicleSeat") and seat.Parent
+		if not model or not model:IsA("Model") or model:GetAttribute("Police") ~= true then
+			return
+		end
+		if action == "lights" then
+			model:SetAttribute("Lights", not model:GetAttribute("Lights"))
+		else
+			local on = not model:GetAttribute("Siren")
+			model:SetAttribute("Siren", on)
+			if on then
+				model:SetAttribute("Lights", true)
+			end
+			local siren = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Siren")
+			if siren and siren:IsA("Sound") then
+				siren.Playing = on
+			end
+		end
+	elseif action == "flip" then
+		local model = owned[player]
+		local root = rootOf(player)
+		if model and model.PrimaryPart and root and (model.PrimaryPart.Position - root.Position).Magnitude < 25 then
+			local p = model.PrimaryPart.Position
+			local look = model.PrimaryPart.CFrame.LookVector
+			model:PivotTo(CFrame.lookAt(p + Vector3.new(0, 4, 0), p + Vector3.new(0, 4, 0) + Vector3.new(look.X, 0, look.Z)))
+		end
+	end
+end
+
+-- Same checks as the F prompt. Used by admin commands and tests.
+function VehicleService.enter(player: Player, seat: Seat)
+	local model = seat.Parent
+	if model and model:IsA("Model") and CollectionService:HasTag(model, "OCVehicle") then
+		enterSeat(player, model, seat)
+	end
+end
+
+-- Spawns a vehicle for a player at their nearest pad (same rules as the V menu)
+function VehicleService.spawnFor(player: Player, vehicleId: string): Model?
+	spawnVehicle(player, vehicleId)
+	return owned[player]
+end
+
+function VehicleService.ownedBy(player: Player): Model?
+	return owned[player]
+end
+
+-- Finds the closest vehicle within range with a free rear seat (for putting suspects in)
+function VehicleService.freeRearSeat(position: Vector3, range: number): Seat?
+	local best: Seat? = nil
+	local bestDistance = range
+	for _, model in CollectionService:GetTagged("OCVehicle") do
+		if not model:IsA("Model") then
+			continue
+		end
+		for _, name in { "RearLeft", "RearRight" } do
+			local st = model:FindFirstChild(name)
+			if st and st:IsA("Seat") and not st.Occupant then
+				local d = (st.Position - position).Magnitude
+				if d < bestDistance then
+					best = st
+					bestDistance = d
+				end
+			end
+		end
+	end
+	return best
+end
+
+function VehicleService.findByPlate(plate: string): Model?
+	for _, model in CollectionService:GetTagged("OCVehicle") do
+		if model:GetAttribute("Plate") == string.upper(plate) then
+			return model
+		end
+	end
+	return nil
+end
+
+function VehicleService.start()
+	PhysicsService:RegisterCollisionGroup(BODY_GROUP)
+	PhysicsService:RegisterCollisionGroup(WHEEL_GROUP)
+	PhysicsService:CollisionGroupSetCollidable(BODY_GROUP, WHEEL_GROUP, false)
+	-- Escorted suspects pass through everything, cars included (CuffService registers the group)
+	if PhysicsService:IsCollisionGroupRegistered("Escorted") then
+		PhysicsService:CollisionGroupSetCollidable("Escorted", BODY_GROUP, false)
+		PhysicsService:CollisionGroupSetCollidable("Escorted", WHEEL_GROUP, false)
+	end
+	vehicleAction.OnServerEvent:Connect(onVehicleAction)
+
+	for _, desk in CollectionService:GetTagged("Dealership") do
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Browse vehicles"
+		prompt.ObjectText = "Greenville Motors"
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = desk
+		prompt.Triggered:Connect(function(player)
+			openMenu:FireClient(player, "Dealership")
+		end)
+	end
+
+	Players.PlayerRemoving:Connect(despawn)
+	local function onPlayerAdded(player: Player)
+		player:GetPropertyChangedSignal("Team"):Connect(function()
+			despawn(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+end
+
+return VehicleService

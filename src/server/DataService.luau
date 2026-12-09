@@ -1,0 +1,227 @@
+--!strict
+-- Saves each player's profile: cash, record, citations, owned vehicles.
+-- Other systems call DataService.addCash / takeCash / addRecord etc.
+-- Storage is ProfileStore (vendor/ProfileStore): it autosaves, saves on leave and shutdown,
+-- and session-locks each profile so two servers can't both write it (no duped cash).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+
+local STORE_NAME = "PlayerData_v1"
+local MAX_HISTORY = 10
+
+export type Entry = { t: number, text: string, amount: number }
+export type Profile = {
+	cash: number,
+	arrests: number, -- times arrested
+	bookings: number, -- times this player booked someone (as police)
+	record: { Entry }, -- last arrests: text = charges, amount = seconds
+	citations: { Entry }, -- last tickets: text = reason, amount = fine
+	vehicles: { [string]: boolean }, -- bought civilian vehicles
+}
+
+local DataService = {}
+
+local TEMPLATE: Profile = {
+	cash = Economy.STARTING_CASH,
+	arrests = 0,
+	bookings = 0,
+	record = {},
+	citations = {},
+	vehicles = {},
+}
+
+local store = ProfileStore.New(STORE_NAME, TEMPLATE)
+local sessions: { [Player]: any } = {} -- ProfileStore profile objects
+-- Every function below reads and writes the saved table directly
+local profiles: { [Player]: Profile } = {}
+
+local function publish(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	player:SetAttribute("Cash", profile.cash)
+	local stats = player:FindFirstChild("leaderstats")
+	local cash = stats and stats:FindFirstChild("Cash")
+	if cash and cash:IsA("IntValue") then
+		cash.Value = math.floor(profile.cash)
+	end
+end
+
+local function pushHistory(list: { Entry }, entry: Entry)
+	table.insert(list, 1, entry)
+	while #list > MAX_HISTORY do
+		table.remove(list)
+	end
+end
+
+function DataService.get(player: Player): Profile?
+	return profiles[player]
+end
+
+function DataService.cash(player: Player): number
+	local profile = profiles[player]
+	return if profile then profile.cash else 0
+end
+
+function DataService.addCash(player: Player, amount: number)
+	local profile = profiles[player]
+	if not profile or amount ~= amount then -- nil or NaN
+		return
+	end
+	profile.cash = math.floor(profile.cash + amount)
+	publish(player)
+end
+
+-- Takes money only if they have enough. Returns whether it went through.
+function DataService.takeCash(player: Player, amount: number): boolean
+	local profile = profiles[player]
+	if not profile or amount < 0 or profile.cash < amount then
+		return false
+	end
+	profile.cash = math.floor(profile.cash - amount)
+	publish(player)
+	return true
+end
+
+-- Takes up to `amount`, returns how much was actually taken (fines can't go negative)
+function DataService.takeUpTo(player: Player, amount: number): number
+	local profile = profiles[player]
+	if not profile then
+		return 0
+	end
+	local taken = math.clamp(math.floor(amount), 0, math.max(profile.cash, 0))
+	profile.cash -= taken
+	publish(player)
+	return taken
+end
+
+function DataService.addArrest(player: Player, charges: string, seconds: number)
+	local profile = profiles[player]
+	if profile then
+		profile.arrests += 1
+		pushHistory(profile.record, { t = os.time(), text = charges, amount = seconds })
+	end
+end
+
+function DataService.addBooking(officer: Player)
+	local profile = profiles[officer]
+	if profile then
+		profile.bookings += 1
+	end
+end
+
+function DataService.addCitation(player: Player, reason: string, fine: number)
+	local profile = profiles[player]
+	if profile then
+		pushHistory(profile.citations, { t = os.time(), text = reason, amount = fine })
+	end
+end
+
+function DataService.ownsVehicle(player: Player, vehicleId: string): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.vehicles[vehicleId] == true
+end
+
+function DataService.giveVehicle(player: Player, vehicleId: string)
+	local profile = profiles[player]
+	if profile then
+		profile.vehicles[vehicleId] = true
+		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
+	end
+end
+
+function DataService.ownedList(player: Player): string
+	local profile = profiles[player]
+	local ids = {}
+	if profile then
+		for id in profile.vehicles do
+			table.insert(ids, id)
+		end
+	end
+	return table.concat(ids, ",")
+end
+
+function DataService.isLoaded(player: Player): boolean
+	return profiles[player] ~= nil
+end
+
+function DataService.start()
+	ProfileStore.OnError:Connect(function(message, storeName, key)
+		warn(`[DataService] {storeName} {key}: {message}`)
+	end)
+
+	local function onPlayerAdded(player: Player)
+		local stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		local cash = Instance.new("IntValue")
+		cash.Name = "Cash"
+		cash.Parent = stats
+		stats.Parent = player
+
+		local session = store:StartSessionAsync(`Player_{player.UserId}`, {
+			Cancel = function()
+				return player.Parent ~= Players
+			end,
+		})
+		if session == nil then
+			-- Roblox couldn't load it (or they left while it loaded)
+			if player.Parent == Players then
+				player:Kick("Couldn't load your Ocean County data. Please rejoin.")
+			end
+			return
+		end
+		session:AddUserId(player.UserId) -- lets Roblox find it for data-deletion requests
+		session:Reconcile() -- fills in fields added since they last played
+		session.OnSessionEnd:Connect(function()
+			sessions[player] = nil
+			profiles[player] = nil
+			if player.Parent == Players then
+				player:Kick("Your data was opened on another server. Please rejoin.")
+			end
+		end)
+		if player.Parent ~= Players then
+			session:EndSession()
+			return
+		end
+		sessions[player] = session
+		profiles[player] = session.Data :: Profile
+		publish(player)
+		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		local session = sessions[player]
+		if session then
+			session:EndSession() -- saves and releases the lock
+		end
+	end)
+
+	local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
+	task.spawn(function()
+		while true do
+			task.wait(Economy.PAYCHECK_INTERVAL)
+			for _, player in Players:GetPlayers() do
+				local team = player.Team
+				local id = team and team:GetAttribute("TeamId")
+				local pay = if typeof(id) == "string" then Economy.PAYCHECKS[id] else nil
+				if pay and player.Character and not player:GetAttribute("JailUntil") then
+					DataService.addCash(player, pay)
+					notify:FireClient(player, `Paycheck: +${pay}`)
+				end
+			end
+		end
+	end)
+end
+
+return DataService

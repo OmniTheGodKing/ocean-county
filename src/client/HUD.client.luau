@@ -1,0 +1,154 @@
+--!strict
+-- Top-right status card (cash, team, job, wanted), the Job Center menu,
+-- the job waypoint, and hiding work prompts that aren't for your job.
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
+local UI = require(script.Parent:WaitForChild("UI"))
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local jobAction = remotes:WaitForChild("JobAction") :: RemoteEvent
+local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
+
+local player = Players.LocalPlayer
+local gui = UI.screen("HUD", 5)
+
+-- Status card ----------------------------------------------------------------------
+
+local card = Instance.new("Frame")
+card.AnchorPoint = Vector2.new(1, 0)
+card.Position = UDim2.new(1, -16, 0.4, 0)
+card.Size = UDim2.fromOffset(220, 0)
+card.AutomaticSize = Enum.AutomaticSize.Y
+card.BackgroundColor3 = UI.DARK
+card.BackgroundTransparency = 0.2
+card.Parent = gui
+UI.corner(card)
+local cardPad = Instance.new("UIPadding")
+cardPad.PaddingTop = UDim.new(0, 10)
+cardPad.PaddingBottom = UDim.new(0, 10)
+cardPad.PaddingLeft = UDim.new(0, 12)
+cardPad.PaddingRight = UDim.new(0, 12)
+cardPad.Parent = card
+local cardLayout = Instance.new("UIListLayout")
+cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+cardLayout.Parent = card
+
+local cashLabel = UI.label(card, "$0", 22, Color3.fromRGB(120, 220, 130))
+cashLabel.Font = Enum.Font.GothamBold
+local teamLabel = UI.label(card, "", 13, UI.TEXT)
+local jobLabel = UI.label(card, "", 13)
+local wantedLabel = UI.label(card, "", 14, Color3.fromRGB(255, 100, 90))
+wantedLabel.Font = Enum.Font.GothamBold
+
+-- Job menu ------------------------------------------------------------------------
+
+local jobMenu, jobList = UI.panel(gui, "Job Center", 420)
+
+local function openJobs()
+	UI.clear(jobList)
+	local current = player:GetAttribute("Job")
+	for _, job in Jobs.list do
+		local per = if job.kind == "route" then "per stop" else "per task"
+		UI.label(jobList, `{job.description}  ({UI.money(job.pay)} {per})`, 12)
+		UI.button(jobList, if current == job.id then `{job.name} (current)` else job.name, function()
+			jobAction:FireServer("take", job.id)
+			jobMenu.Visible = false
+		end, if current == job.id then UI.GOOD else UI.DARK)
+	end
+	if current then
+		UI.button(jobList, "Quit my job", function()
+			jobAction:FireServer("quit")
+			jobMenu.Visible = false
+		end, UI.BAD)
+	end
+	jobMenu.Visible = true
+end
+
+openMenu.OnClientEvent:Connect(function(name: unknown)
+	if name == "Jobs" then
+		openJobs()
+	end
+end)
+
+-- Only show work prompts for your job
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	local jobId = prompt:GetAttribute("Job")
+	if jobId and jobId ~= player:GetAttribute("Job") then
+		prompt.Enabled = false -- local only; re-enabled below when your job changes
+	end
+end)
+player:GetAttributeChangedSignal("Job"):Connect(function()
+	for _, prompt in workspace:GetDescendants() do
+		if prompt:IsA("ProximityPrompt") and prompt:GetAttribute("Job") then
+			prompt.Enabled = prompt:GetAttribute("Job") == player:GetAttribute("Job")
+		end
+	end
+end)
+
+-- Job waypoint ---------------------------------------------------------------------
+
+local marker = Instance.new("Part")
+marker.Name = "JobWaypoint"
+marker.Anchored = true
+marker.CanCollide = false
+marker.CanQuery = false
+marker.CanTouch = false
+marker.Size = Vector3.new(6, 60, 6)
+marker.Material = Enum.Material.Neon
+marker.Color = Color3.fromRGB(255, 160, 30)
+marker.Transparency = 0.6
+local markerGui = Instance.new("BillboardGui")
+markerGui.AlwaysOnTop = true
+markerGui.Size = UDim2.fromOffset(180, 40)
+markerGui.Parent = marker
+local markerText = Instance.new("TextLabel")
+markerText.Size = UDim2.fromScale(1, 1)
+markerText.BackgroundColor3 = Color3.fromRGB(200, 120, 20)
+markerText.BackgroundTransparency = 0.2
+markerText.TextColor3 = UI.TEXT
+markerText.Font = Enum.Font.GothamBold
+markerText.TextSize = 13
+markerText.Parent = markerGui
+UI.corner(markerText)
+
+-- Refresh loop ------------------------------------------------------------------------
+
+while true do
+	local cash = (player:GetAttribute("Cash") :: number?) or 0
+	cashLabel.Text = UI.money(cash)
+	teamLabel.Text = if player.Team then player.Team.Name else "Choosing a side"
+
+	local jobId = player:GetAttribute("Job")
+	local job = if typeof(jobId) == "string" then Jobs.byId[jobId] else nil
+	jobLabel.Text = if job then `Job: {job.name}` else ""
+	jobLabel.Visible = job ~= nil
+
+	local now = workspace:GetServerTimeNow()
+	local wantedUntil = player:GetAttribute("WantedUntil")
+	if typeof(wantedUntil) == "number" and wantedUntil > now then
+		local left = math.ceil(wantedUntil - now)
+		wantedLabel.Text = `WANTED  {left // 60}:{string.format("%02d", left % 60)}`
+		wantedLabel.Visible = true
+	else
+		wantedLabel.Visible = false
+	end
+
+	local target = player:GetAttribute("JobTarget")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if typeof(target) == "Vector3" and root and root:IsA("BasePart") then
+		marker.Position = target + Vector3.new(0, 30, 0)
+		markerGui.StudsOffsetWorldSpace = Vector3.new(0, -24, 0)
+		local name = player:GetAttribute("JobTargetName") or "Stop"
+		markerText.Text = `{name}  ·  {math.floor((target - root.Position).Magnitude)} studs`
+		marker.Parent = workspace
+	else
+		marker.Parent = nil
+	end
+
+	card.Visible = player.Character ~= nil
+	task.wait(0.25)
+end

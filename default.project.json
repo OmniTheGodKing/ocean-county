@@ -1,0 +1,77 @@
+{
+  "name": "Ocean County",
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "ChooseTeam": { "$className": "RemoteFunction" },
+        "MDTLookup": { "$className": "RemoteFunction" },
+        "CuffAction": { "$className": "RemoteEvent" },
+        "JailAction": { "$className": "RemoteEvent" },
+        "Notify": { "$className": "RemoteEvent" },
+        "OpenMenu": { "$className": "RemoteEvent" },
+        "VehicleAction": { "$className": "RemoteEvent" },
+        "CrimeAction": { "$className": "RemoteEvent" },
+        "Call911": { "$className": "RemoteEvent" },
+        "DispatchAction": { "$className": "RemoteEvent" },
+        "DispatchUpdate": { "$className": "RemoteEvent" },
+        "JobAction": { "$className": "RemoteEvent" },
+        "WeaponFire": { "$className": "RemoteEvent" },
+        "AdminCommand": { "$className": "RemoteEvent" }
+      }
+    },
+
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      },
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "vendor/ProfileStore/ProfileStore.luau"
+        }
+      }
+    },
+
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+
+    "ServerStorage": {
+      "Loadouts": {
+        "$className": "Folder"
+      }
+    },
+
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+
+    "Teams": {
+      "$className": "Teams"
+    },
+
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
+
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 9
+      }
+    }
+  }
+}

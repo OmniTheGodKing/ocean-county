@@ -1,0 +1,43 @@
+--!strict
+-- Server entry point. Order matters: the map first (spawns, jail, tags), then data,
+-- then systems that fill loadouts, then teams (which hands loadouts out).
+
+local AdminService = require(script.Parent.AdminService)
+local CrimeService = require(script.Parent.CrimeService)
+local CuffService = require(script.Parent.CuffService)
+local DataService = require(script.Parent.DataService)
+local DispatchService = require(script.Parent.DispatchService)
+local FireService = require(script.Parent.FireService)
+local JailService = require(script.Parent.JailService)
+local JobService = require(script.Parent.JobService)
+local MapBuilder = require(script.Parent.MapBuilder)
+local TeamService = require(script.Parent.TeamService)
+local VehicleService = require(script.Parent.VehicleService)
+local WeaponService = require(script.Parent.WeaponService)
+
+local function start(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn(`[Main] {name} failed to start: {err}`)
+	end
+end
+
+start("MapBuilder", MapBuilder.start)
+start("DataService", DataService.start)
+start("CuffService", CuffService.start)
+start("JailService", function()
+	JailService.start({
+		release = CuffService.release,
+		isCuffed = CuffService.isCuffed,
+	})
+end)
+CuffService.onLeftWhileCuffed = JailService.onLeftWhileCuffed
+start("DispatchService", DispatchService.start)
+start("CrimeService", CrimeService.start)
+start("WeaponService", WeaponService.start)
+start("VehicleService", VehicleService.start)
+start("JobService", JobService.start)
+start("FireService", FireService.start)
+start("AdminService", AdminService.start)
+start("TeamService", TeamService.start)
+print("[Main] Ocean County server ready")
