@@ -17,6 +17,8 @@ export type Priority = number -- 1 emergency, 2 urgent, 3 routine
 export type UnitStatus = "assigned" | "enroute" | "onscene" | "transporting"
 export type Status = "pending" | "active" | "resolved" | "cancelled"
 export type Source = "player" | "environment" | "npc"
+-- Display only (the board chip): how the call came in. `source` stays the director's notion.
+export type Origin = "report" | "automated" | "officer" | "service"
 
 export type Incident = {
 	id: number,
@@ -37,6 +39,7 @@ export type Incident = {
 	lifetime: number?, -- seconds before an unanswered incident expires (default UNASSIGNED_LIFETIME)
 	source: Source, -- who caused it: a player, the environment, or an NPC
 	generatorId: string?, -- set when the event director (or a generator) produced it
+	origin: Origin, -- report (player 911/panic), automated, officer (self-started), service (service request)
 }
 
 export type CreateArgs = {
@@ -50,7 +53,10 @@ export type CreateArgs = {
 	lifetime: number?,
 	source: Source?, -- default "player"
 	generatorId: string?,
+	origin: Origin?, -- derived from source/category when omitted
 }
+
+local OFFICER_CATEGORIES: { [string]: boolean } = { traffic_stop = true, pursuit = true }
 
 local UNASSIGNED_LIFETIME = 300 -- nobody responded: auto-cancel after this
 local ASSIGNED_LIFETIME = 900 -- someone is on it: give them longer
@@ -86,6 +92,15 @@ local function removeActive(incident: Incident)
 	end)
 end
 
+local function deriveOrigin(args: CreateArgs): Origin
+	if args.generatorId or (args.source or "player") ~= "player" then
+		return "automated"
+	elseif OFFICER_CATEGORIES[args.category] then
+		return "officer"
+	end
+	return "report"
+end
+
 function IncidentService.create(args: CreateArgs): Incident
 	local t = now()
 	local incident: Incident = {
@@ -105,6 +120,7 @@ function IncidentService.create(args: CreateArgs): Incident
 		lifetime = args.lifetime,
 		source = args.source or "player",
 		generatorId = args.generatorId,
+		origin = args.origin or deriveOrigin(args),
 	}
 	nextId += 1
 	table.insert(incidents, 1, incident)

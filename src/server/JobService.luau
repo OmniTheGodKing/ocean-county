@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
@@ -74,7 +75,7 @@ end
 
 local function takeJob(player: Player, jobId: string)
 	local job = Jobs.byId[jobId]
-	if not job or teamIdOf(player) ~= "Civilian" or player:GetAttribute("JailUntil") then
+	if not job or teamIdOf(player) ~= "Civilian" or CustodyState.isJailed(player) then
 		return
 	end
 	clearJob(player)

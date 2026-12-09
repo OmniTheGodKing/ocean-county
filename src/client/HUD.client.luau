@@ -134,10 +134,32 @@ UI.corner(markerText)
 
 -- Private status: only the server tells me if I'm wanted (nothing about it is replicated to others)
 local myWanted: { untilTime: number, level: number, reason: string }? = nil
+type Progress = {
+	dutyHours: number?,
+	nextRankHours: number?,
+	nextRankAppointed: boolean,
+	needsAcademy: boolean,
+	needsFieldTraining: boolean,
+	fieldTrainingInfo: string?,
+}
+local myProgress: Progress? = nil
 privateStatus.OnClientEvent:Connect(function(status: unknown)
 	myWanted = nil
+	myProgress = nil
 	if typeof(status) ~= "table" then
 		return
+	end
+	local pr = (status :: { [string]: unknown }).progress
+	if typeof(pr) == "table" then
+		local p = pr :: { [string]: unknown }
+		myProgress = {
+			dutyHours = if typeof(p.dutyHours) == "number" then p.dutyHours else nil,
+			nextRankHours = if typeof(p.nextRankHours) == "number" then p.nextRankHours else nil,
+			nextRankAppointed = p.nextRankAppointed == true,
+			needsAcademy = p.needsAcademy == true,
+			needsFieldTraining = p.needsFieldTraining == true,
+			fieldTrainingInfo = if typeof(p.fieldTrainingInfo) == "string" then p.fieldTrainingInfo else nil,
+		}
 	end
 	local w = (status :: { [string]: unknown }).wanted
 	if typeof(w) == "table" then
@@ -160,12 +182,13 @@ while true do
 	teamLabel.Text = if player.Team then player.Team.Name else "Choosing a side"
 
 	local rank = player:GetAttribute("Rank")
-	local duty = player:GetAttribute("DutyHours")
-	local nextHours = player:GetAttribute("NextRankHours")
-	if typeof(rank) == "string" and typeof(duty) == "number" then
-		if typeof(nextHours) ~= "number" then
+	local progress = myProgress
+	local duty = if progress then progress.dutyHours else nil
+	local nextHours = if progress then progress.nextRankHours else nil
+	if typeof(rank) == "string" and duty ~= nil then
+		if nextHours == nil then
 			rankLabel.Text = `{rank}  ·  {duty}h`
-		elseif duty >= nextHours and player:GetAttribute("NextRankAppointed") == true then
+		elseif duty >= nextHours and progress and progress.nextRankAppointed then
 			rankLabel.Text = `{rank}  ·  {duty}h  ·  next rank by appointment`
 		else
 			rankLabel.Text = `{rank}  ·  {duty}h / {nextHours}h`
@@ -174,11 +197,11 @@ while true do
 		rankLabel.Text = ""
 	end
 	rankLabel.Visible = rankLabel.Text ~= ""
-	local info = player:GetAttribute("FieldTrainingInfo")
-	if player:GetAttribute("NeedsAcademy") then
+	local info = if progress then progress.fieldTrainingInfo else nil
+	if progress and progress.needsAcademy then
 		trainingLabel.Text = "Academy needed"
-	elseif player:GetAttribute("NeedsFieldTraining") then
-		trainingLabel.Text = if typeof(info) == "string" then `Field training: {info}` else "Field training"
+	elseif progress and progress.needsFieldTraining then
+		trainingLabel.Text = if info ~= nil then `Field training: {info}` else "Field training"
 	else
 		trainingLabel.Text = ""
 	end

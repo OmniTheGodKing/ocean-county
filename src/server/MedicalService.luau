@@ -234,6 +234,7 @@ function MedicalService.spawnCall(): number?
 		caller = "Bystander",
 		source = "npc",
 		generatorId = "medical_npc",
+		origin = "automated",
 	})
 	local case: Case = {
 		incidentId = incident.id,

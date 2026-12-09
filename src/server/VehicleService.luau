@@ -8,6 +8,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
@@ -416,7 +417,7 @@ local function enterSeat(player: Player, model: Model, st: Seat)
 	if not humanoid or humanoid.Health <= 0 or st.Occupant or humanoid.SeatPart then
 		return
 	end
-	if player:GetAttribute("Cuffed") or player:GetAttribute("JailUntil") then
+	if player:GetAttribute("Cuffed") or CustodyState.isJailed(player) then
 		return
 	end
 	if st:IsA("VehicleSeat") and not canDrive(player, model) then
@@ -469,7 +470,7 @@ local function hookSeats(model: Model)
 			end
 			local character = left and left.Parent
 			local player = character and Players:GetPlayerFromCharacter(character)
-			if character and character:IsA("Model") and player and not (VehicleService.isEscorted ~= nil and VehicleService.isEscorted(player)) and not player:GetAttribute("JailUntil") then
+			if character and character:IsA("Model") and player and not (VehicleService.isEscorted ~= nil and VehicleService.isEscorted(player)) and not CustodyState.isJailed(player) then
 				local side = if chassis.CFrame:PointToObjectSpace(st.Position).X < 0 then -1 else 1
 				local halfWidth = chassis.Size.X / 2
 				task.defer(function()
@@ -557,7 +558,7 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	local config = Vehicles.byId[vehicleId]
 	local teamId = teamIdOf(player)
 	local root = rootOf(player)
-	if not config or not teamId or not root or player:GetAttribute("JailUntil") or player:GetAttribute("Cuffed") then
+	if not config or not teamId or not root or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") then
 		return
 	end
 	if not Vehicles.allowed(config, teamId) then
@@ -631,7 +632,7 @@ local function recoverVehicle(player: Player)
 	local model = owned[player]
 	local chassis = model and model.PrimaryPart
 	local teamId = teamIdOf(player)
-	if not model or not chassis or not model.Parent or not teamId or player:GetAttribute("JailUntil") or player:GetAttribute("Cuffed") then
+	if not model or not chassis or not model.Parent or not teamId or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") then
 		notify:FireClient(player, "You don't have a vehicle out.")
 		return
 	end

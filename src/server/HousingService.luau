@@ -8,6 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Housing = require(ReplicatedStorage.Shared.Housing)
@@ -115,7 +116,7 @@ local function claim(player: Player, announce: boolean)
 end
 
 local function isBlocked(player: Player): boolean
-	return player:GetAttribute("Cuffed") ~= nil or player:GetAttribute("JailUntil") ~= nil
+	return player:GetAttribute("Cuffed") ~= nil or CustodyState.isJailed(player)
 end
 
 local function isSeated(player: Player): boolean

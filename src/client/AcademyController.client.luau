@@ -10,6 +10,19 @@ local UI = require(script.Parent:WaitForChild("UI"))
 local academy = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Academy") :: RemoteFunction
 
 local player = Players.LocalPlayer
+
+-- Whether I still need the academy comes from my private status (not replicated to others)
+local needsAcademy = false
+;(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PrivateStatus") :: RemoteEvent).OnClientEvent:Connect(function(status: unknown)
+	needsAcademy = false
+	if typeof(status) == "table" then
+		local progress = (status :: { [string]: unknown }).progress
+		if typeof(progress) == "table" then
+			needsAcademy = (progress :: { [string]: unknown }).needsAcademy == true
+		end
+	end
+end)
+
 local gui = UI.screen("Academy", 20)
 local panel, list, heading = UI.panel(gui, "Academy", 460)
 
@@ -121,7 +134,7 @@ task.spawn(function()
 	while true do
 		local b = button
 		if b then
-			b.Visible = player.Character ~= nil and player:GetAttribute("NeedsAcademy") == true
+			b.Visible = player.Character ~= nil and needsAcademy
 		end
 		task.wait(0.5)
 	end

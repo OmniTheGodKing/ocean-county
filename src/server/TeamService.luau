@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Teams = game:GetService("Teams")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local CustodyState = require(script.Parent.CustodyState)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -73,7 +74,7 @@ local teamIdOf = Util.teamIdOf
 
 local function giveLoadout(player: Player)
 	local teamId = teamIdOf(player)
-	if not teamId or player:GetAttribute("JailUntil") then
+	if not teamId or CustodyState.isJailed(player) then
 		return
 	end
 	local loadouts = ServerStorage:FindFirstChild("Loadouts")
@@ -120,7 +121,7 @@ local function onChooseTeam(player: Player, teamId: unknown): (boolean, string?)
 	if player:GetAttribute("Cuffed") or player:GetAttribute("Downed") then
 		return false, "You can't switch teams right now."
 	end
-	if player:GetAttribute("JailUntil") then
+	if CustodyState.isJailed(player) then
 		if config.isLaw then
 			return false, "You have jail time to serve first."
 		end

@@ -452,7 +452,7 @@ end)
 
 task.spawn(function()
 	while true do
-		vButton.Visible = player.Character ~= nil and not player:GetAttribute("JailUntil")
+		vButton.Visible = player.Character ~= nil and not player:GetAttribute("InCustody")
 		task.wait(0.5)
 	end
 end)

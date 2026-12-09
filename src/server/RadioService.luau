@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
+local CustodyState = require(script.Parent.CustodyState)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
@@ -59,7 +60,7 @@ local function onSend(player: Player, channelId: unknown, kind: unknown, body: u
 	if typeof(channelId) ~= "string" or not Radio.canUse(teamIdOf(player), channelId) then
 		return
 	end
-	if player:GetAttribute("Cuffed") or player:GetAttribute("JailUntil") then
+	if player:GetAttribute("Cuffed") or CustodyState.isJailed(player) then
 		return
 	end
 

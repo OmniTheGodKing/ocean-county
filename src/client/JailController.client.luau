@@ -15,6 +15,22 @@ local jailAction = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("JailA
 
 local player = Players.LocalPlayer
 
+-- My own jail time and reason come from the private status remote (not replicated to others)
+local myJail: { untilTime: number, reason: string }? = nil
+;(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PrivateStatus") :: RemoteEvent).OnClientEvent:Connect(function(status: unknown)
+	myJail = nil
+	if typeof(status) ~= "table" then
+		return
+	end
+	local j = (status :: { [string]: unknown }).jail
+	if typeof(j) == "table" then
+		local info = j :: { [string]: unknown }
+		if typeof(info.untilTime) == "number" then
+			myJail = { untilTime = info.untilTime, reason = if typeof(info.reason) == "string" then info.reason else "" }
+		end
+	end
+end)
+
 local BOOKING_RANGE = 12
 
 local DARK = Color3.fromRGB(18, 22, 30)
@@ -321,11 +337,10 @@ task.spawn(function()
 		end
 
 		-- Inmate timer
-		local untilTime = player:GetAttribute("JailUntil")
-		if typeof(untilTime) == "number" then
-			local reason = player:GetAttribute("JailReason")
-			local left = untilTime - workspace:GetServerTimeNow()
-			timer.Text = `Jailed: {formatTime(left)}` .. (if typeof(reason) == "string" then `  ·  {reason}` else "")
+		local jailInfo = myJail
+		if jailInfo then
+			local left = jailInfo.untilTime - workspace:GetServerTimeNow()
+			timer.Text = `Jailed: {formatTime(left)}` .. (if jailInfo.reason ~= "" then `  ·  {jailInfo.reason}` else "")
 			timer.Visible = true
 		else
 			timer.Visible = false

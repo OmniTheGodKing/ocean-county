@@ -82,6 +82,8 @@ type CallInfo = {
 	level: number?,
 	status: string?,
 	units: { { name: string, status: string } }?,
+	origin: string?,
+	fromPlayer: boolean?,
 }
 
 local board, boardList = UI.panel(gui, "Active Calls", 420)
@@ -112,13 +114,43 @@ markerText.TextSize = 14
 markerText.Parent = markerGui
 UI.corner(markerText)
 
+-- Source chips: compact tag before each call line (rich text so it stays one line on phones)
+local ORIGIN_CHIPS: { [string]: { text: string, color: string } } = {
+	report = { text = "911", color = "#ff6b6b" },
+	automated = { text = "AUTO", color = "#9aa4b8" },
+	officer = { text = "OFFICER", color = "#5b9bff" },
+	service = { text = "SERVICE", color = "#f0b440" },
+}
+
+-- P1 first, then player-made before generated within a priority, then oldest first
+local function sortedCalls(): { CallInfo }
+	local list = table.clone(calls)
+	table.sort(list, function(a, b)
+		local la = a.level or (if a.priority then 1 else 2)
+		local lb = b.level or (if b.priority then 1 else 2)
+		if la ~= lb then
+			return la < lb
+		end
+		local pa = a.fromPlayer == true
+		local pb = b.fromPlayer == true
+		if pa ~= pb then
+			return pa
+		end
+		if a.created ~= b.created then
+			return a.created < b.created
+		end
+		return a.id < b.id
+	end)
+	return list
+end
+
 local function refreshBoard()
 	UI.clear(boardList)
 	if #calls == 0 then
 		UI.label(boardList, "No active calls.", 14)
 	end
 	local now = workspace:GetServerTimeNow()
-	for _, c in calls do
+	for _, c in sortedCalls() do
 		local age = math.floor((now - c.created) / 60)
 		local names = {}
 		if typeof(c.units) == "table" then
@@ -131,7 +163,10 @@ local function refreshBoard()
 		end
 		local who = if #names > 0 then table.concat(names, ", ") else "nobody yet"
 		local level = if typeof(c.level) == "number" then `P{c.level} ` else (if c.priority then "[PRIORITY] " else "")
-		UI.label(boardList, `{level}{c.ref or ("#" .. tostring(c.id))} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
+		local chip = ORIGIN_CHIPS[c.origin or ""]
+		local chipText = if chip then `<font color="{chip.color}"><b>[{chip.text}]</b></font> ` else ""
+		local header = UI.label(boardList, `{chipText}{level}{c.ref or ("#" .. tostring(c.id))} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
+		header.RichText = true
 		UI.label(boardList, c.text, 15, UI.TEXT)
 		UI.label(boardList, `Responding: {who}`, 12)
 		local mine = respondingTo == c.id
@@ -402,7 +437,7 @@ end)
 task.spawn(function()
 	while true do
 		local alive = player.Character ~= nil
-		local jailed = player:GetAttribute("JailUntil") ~= nil
+		local jailed = player:GetAttribute("InCustody") == true
 		b911.Visible = alive and not jailed
 		bCalls.Visible = alive and isResponder()
 		bMdt.Visible = alive and isLaw()

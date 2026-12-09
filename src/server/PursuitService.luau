@@ -154,6 +154,7 @@ local function incidentFor(officer: Player, driver: Player, plate: string, posit
 		position = position,
 		caller = officer.Name,
 		subject = driver,
+		origin = "officer",
 	})
 	IncidentService.assign(officer, incident.id)
 	return incident

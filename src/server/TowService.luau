@@ -387,6 +387,7 @@ local function openCall(kind: "wreck" | "vehicle", target: Model, label: string,
 		lifetime = EXPIRE_AFTER,
 		source = "environment",
 		generatorId = generatorId,
+		origin = "automated",
 	})
 	local call: Call = {
 		incidentId = incident.id,

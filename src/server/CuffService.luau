@@ -6,6 +6,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local Authorization = require(script.Parent.Authorization)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
@@ -336,7 +337,7 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 
 	local problem: string? = nil
 	if action == "cuff" then
-		if states[suspect] or suspect:GetAttribute("JailUntil") then
+		if states[suspect] or CustodyState.isJailed(suspect) then
 			return
 		end
 		if isLaw(suspect) then

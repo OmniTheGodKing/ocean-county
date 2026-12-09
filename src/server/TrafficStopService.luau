@@ -163,6 +163,7 @@ local function onStart(officer: Player, rawReason: unknown)
 		position = vehicle:GetPivot().Position,
 		caller = officer.Name,
 		subject = driver,
+		origin = "officer",
 	})
 	IncidentService.assign(officer, incident.id)
 	IncidentService.setStatus(officer, "onscene")

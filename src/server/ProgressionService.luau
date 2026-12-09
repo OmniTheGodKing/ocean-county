@@ -17,15 +17,17 @@
 -- kept in memory and whole minutes are added to the current agency, up to Ranks.DAILY_CAP_MINUTES per
 -- UTC day. Pay is not affected by the cap.
 --
--- Shown to clients as attributes: Rank, DutyHours, NextRankHours, NextRankAppointed, NeedsAcademy,
--- NeedsFieldTraining, FieldTrainingInfo. None of these are sensitive.
+-- Rank is a public attribute (insignia). Duty hours, next-rank hours, academy and field-training
+-- progress go only to the player themself, in the "progress" section of PrivateStatus.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
+local PrivateStatus = require(script.Parent.PrivateStatus)
 local RateLimit = require(script.Parent.RateLimit)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -95,20 +97,13 @@ local function publish(player: Player)
 	local p = teamId and progressFor(player, teamId)
 	if not teamId or not p then
 		player:SetAttribute("Rank", nil)
-		player:SetAttribute("DutyHours", nil)
-		player:SetAttribute("NextRankHours", nil)
-		player:SetAttribute("NextRankAppointed", nil)
-		player:SetAttribute("NeedsAcademy", nil)
-		player:SetAttribute("NeedsFieldTraining", nil)
-		player:SetAttribute("FieldTrainingInfo", nil)
+		PrivateStatus.set(player, { progress = false })
 		return
 	end
 	local ladder = Ranks.ladders[teamId]
 	local nextRank = ladder[Ranks.rankIndex(teamId, p.rank) + 1]
+	-- Rank is public (insignia). Hours and training progress are private: PrivateStatus "progress".
 	player:SetAttribute("Rank", p.rank)
-	player:SetAttribute("DutyHours", hours(eligibleMinutes(player, teamId)))
-	player:SetAttribute("NextRankHours", if nextRank then hours(nextRank.minutes) else nil)
-	player:SetAttribute("NextRankAppointed", if nextRank and not nextRank.auto then true else nil)
 	-- Shows the Academy button until this agency's academy is passed (if the ladder needs it)
 	local needsAcademy = false
 	for _, r in ladder do
@@ -116,10 +111,17 @@ local function publish(player: Player)
 			needsAcademy = true
 		end
 	end
-	player:SetAttribute("NeedsAcademy", needsAcademy or nil)
 	local training = inFieldTraining(teamId, p)
-	player:SetAttribute("NeedsFieldTraining", training or nil)
-	player:SetAttribute("FieldTrainingInfo", if training then fieldTrainingInfo(p) else nil)
+	PrivateStatus.set(player, {
+		progress = {
+			dutyHours = hours(eligibleMinutes(player, teamId)),
+			nextRankHours = if nextRank then hours(nextRank.minutes) else nil,
+			nextRankAppointed = nextRank ~= nil and not nextRank.auto,
+			needsAcademy = needsAcademy,
+			needsFieldTraining = training,
+			fieldTrainingInfo = if training then fieldTrainingInfo(p) else nil,
+		},
+	})
 end
 
 -- Moves the player up through automatic ranks they now qualify for
@@ -204,7 +206,7 @@ local function checkpointSweep()
 	for _, player in Players:GetPlayers() do
 		local id = teamIdOf(player)
 		local p = id and progressFor(player, id)
-		if not id or not p or player:GetAttribute("JailUntil") or not inFieldTraining(id, p) then
+		if not id or not p or CustodyState.isJailed(player) or not inFieldTraining(id, p) then
 			continue
 		end
 		local root = Util.rootOf(player)

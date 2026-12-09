@@ -52,16 +52,17 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Duty-time payroll, remove all emergency outcome pay (static)
 - [x] Remove overhead WANTED tags (static)
 - [x] Event director step 1: roles, incident source, generators (Medical/Fire/Tow port), :director (static)
-- [ ] Event director step 2: police generator, composite collision with per-role fallbacks
+- [x] Police routine call generator (static)
+- [ ] **next** Event director step 2: composite collision (police scene, EMS patient, tow wreck) with per-role fallbacks
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
 - [ ] Persistent identity + vehicle records (stable vehicle ID, registration, citations, balances)
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
 - [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)
 - [x] Leak pass 2: vehicle owner, pursuit tags, escort moved server-side (static)
-- [ ] Leak pass 3: JailUntil/JailReason replicate (who was arrested and why); review OwnedVehicles, BodyCam attrs
+- [x] Leak pass 3: jail reason/time and progress moved to PrivateStatus; public InCustody only (static)
 - [x] Progression: duty minutes per agency, academy + field training, appointed eligibility hours, service stats, no XP (static, Council)
-- [ ] Board source tags (player report / automated / officer-initiated / service request), player-first ordering
+- [x] Board source tags + player-first sort (static)
 - [ ] MDT: person/vehicle records, warrants, BOLOs; lookups gated by legitimate grounds
 - [ ] ID interaction (voluntary vs compulsory), detention validation
 - [ ] Officer-observed violations (speeding first), traffic cameras, mail and fines, registration suspension

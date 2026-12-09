@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-08
+- Officers get routine calls (noise, welfare checks, parking, alarms) when it's quiet, so solo patrol has work.
+- The calls board shows where each call came from: 911, AUTO, OFFICER or SERVICE. Player calls go above generated ones.
+- Why you were jailed and how long is now private to you.
 - Ranks now come from time on duty plus training: academy, then a field training run (checkpoints, radio, 3 calls). No more XP for arrests or calls; those show up as service stats instead.
 - Car ownership and pursuit tags are no longer visible to other players' clients.
 - Wanted status is private now: only you see yours. Officers can run someone on the MDT only after a stop or detention.

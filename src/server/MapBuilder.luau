@@ -12,7 +12,7 @@
 -- Gameplay hooks the other systems look for (CollectionService tags):
 --   VehicleSpawn (attribute Teams = "GPD,OCSO"), Robbable, JobBoard, WorkSpot, DropPoint,
 --   BusStop, Dealership, ModShop, FuelPump, RepairBay, Realty, Property (a house model, attributes Tier and PropertyId), FireSpot,
---   PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
+--   PoliceCallSpot (attribute DisplayName; generated police calls happen here), PatrolCheckpoint (attribute CheckpointId; field training for agencies), Impound (tow drop zone). Plus Workspace.Jail (see JailService) and team SpawnLocations.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -546,6 +546,25 @@ local function buildLocations()
 		spot.Transparency = 1
 		spot.CanCollide = false
 		tag(spot, "FireSpot", {})
+	end
+
+	-- Police call spots: roadside places the generated routine police calls happen (PoliceCallService)
+	local policeSpots = {
+		{ "the Greenville Plaza", Vector3.new(50, 0.4, -92) },
+		{ "Main St and 1st Ave", Vector3.new(16, 0.4, -100) },
+		{ "the north end of Elm St", Vector3.new(-184, 0.4, -250) },
+		{ "the east side shops", Vector3.new(216, 0.4, 0) },
+		{ "Riverside Dr", Vector3.new(-100, 0.4, 284) },
+		{ "the west side blocks", Vector3.new(-284, 0.4, -100) },
+		{ "the Cape River bridge approach", Vector3.new(12, 0.4, 390) },
+		{ "Pelican Cove coastal road", Vector3.new(838, 0.4, -300) },
+		{ "US-74 near Greenville", Vector3.new(-340, 0.4, 20) },
+	}
+	for _, entry in policeSpots do
+		local spot = part("PoliceCallSpot", Vector3.new(1, 1, 1), entry[2] + Vector3.new(0, 0.5, 0), GRASS, nil)
+		spot.Transparency = 1
+		spot.CanCollide = false
+		tag(spot, "PoliceCallSpot", { DisplayName = entry[1] })
 	end
 
 	-- Patrol checkpoints for field training: road intersections spread around Greenville.

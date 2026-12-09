@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Authorization = require(script.Parent.Authorization)
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local CrimeService = require(script.Parent.CrimeService)
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
@@ -40,6 +41,7 @@ local notify = remotes.Notify :: RemoteEvent
 local store: DataStore? = nil
 local hooks: Hooks? = nil
 local jailUntil: { [Player]: number } = {} -- server time when they get out
+local jailReason: { [Player]: string } = {}
 local leftCuffed: { [Player]: boolean } = {} -- set by CuffService as a cuffed player leaves
 
 local now = Util.now
@@ -172,8 +174,9 @@ end
 local function jail(player: Player, seconds: number, reason: string)
 	local untilTime = now() + seconds
 	jailUntil[player] = untilTime
-	player:SetAttribute("JailUntil", untilTime)
-	player:SetAttribute("JailReason", reason)
+	jailReason[player] = reason
+	CustodyState.set(player, { untilTime = untilTime, reason = reason })
+	CrimeService.pushStatus(player)
 	stripTools(player)
 	-- Out of any car seat first, or the teleport would drag the car along
 	local character = player.Character
@@ -191,8 +194,9 @@ end
 
 local function release(player: Player)
 	jailUntil[player] = nil
-	player:SetAttribute("JailUntil", nil)
-	player:SetAttribute("JailReason", nil)
+	jailReason[player] = nil
+	CustodyState.set(player, nil)
+	CrimeService.pushStatus(player)
 	local releasePoints = partsNamed("ReleasePoint")
 	sendTo(player, releasePoints[1])
 	notify:FireClient(player, "You've been released. Stay out of trouble.")
@@ -200,7 +204,12 @@ local function release(player: Player)
 end
 
 function JailService.isJailed(player: Player): boolean
-	return jailUntil[player] ~= nil
+	return CustodyState.isJailed(player)
+end
+
+-- Private: for server code and the jailed player's own PrivateStatus only
+function JailService.jailInfo(player: Player): CustodyState.JailInfo?
+	return CustodyState.get(player)
 end
 
 -- For admin commands
@@ -330,6 +339,7 @@ function JailService.start(cuffHooks: Hooks)
 		player.CharacterAdded:Connect(function()
 			if jailUntil[player] then
 				-- Respawned while jailed: back to a cell
+				CrimeService.pushStatus(player)
 				task.defer(function()
 					stripTools(player)
 					sendTo(player, randomCell())
@@ -354,8 +364,9 @@ function JailService.start(cuffHooks: Hooks)
 		local remaining = profile.jail.seconds
 		if remaining > 0 and player.Parent and not jailUntil[player] then
 			jailUntil[player] = now() + remaining
-			player:SetAttribute("JailUntil", jailUntil[player])
-			player:SetAttribute("JailReason", if profile.jail.reason ~= "" then profile.jail.reason else "Unserved jail time")
+			jailReason[player] = if profile.jail.reason ~= "" then profile.jail.reason else "Unserved jail time"
+			CustodyState.set(player, { untilTime = jailUntil[player], reason = jailReason[player] })
+			CrimeService.pushStatus(player)
 			if player.Character then
 				stripTools(player)
 				sendTo(player, randomCell())
@@ -368,7 +379,7 @@ function JailService.start(cuffHooks: Hooks)
 		local untilTime = jailUntil[player]
 		jailUntil[player] = nil
 		local remaining = if untilTime then untilTime - now() else 0
-		local reason = (player:GetAttribute("JailReason") :: string?) or "Unserved jail time"
+		local reason = jailReason[player] or "Unserved jail time"
 		local wasCuffed = leftCuffed[player] or (hooks ~= nil and hooks.isCuffed(player))
 		leftCuffed[player] = nil
 		if wasCuffed and remaining < Charges.LEFT_WHILE_CUFFED then
@@ -381,6 +392,8 @@ function JailService.start(cuffHooks: Hooks)
 		-- Not cleared right away: the leaving hook may run after this and still needs it
 		task.delay(10, function()
 			jailUntil[player] = nil
+			jailReason[player] = nil
+			CustodyState.forget(player)
 			leftCuffed[player] = nil
 		end)
 	end)

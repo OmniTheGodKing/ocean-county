@@ -12,8 +12,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local Crime = require(ReplicatedStorage.Shared.Crime)
 local CuffService = require(script.Parent.CuffService)
+local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local PrivateStatus = require(script.Parent.PrivateStatus)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
@@ -28,7 +30,6 @@ local TASER_STUN = 4
 local remotes = ReplicatedStorage.Remotes
 local crimeAction = remotes.CrimeAction :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
-local privateStatus = remotes.PrivateStatus :: RemoteEvent
 
 local CrimeService = {}
 
@@ -58,15 +59,23 @@ local wanted: { [Player]: WantedInfo? } = {}
 local crimeTitles: { [Player]: string? } = {}
 local wantedCallbacks: { (Player, WantedInfo?) -> () } = {}
 
+-- One payload for everything private about me: wanted, crime title, jail (from CustodyState).
 local function sendStatus(player: Player)
 	if player.Parent ~= Players then
 		return
 	end
 	local info = wanted[player]
-	privateStatus:FireClient(player, {
-		wanted = if info then { untilTime = info.untilTime, level = info.level, reason = info.reason } else nil,
-		crimeTitle = crimeTitles[player],
+	local jail = CustodyState.get(player)
+	PrivateStatus.set(player, {
+		wanted = if info then { untilTime = info.untilTime, level = info.level, reason = info.reason } else false,
+		crimeTitle = crimeTitles[player] or false,
+		jail = if jail then { untilTime = jail.untilTime, reason = jail.reason } else false,
 	})
+end
+
+-- JailService calls this whenever custody changes
+function CrimeService.pushStatus(player: Player)
+	sendStatus(player)
 end
 
 local function setWanted(player: Player, info: WantedInfo?)
@@ -158,7 +167,7 @@ local function setupRobbable(register: BasePart)
 		-- The alarm trips as soon as someone starts the robbery
 		-- One alarm per register per 30s, however many times someone taps the prompt
 		if not isLaw(player) and prompt.Enabled and RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
-			DispatchService.createCall("police", `Silent alarm: {name} ({tier.name})`, register.Position, nil, tier.major, "robbery", player)
+			DispatchService.createCall("police", `Silent alarm: {name} ({tier.name})`, register.Position, nil, tier.major, "robbery", player, "automated")
 		end
 	end)
 
@@ -167,7 +176,7 @@ local function setupRobbable(register: BasePart)
 			notify:FireClient(player, "You're a cop.")
 			return
 		end
-		if player:GetAttribute("Cuffed") or player:GetAttribute("JailUntil") then
+		if player:GetAttribute("Cuffed") or CustodyState.isJailed(player) then
 			return
 		end
 		if not RunService:IsStudio() and policeOnline() < tier.minPolice then

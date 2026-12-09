@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CustodyState = require(script.Parent.CustodyState)
 local CuffService = require(script.Parent.CuffService)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
@@ -85,6 +86,7 @@ local function down(victim: Player, humanoid: Humanoid)
 			text = "Person down",
 			position = root.Position,
 			subject = victim,
+			origin = "report",
 		})
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "RevivePrompt"
@@ -129,7 +131,7 @@ end
 function WeaponService.damage(victim: Player, amount: number, attacker: Player?)
 	local character = victim.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 or victim:GetAttribute("Downed") or victim:GetAttribute("JailUntil") then
+	if not humanoid or humanoid.Health <= 0 or victim:GetAttribute("Downed") or CustodyState.isJailed(victim) then
 		return
 	end
 	if humanoid.Health - amount <= 1 then

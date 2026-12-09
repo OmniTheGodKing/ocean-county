@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local CustodyState = require(script.Parent.CustodyState)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -431,7 +432,7 @@ function DataService.start()
 			for _, player in Players:GetPlayers() do
 				local id = Util.teamIdOf(player)
 				local pay = if id then Economy.PAYCHECKS[id] else nil
-				if not pay or not player.Character or player:GetAttribute("JailUntil") then
+				if not pay or not player.Character or CustodyState.isJailed(player) then
 					continue -- not on duty (or jailed): no time, and idle state is left alone
 				end
 				local window = if id == "Civilian" then Economy.ACTIVE_WINDOW else Economy.DUTY_ACTIVE_WINDOW

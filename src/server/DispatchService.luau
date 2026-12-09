@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
+local CustodyState = require(script.Parent.CustodyState)
 local Authorization = require(script.Parent.Authorization)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
@@ -71,6 +72,8 @@ local function view(incident: IncidentService.Incident)
 		priority = incident.priority == 1, -- old clients: on/off flag
 		level = incident.priority,
 		status = incident.status,
+		origin = incident.origin,
+		fromPlayer = incident.source == "player", -- board sort: player-made first within a priority
 	}
 end
 
@@ -116,7 +119,7 @@ function DispatchService.open(args: IncidentService.CreateArgs): IncidentService
 end
 
 -- Old form, kept so existing callers work. priority = true means P1, otherwise P2.
-function DispatchService.createCall(kind: Kind, text: string, position: Vector3, caller: string?, priority: boolean?, category: string?, subject: Player?): number
+function DispatchService.createCall(kind: Kind, text: string, position: Vector3, caller: string?, priority: boolean?, category: string?, subject: Player?, origin: IncidentService.Origin?): number
 	local incident = DispatchService.open({
 		audience = kind,
 		category = category or (if caller then "911" else "alarm"),
@@ -125,6 +128,7 @@ function DispatchService.createCall(kind: Kind, text: string, position: Vector3,
 		position = position,
 		caller = caller,
 		subject = subject,
+		origin = origin,
 	})
 	return incident.id
 end
@@ -172,6 +176,7 @@ local function on911(player: Player, kind: unknown, text: unknown)
 		position = root.Position,
 		caller = player.DisplayName,
 		subject = player,
+		origin = "report",
 	})
 	notify:FireClient(player, "911: Help is on the way.")
 end
@@ -199,6 +204,7 @@ local function onDispatchAction(player: Player, action: unknown, id: unknown)
 				position = root.Position,
 				caller = player.DisplayName,
 				subject = player,
+				origin = "report",
 			})
 		end
 		return
@@ -256,7 +262,7 @@ local function lookupPlayer(target: Player): { string }
 	if wanted then
 		table.insert(lines, `*** WANTED: {wanted.reason} ***`)
 	end
-	if target:GetAttribute("JailUntil") then
+	if CustodyState.isJailed(target) then
 		table.insert(lines, "IN CUSTODY")
 	end
 	local profile = DataService.get(target)

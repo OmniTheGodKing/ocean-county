@@ -297,6 +297,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 		position = center,
 		source = "environment",
 		generatorId = "fire_random",
+		origin = "automated",
 	}).id
 
 	-- Spreading: a flame appears near an existing one if the crew isn't on it
