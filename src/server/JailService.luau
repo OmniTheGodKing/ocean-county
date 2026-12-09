@@ -35,6 +35,7 @@ local notify = remotes.Notify :: RemoteEvent
 local store: DataStore? = nil
 local hooks: Hooks? = nil
 local jailUntil: { [Player]: number } = {} -- server time when they get out
+local leftCuffed: { [Player]: boolean } = {} -- set by CuffService as a cuffed player leaves
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -133,24 +134,16 @@ end
 
 -- Saving -----------------------------------------------------------------
 
-local function save(player: Player, seconds: number)
-	if not store then
-		return
-	end
-	local key = tostring(player.UserId)
-	local ok, err = pcall(function()
-		if seconds > 0 then
-			(store :: DataStore):SetAsync(key, math.ceil(seconds))
-		else
-			(store :: DataStore):RemoveAsync(key)
-		end
-	end)
-	if not ok then
-		warn(`[JailService] Couldn't save jail time for {player.Name}: {err}`)
+-- Jail time lives in the player's profile (DataService), so it saves with everything else.
+-- The old JailTime_v1 store is only read once per player, to carry over sentences from before.
+local function save(player: Player, seconds: number, reason: string?)
+	local profile = DataService.get(player)
+	if profile then
+		profile.jail = { seconds = math.max(0, math.ceil(seconds)), reason = reason or "Unserved jail time" }
 	end
 end
 
-local function load(player: Player): number
+local function loadLegacy(player: Player): number
 	if not store then
 		return 0
 	end
@@ -194,6 +187,7 @@ local function jail(player: Player, seconds: number, reason: string)
 		humanoid.Sit = false
 	end
 	sendTo(player, randomCell())
+	save(player, seconds, reason)
 end
 
 local function release(player: Player)
@@ -203,7 +197,7 @@ local function release(player: Player)
 	local releasePoints = partsNamed("ReleasePoint")
 	sendTo(player, releasePoints[1])
 	notify:FireClient(player, "You've been released. Stay out of trouble.")
-	task.spawn(save, player, 0)
+	save(player, 0)
 end
 
 function JailService.isJailed(player: Player): boolean
@@ -216,7 +210,6 @@ function JailService.sentence(player: Player, seconds: number, reason: string)
 		hooks.release(player)
 	end
 	jail(player, seconds, reason)
-	task.spawn(save, player, seconds)
 end
 
 function JailService.free(player: Player)
@@ -271,7 +264,6 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	local reason = table.concat(names, ", ")
 	h.release(suspect)
 	jail(suspect, total, reason)
-	task.spawn(save, suspect, total)
 
 	local wasWanted = typeof(suspect:GetAttribute("WantedUntil")) == "number"
 		and (suspect:GetAttribute("WantedUntil") :: number) > now()
@@ -314,8 +306,10 @@ local function onJailAction(officer: Player, action: unknown, target: unknown, c
 end
 
 -- Called by CuffService right before a cuffed player leaves the game
+-- Called by CuffService as a cuffed player leaves. Roblox doesn't promise which PlayerRemoving
+-- handler runs first, so the leaving hook below checks both this flag and the live cuff state.
 function JailService.onLeftWhileCuffed(player: Player)
-	save(player, Charges.LEFT_WHILE_CUFFED)
+	leftCuffed[player] = true
 end
 
 function JailService.start(cuffHooks: Hooks)
@@ -343,28 +337,53 @@ function JailService.start(cuffHooks: Hooks)
 				end)
 			end
 		end)
-
-		local remaining = load(player)
-		if remaining > 0 and player.Parent then
-			jailUntil[player] = now() + remaining
-			player:SetAttribute("JailUntil", jailUntil[player])
-			player:SetAttribute("JailReason", "Unserved jail time")
-			if player.Character then
-				sendTo(player, randomCell())
-			end
-		end
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
 
-	Players.PlayerRemoving:Connect(function(player)
+	-- Saved jail time comes back when the profile loads
+	DataService.onLoaded(function(player, profile)
+		if not profile.legacyJailChecked then
+			local old = loadLegacy(player)
+			if old > profile.jail.seconds then
+				profile.jail = { seconds = old, reason = "Unserved jail time" }
+			end
+			profile.legacyJailChecked = true
+		end
+		local remaining = profile.jail.seconds
+		if remaining > 0 and player.Parent and not jailUntil[player] then
+			jailUntil[player] = now() + remaining
+			player:SetAttribute("JailUntil", jailUntil[player])
+			player:SetAttribute("JailReason", if profile.jail.reason ~= "" then profile.jail.reason else "Unserved jail time")
+			if player.Character then
+				stripTools(player)
+				sendTo(player, randomCell())
+			end
+		end
+	end)
+
+	-- Leaving: freeze what's left. Leaving while cuffed means at least LEFT_WHILE_CUFFED.
+	DataService.onLeaving(function(player, profile)
 		local untilTime = jailUntil[player]
 		jailUntil[player] = nil
-		if untilTime then
-			save(player, untilTime - now())
+		local remaining = if untilTime then untilTime - now() else 0
+		local reason = (player:GetAttribute("JailReason") :: string?) or "Unserved jail time"
+		local wasCuffed = leftCuffed[player] or (hooks ~= nil and hooks.isCuffed(player))
+		leftCuffed[player] = nil
+		if wasCuffed and remaining < Charges.LEFT_WHILE_CUFFED then
+			remaining = Charges.LEFT_WHILE_CUFFED
+			reason = "Left the game while cuffed"
 		end
+		profile.jail = { seconds = math.max(0, math.ceil(remaining)), reason = reason }
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		-- Not cleared right away: the leaving hook may run after this and still needs it
+		task.delay(10, function()
+			jailUntil[player] = nil
+			leftCuffed[player] = nil
+		end)
 	end)
 
 	-- Once a second: let out anyone whose time is up, send escapees back
@@ -373,6 +392,9 @@ function JailService.start(cuffHooks: Hooks)
 			task.wait(1)
 			local t = now()
 			for player, untilTime in jailUntil do
+				if player.Parent ~= Players then
+					continue -- left; the leaving hook already saved their time
+				end
 				if t >= untilTime then
 					release(player)
 				else

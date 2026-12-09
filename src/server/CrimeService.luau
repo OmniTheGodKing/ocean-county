@@ -245,6 +245,32 @@ function CrimeService.start()
 		end
 	end
 
+	-- Wanted status survives leaving and rejoining. Time left is frozen while offline.
+	local function snapshot(player: Player, profile: DataService.Profile)
+		local untilTime = player:GetAttribute("WantedUntil")
+		local left = if typeof(untilTime) == "number" then untilTime - now() else 0
+		local reason = player:GetAttribute("WantedReason")
+		profile.wanted = {
+			seconds = math.max(0, math.ceil(left)),
+			reason = if typeof(reason) == "string" then reason else "",
+		}
+	end
+	DataService.onLoaded(function(player, profile)
+		if profile.wanted.seconds > 0 and player.Parent and player:GetAttribute("WantedUntil") == nil then
+			player:SetAttribute("WantedUntil", now() + profile.wanted.seconds)
+			player:SetAttribute("WantedReason", if profile.wanted.reason ~= "" then profile.wanted.reason else "Outstanding warrant")
+			notify:FireClient(player, "You're still wanted from last time.", 5)
+		end
+		-- Keep the save current between autosaves too, in case the server goes down
+		player:GetAttributeChangedSignal("WantedUntil"):Connect(function()
+			local current = DataService.get(player)
+			if current then
+				snapshot(player, current)
+			end
+		end)
+	end)
+	DataService.onLeaving(snapshot)
+
 	-- Clear expired wanted status
 	task.spawn(function()
 		while true do

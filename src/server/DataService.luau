@@ -16,30 +16,78 @@ local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
 
 export type Entry = { t: number, text: string, amount: number }
+-- Time left on something that should survive leaving (jail, wanted). Frozen while offline.
+export type Pending = { seconds: number, reason: string }
+export type AgencyProgress = { xp: number, rank: string, certs: { [string]: boolean } }
 export type Profile = {
+	version: number, -- schema version, see migrate()
 	cash: number,
 	arrests: number, -- times arrested
 	bookings: number, -- times this player booked someone (as police)
 	record: { Entry }, -- last arrests: text = charges, amount = seconds
 	citations: { Entry }, -- last tickets: text = reason, amount = fine
 	vehicles: { [string]: boolean }, -- bought civilian vehicles
+	-- v2
+	jail: Pending, -- unserved jail time (moved here from the old JailTime_v1 store)
+	legacyJailChecked: boolean, -- true once the old JailTime_v1 store was read for this player
+	wanted: Pending, -- unresolved wanted status
+	agencies: { [string]: AgencyProgress }, -- per team id: XP, rank, certifications
+	jobs: { [string]: number }, -- per civilian job id: completed tasks (proficiency)
+	settings: { [string]: any },
 }
+
+local SCHEMA_VERSION = 2
 
 local DataService = {}
 
 local TEMPLATE: Profile = {
+	version = SCHEMA_VERSION,
 	cash = Economy.STARTING_CASH,
 	arrests = 0,
 	bookings = 0,
 	record = {},
 	citations = {},
 	vehicles = {},
+	jail = { seconds = 0, reason = "" },
+	legacyJailChecked = false,
+	wanted = { seconds = 0, reason = "" },
+	agencies = {},
+	jobs = {},
+	settings = {},
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
 local sessions: { [Player]: any } = {} -- ProfileStore profile objects
 -- Every function below reads and writes the saved table directly
 local profiles: { [Player]: Profile } = {}
+local loadedCallbacks: { (Player, Profile) -> () } = {}
+local leavingCallbacks: { (Player, Profile) -> () } = {}
+
+-- Upgrades old saves. Runs before Reconcile, so missing fields still look missing here.
+-- Add a step for each new SCHEMA_VERSION; never remove old ones.
+local function migrate(data: any)
+	local from = if typeof(data.version) == "number" then data.version else 1
+	-- v1 -> v2: new fields only, Reconcile adds them. Jail time is pulled from the old
+	-- store by JailService on first load (legacyJailChecked).
+	-- Future steps go here, e.g. `if from < 3 then ... end`
+	if from < SCHEMA_VERSION then
+		data.version = SCHEMA_VERSION
+	end
+end
+
+-- Runs fn once the player's save is loaded (right away if it already is).
+function DataService.onLoaded(fn: (Player, Profile) -> ())
+	table.insert(loadedCallbacks, fn)
+	for player, profile in profiles do
+		task.spawn(fn, player, profile)
+	end
+end
+
+-- Runs fn right before the player's save is written for the last time (they're leaving).
+-- Use it to store anything that lives on the player while they're in game.
+function DataService.onLeaving(fn: (Player, Profile) -> ())
+	table.insert(leavingCallbacks, fn)
+end
 
 local function publish(player: Player)
 	local profile = profiles[player]
@@ -178,6 +226,7 @@ function DataService.start()
 			return
 		end
 		session:AddUserId(player.UserId) -- lets Roblox find it for data-deletion requests
+		migrate(session.Data)
 		session:Reconcile() -- fills in fields added since they last played
 		session.OnSessionEnd:Connect(function()
 			sessions[player] = nil
@@ -194,6 +243,9 @@ function DataService.start()
 		profiles[player] = session.Data :: Profile
 		publish(player)
 		player:SetAttribute("OwnedVehicles", DataService.ownedList(player))
+		for _, fn in loadedCallbacks do
+			task.spawn(fn, player, session.Data :: Profile)
+		end
 	end
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -204,6 +256,12 @@ function DataService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		if session then
+			for _, fn in leavingCallbacks do
+				local ok, err = pcall(fn, player, session.Data)
+				if not ok then
+					warn(`[DataService] leaving hook failed for {player.Name}: {err}`)
+				end
+			end
 			session:EndSession() -- saves and releases the lock
 		end
 	end)
