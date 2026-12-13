@@ -24,7 +24,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Bans to `Players:BanAsync`, admin action log | static | 7d1699a |
 | Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | static | 7e4782f |
 | Vehicle abstraction (A-Chassis ready) | todo (models done, code-built chassis kept) | |
-| Road/spline system and terrain blockout | todo | |
+| Road layout drawing, county + downtown (`tools/map`, `docs/map`) | draft, waiting on Kendrick | |
+| Road/spline system and terrain blockout | todo (after layout OK) | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
 
 ## V1 launch

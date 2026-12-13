@@ -30,6 +30,7 @@ Updated: 2026-12-13
 - Patrol SUV redo (2026-12-13): Forge Vanguard rebuilt in Blender from real photos, 39,688 tris, Kendrick OK'd the look for now. Exported with separate lights, not imported or tested in Roblox. Other vehicles wait on Kendrick.
 - Vehicle controls (2026-12-13, static only): signals, hazards, headlights with auto, brake and reverse lights, handbrake (Space), hold F to get out, round dashboard, rear-only and all light modes, scene lights, LED patterns. Original sounds made in `assets/audio` but not uploaded, so everything is still silent. Tests R54-R63.
 - First vehicle batch (b02554e, 2af7aa2), **look rejected by Kendrick, placeholders only**: 21 original Blender models (`tools/blender`, outputs in `assets/vehicles`), `VehicleDressing.luau` dresses cars from `ServerStorage.VehicleModels.<id>` and falls back to box cars when missing. Agency liveries, GPD_Truck and OCSO_Truck. Details in `docs/VEHICLE_MODELS.md`.
+- Map (2026-12-13, drawing only): Kendrick wants the map before Studio testing. Draft road layout in `docs/map/county.png` and `downtown.png`, data in `tools/map/layout.js` and `downtown.js`, redraw and recheck with `node tools/map/draw.js`. Merged with Kendrick's own draft map (`refs/county-map-kendrick-draft.png`, local only, "extremely subject to change"). Nothing built in Roblox. First slice once approved: downtown streets + GPD HQ exterior.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
 ## Blockers (need Kendrick)
