@@ -67,6 +67,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] MDT: BOLOs (plate/description), warrant requests tied to incidents, convictions, cleared history (save v9) (static)
 - [x] Traffic: observed speeding grants, cameras mail fines to owner, ALPR ping, suspended-registration charge; K signals freely, enforcement only on grounded stops (static)
 - [x] Siren tones (Q) + horn (hold X), always manual (static; silent until Kendrick picks audio IDs)
+- [x] Vehicle controls: signals, hazards, headlights, brake/reverse lights, handbrake, dashboard, light modes, scene lights (static; R54-R63 owed)
 - [x] ID requests (I): compulsory only with grounds, voluntary decline has no effect; cuffing free, MDT/booking need grounds; warrant counts only once identity is legitimately known (static)
 ### Phase 3: civilian services
 - [x] Tow contract queue: roadside requests, grounded police impounds, generated wrecks, county fallback, impound release (save v10) (static)

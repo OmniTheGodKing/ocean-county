@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-13
+- Every car now has turn signals (, and .), hazards (Z), headlights ([) that come on by themselves at night, brake lights and reverse lights.
+- Handbrake on Space. To get out of the driver seat, hold F or tap Exit.
+- New round dashboard: speed, gear, signal arrows, lights, siren, fuel and health.
+- Emergency vehicles: L cycles rear lights only, then all lights. ] turns on white scene lights. New flash patterns.
+- GPD and Highway Patrol SUVs are set to use the new patrol SUV once it's imported.
 - Patrol SUV (Forge Vanguard) remade from scratch to match real photos: new front end, lights, roof spoiler, bumpers, mirrors and wheels. Not in the game yet. The first batch of vehicle models is being replaced one at a time.
 
 ## 2026-12-09

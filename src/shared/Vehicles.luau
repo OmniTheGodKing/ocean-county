@@ -32,7 +32,7 @@ local GOLD = Color3.fromRGB(212, 175, 55)
 local list: { VehicleConfig } = {
 	-- Greenville PD: white, navy side band
 	{ id = "GPD_Sedan", name = "GPD Patrol Sedan", teams = { "GPD" }, price = 0, body = "sedan", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 120, model = "danton_striker", livery = "stripe", decal = { text = "POLICE" } },
-	{ id = "GPD_SUV", name = "GPD Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "calder_sentinel", livery = "stripe", decal = { text = "POLICE" } },
+	{ id = "GPD_SUV", name = "GPD Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "forge_vanguard", livery = "slick", decal = { text = "POLICE" } },
 	{ id = "GPD_Truck", name = "GPD Patrol Truck", teams = { "GPD" }, price = 0, body = "pickup", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 105, model = "calder_ridgeback", livery = "stripe", decal = { text = "POLICE" } },
 	-- Sheriff: black and white, gold lettering
 	{ id = "OCSO_Sedan", name = "OCSO Patrol Sedan", teams = { "OCSO" }, price = 0, body = "sedan", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 120, model = "forge_marshal", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
@@ -40,7 +40,7 @@ local list: { VehicleConfig } = {
 	{ id = "OCSO_Truck", name = "OCSO Patrol Truck", teams = { "OCSO" }, price = 0, body = "pickup", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 105, model = "granite_2500", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
 	-- Highway Patrol: black, silver upper
 	{ id = "CSHP_Interceptor", name = "CSHP Interceptor", teams = { "CSHP" }, price = 0, body = "sedan", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 140, model = "danton_striker", livery = "twotone", decal = { text = "STATE TROOPER" } },
-	{ id = "CSHP_SUV", name = "CSHP Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 120, model = "forge_vanguard", livery = "twotone", decal = { text = "STATE TROOPER" } },
+	{ id = "CSHP_SUV", name = "CSHP Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 120, model = "forge_vanguard", livery = "slick", decal = { text = "STATE TROOPER" } },
 	-- SBI: dark grey, unmarked
 	{ id = "SBI_Unmarked", name = "SBI Unmarked", teams = { "SBI" }, price = 0, body = "sedan", color = Color3.fromRGB(50, 50, 54), lightbar = true, maxSpeed = 130, model = "danton_striker", livery = "slick" },
 	-- Fire / EMS

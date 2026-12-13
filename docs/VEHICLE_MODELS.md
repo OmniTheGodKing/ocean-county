@@ -5,11 +5,15 @@ Every vehicle is an original low-poly model built by code in Blender, then impor
 ## Status (2026-12-13)
 Kendrick rejected the look of the first 21 models. They're still in `assets/vehicles` but treat them as placeholders, don't import them. Vehicles now get redone one at a time, matched to real photos, and each one needs Kendrick's OK before the next starts.
 
-**Forge Vanguard Utility is the first redo, OK'd "fine for now" in Blender.** Not exported, not in Roblox yet.
+**Forge Vanguard Utility is the first redo, OK'd "fine for now" in Blender.** Exported, not imported into Studio yet.
 - Files: `tools/blender/forge_vanguard.py` (build script), `forge_vanguard.blend`, `patrol_suv.py` (shared helpers), `textures/` (original, from `make_textures.js`). Reference photos stay local in `refs/`, not in git.
 - 39,688 tris, body 10,512, one wheel mesh used four times. White slick look only, no liveries yet.
 - Rebuild: open the .blend, run `build_all()`, then `check()`.
-- Before export: split multi-color parts by color, apply the negative scale on right-side lamps and check their normals, map part names to the table below, and settle the triangle budget (the old under-6,000 rule doesn't fit this model).
+- Export: run `tools/blender/export_vanguard.py` headless (same Blender command as below, with that script). It writes the FBX, metadata and preview, 37 parts, 32,259 tris with one wheel. The old under-6,000 tri rule doesn't apply to this model.
+- Used by GPD_SUV (white, POLICE) and CSHP_SUV (black, STATE TROOPER), both `slick`. Navy band and silver top still to do.
+- Grille is plain black until `grille_color.png` and `grille_normal.png` are uploaded.
+- Extra part names: `SignalFL/FR`, `BrakeL/R`, `ReverseLight`, `SpotLens`, `LightRed_/LightBlue_` + `BarInner/BarOuter/Front/Rear`, `Silver`, `SilverDark`, `Gloss`, `Grille`, `LampHousing`, `TailLens`, `Reflector`, `MirrorGlass`, `WheelHub`. Light logic is in `src/shared/VehicleLighting.luau`, looks and plate fit in `VehicleDressing.luau` (`STYLES`).
+- `OceanCountyVehicles.fbx` still has the rejected Vanguard. Don't import it. Rebuilding it with `--combined` leaves the Vanguard out.
 - Known gaps: taillight outline more angular than the photo, clear lens is a flat panel, simplified bumper shapes, reflectors flush instead of inset, open underside.
 
 The pipeline below is the old one, from the first 21.

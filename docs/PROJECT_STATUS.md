@@ -27,17 +27,18 @@ Updated: 2026-12-13
 - Event director: one scheduler for generated work (medical, fire, tow wrecks, police routine calls). Player calls go first; `:director` shows state. Board tags each call 911 / AUTO / OFFICER / SERVICE.
 - Hidden suspect state (addendum 6-7): wanted, jail reason, crime title and progress live server-side and go only to their owner (PrivateStatus). MDT person lookups need grounds (stop, cuff, booking). Vehicle ownership, pursuit tags and escorts are no longer replicated. No overhead WANTED tags.
 - Money sinks: personal cars use fuel ($50 refill at gas pumps), hard crashes damage the car (limp mode, wrecked), repairs $100/$300 at the Repair Bay, stuck car recovery $150 (free for agency cars). Agency and job vehicles skip fuel.
-- Patrol SUV redo (2026-12-13): Forge Vanguard rebuilt in Blender from real photos, 39,688 tris, Kendrick OK'd the look for now. Not exported or tested in Roblox. Other vehicles wait on Kendrick.
+- Patrol SUV redo (2026-12-13): Forge Vanguard rebuilt in Blender from real photos, 39,688 tris, Kendrick OK'd the look for now. Exported with separate lights, not imported or tested in Roblox. Other vehicles wait on Kendrick.
+- Vehicle controls (2026-12-13, static only): signals, hazards, headlights with auto, brake and reverse lights, handbrake (Space), hold F to get out, round dashboard, rear-only and all light modes, scene lights, LED patterns. Original sounds made in `assets/audio` but not uploaded, so everything is still silent. Tests R54-R63.
 - First vehicle batch (b02554e, 2af7aa2), **look rejected by Kendrick, placeholders only**: 21 original Blender models (`tools/blender`, outputs in `assets/vehicles`), `VehicleDressing.luau` dresses cars from `ServerStorage.VehicleModels.<id>` and falls back to box cars when missing. Agency liveries, GPD_Truck and OCSO_Truck. Details in `docs/VEHICLE_MODELS.md`.
 - Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
 
 ## Blockers (need Kendrick)
 1. **Roblox Studio MCP**: Studio side done (MCP server on, shows MCP Ready; Rojo serving) and `Roblox_Studio` is in `~/.claude.json` pointing at StudioMCP.exe. The server answers by hand but the tools didn't load in the old chat; a new Claude session should pick them up.
-2. **Vehicle model import**: on hold. Don't import the first 21. The new Forge Vanguard needs export prep first (list in `docs/VEHICLE_MODELS.md`), then it's the pilot.
+2. **Vehicle model import**: on hold. Don't import the first 21. The new Forge Vanguard (`assets/vehicles/fbx/forge_vanguard.fbx`) is the pilot: importing uploads its meshes to Kendrick's account, so it needs a yes first.
 3. **Save to Roblox** (Kendrick OK'd creating the game on his account), then Security > Enable Studio Access to API Services for real DataStore tests.
 
 ## Next task
-Studio runtime testing (R1-R53) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
+Studio runtime testing (R1-R63) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
 
 **Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
 

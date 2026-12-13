@@ -1,27 +1,24 @@
 {
  "name": "Forge Vanguard Utility",
- "length": 14.853,
- "width": 5.882,
- "height": 5.206,
- "frontAxleZ": -4.456,
- "rearAxleZ": 4.456,
- "trackHalf": 2.5,
- "wheelRadius": 1.118,
- "wheelWidth": 0.765,
- "frontZ": -7.25,
- "rearZ": 7.603,
+ "length": 14.778,
+ "width": 5.914,
+ "height": 5.175,
+ "frontAxleZ": -4.449,
+ "rearAxleZ": 4.449,
+ "trackHalf": 2.522,
+ "wheelRadius": 1.111,
+ "wheelWidth": 0.75,
+ "frontZ": -7.014,
+ "rearZ": 7.764,
  "seatRowsZ": [
-  -0.044,
-  2.897
+  -0.257,
+  2.684
  ],
  "dualRear": false,
- "roofY": 5.016,
- "lightbarZ": 1.574,
+ "roofY": 5.08,
+ "lightbarZ": 0.996,
  "liveries": [
-  "bw",
-  "stripe",
-  "twotone",
   "slick"
  ],
- "tris": 2600
+ "tris": 32259
 }

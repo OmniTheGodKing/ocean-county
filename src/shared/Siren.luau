@@ -7,6 +7,14 @@
 -- SIREN_SOUND (in Vehicles.luau), HORN_SOUND and AIR_HORN_SOUND. Until then lights, tones and the
 -- horn all work as controls but stay silent. A tone's own soundId (optional) overrides the base siren.
 --
+-- tools/audio/make_sounds.js writes original WAVs into assets/audio/. After uploading them yourself
+-- (nothing is uploaded for you), paste the ids like this. An empty id means silent, no errors:
+--   assets/audio/siren_base.wav   -> Vehicles.SIREN_SOUND   (Vehicles.luau; Siren.speedAt sweeps its pitch)
+--   assets/audio/horn.wav         -> HORN_SOUND             (below)
+--   assets/audio/air_horn.wav     -> AIR_HORN_SOUND         (below)
+--   assets/audio/signal_tick.wav  -> SIGNAL_TICK_SOUND      (below; played only for people inside the car)
+--   assets/audio/engine_loop.wav  -> ENGINE_SOUND           (below; every client pitches it with speed)
+--
 -- Owner rule: lights, siren, tones and horn are never gated on violations, suspects or flags.
 -- The only checks are "you're driving it" and "it's an emergency vehicle" (siren and tones).
 
@@ -82,6 +90,12 @@ return {
 	AIR_HORN_SOUND = "", -- emergency vehicles
 	HORN_VOLUME = 1.2,
 	AIR_HORN_VOLUME = 2.5,
+	-- Turn signal click: a one-shot played on each blink for the driver and passengers only. Empty = silent.
+	SIGNAL_TICK_SOUND = "",
+	SIGNAL_TICK_VOLUME = 0.5,
+	-- Engine idle loop: played while someone drives; each client sets its pitch from the car's speed. Empty = silent.
+	ENGINE_SOUND = "",
+	ENGINE_ROLLOFF = 160,
 	HORN_MIN_GAP = 0.3, -- seconds between horn starts per player
 	HORN_MAX_HOLD = 3, -- auto-stop if no release arrives
 }

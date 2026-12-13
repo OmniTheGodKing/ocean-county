@@ -4,6 +4,7 @@
 -- The driver's client does the actual driving (VehicleController); the server owns everything else.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,7 @@ local Customization = require(ReplicatedStorage.Shared.Customization)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Registration = require(ReplicatedStorage.Shared.Registration)
 local Util = require(ReplicatedStorage.Shared.Util)
+local VehicleLighting = require(ReplicatedStorage.Shared.VehicleLighting)
 local VehicleDressing = require(script.Parent.VehicleDressing)
 
 local remotes = ReplicatedStorage.Remotes
@@ -162,33 +164,37 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 			bodyPart(piece("PlowBlade", Vector3.new(s.W + 2, 2.4, 0.6), Vector3.new(0, 1.7, -s.L / 2 - 0.7), Color3.fromRGB(200, 200, 205), Enum.Material.Metal))
 		end
 
-		-- Lights
+		-- Lights. Off lamps are plain plastic; VehicleLights makes them glow. L / R are the driver's left / right.
+		-- The real Light objects come from VehicleDressing.addLightRig below.
+		local lampY = 0.5 + s.bodyH * 0.6
+		local LC = VehicleLighting.COLORS
 		for _, side in { -1, 1 } do
-			local head = piece("Headlight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, -s.L / 2 - 0.1), Color3.fromRGB(255, 250, 230), Enum.Material.Neon)
-			bodyPart(head, false)
-			local beam = Instance.new("SpotLight")
-			beam.Face = Enum.NormalId.Front
-			beam.Range = 60
-			beam.Angle = 70
-			beam.Brightness = 3
-			beam.Parent = head
-			bodyPart(piece("Taillight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), 0.5 + s.bodyH * 0.6, s.L / 2 + 0.1), Color3.fromRGB(200, 20, 20), Enum.Material.Neon), false)
+			local left = side < 0
+			bodyPart(piece("HeadLight", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), lampY, -s.L / 2 - 0.1), LC.headOff), false)
+			bodyPart(piece(if left then "SignalFL" else "SignalFR", Vector3.new(0.9, 0.3, 0.2), Vector3.new(side * (s.W / 2 - 1), lampY - 0.55, -s.L / 2 - 0.1), LC.signalOff), false)
+			bodyPart(piece(if left then "BrakeL" else "BrakeR", Vector3.new(1.4, 0.6, 0.2), Vector3.new(side * (s.W / 2 - 1), lampY, s.L / 2 + 0.1), LC.brakeOff), false)
 		end
+		local reverse = piece("ReverseLight", Vector3.new(1.2, 0.3, 0.2), Vector3.new(0, 0.5 + s.bodyH * 0.35 + 0.75, s.L / 2 + 0.1), LC.reverseOff)
+		bodyPart(reverse, false)
+		VehicleDressing.addReverseGlow(reverse)
 
 		if config.lightbar then
 			for _, side in { -1, 1 } do
-				local color = if side < 0 then Color3.fromRGB(255, 30, 30) else Color3.fromRGB(30, 80, 255)
-				local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5, 1), Vector3.new(side * s.W * 0.2, roofTop + 0.25, s.cabZ - s.cabL * 0.2), color, Enum.Material.Neon)
-				light.Transparency = 0.6 -- VehicleController makes them flash
+				local color = if side < 0 then LC.redOn else (config.altLight or LC.blueOn)
+				local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5, 1), Vector3.new(side * s.W * 0.2, roofTop + 0.25, s.cabZ - s.cabL * 0.2), color)
+				light.Transparency = VehicleLighting.ZONE_OFF_TRANSPARENCY -- VehicleLights makes them flash
+				light:SetAttribute("OnColor", color)
 				bodyPart(light, false)
-				local glow = Instance.new("PointLight")
-				glow.Color = color
-				glow.Range = 24
-				glow.Brightness = 4
-				glow.Enabled = false
-				glow.Parent = light
 			end
 		end
+		VehicleDressing.addLightRig(model, chassis, at, {
+			headX = s.W / 2 - 1,
+			headY = lampY,
+			headZ = -s.L / 2 - 0.1,
+			roofY = roofTop + 0.25,
+			roofZ = s.cabZ - s.cabL * 0.2,
+			frontZ = -s.L / 2,
+		}, config)
 	else
 		dressed = VehicleDressing.dress(model, chassis, config, meta, template :: Model, at)
 	end
@@ -213,17 +219,38 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	horn.Volume = if config.lightbar then SirenConfig.AIR_HORN_VOLUME else SirenConfig.HORN_VOLUME
 	horn.Parent = chassis
 
+	-- Engine idle loop, played while someone drives. Each client sets the pitch from the car's speed
+	-- (VehicleLights). No id = no Sound at all.
+	if SirenConfig.ENGINE_SOUND ~= "" then
+		local engine = Instance.new("Sound")
+		engine.Name = "Engine"
+		engine.SoundId = SirenConfig.ENGINE_SOUND
+		engine.Looped = true
+		engine.RollOffMaxDistance = SirenConfig.ENGINE_ROLLOFF
+		engine.Volume = 0.4
+		engine.PlaybackSpeed = 0.75
+		engine.Parent = chassis
+	end
+
 	-- Plate
 	local plateOffset = Vector3.new(0, 0.5 + s.bodyH * 0.35, s.L / 2 + 0.12)
 	if meta and dressed then
 		plateOffset = Vector3.new(0, dressed.groundY + meta.height * 0.2, meta.rearZ + 0.1)
 	end
-	local plate = piece("Plate", Vector3.new(2.4, 0.9, 0.1), plateOffset, Color3.new(1, 1, 1))
+	local plateSize = Vector3.new(2.4, 0.9, 0.1)
+	if meta and dressed then
+		local fitSize, fitY, fitZ = VehicleDressing.plateFit(config, dressed.groundY)
+		if fitSize and fitY then
+			plateSize = fitSize -- this model has a plate recess
+			plateOffset = Vector3.new(0, fitY, fitZ or plateOffset.Z)
+		end
+	end
+	local plate = piece("Plate", plateSize, plateOffset, Color3.new(1, 1, 1))
 	bodyPart(plate, false)
 	local surface = Instance.new("SurfaceGui")
 	surface.Name = "PlateGui"
 	surface.Face = Enum.NormalId.Back
-	surface.CanvasSize = Vector2.new(240, 90)
+	surface.CanvasSize = Vector2.new(math.floor(90 * plateSize.X / plateSize.Y), 90)
 	local label = Instance.new("TextLabel")
 	label.Name = "PlateText"
 	label.Size = UDim2.fromScale(1, 1)
@@ -353,8 +380,17 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	model:SetAttribute("Police", config.lightbar)
 	model:SetAttribute("Lights", false)
 	model:SetAttribute("Siren", false)
+	-- Lighting state (see Shared/VehicleLighting). Server owns it; the driver's client asks for changes.
+	model:SetAttribute("Signal", "off")
+	model:SetAttribute("HeadMode", "auto")
+	model:SetAttribute("Headlights", 0)
+	model:SetAttribute("Brake", false)
+	model:SetAttribute("Reverse", false)
+	model:SetAttribute("Handbrake", false)
 	if config.lightbar then
 		model:SetAttribute("SirenTone", SirenConfig.DEFAULT_TONE) -- audible anyway, fine to replicate
+		model:SetAttribute("LightMode", "off") -- Lights stays true for both "rear" and "all"
+		model:SetAttribute("Scene", false)
 	end
 	if Vehicles.usesCare(config) then
 		-- VehicleCareService drains Fuel, applies crash damage and sets Limp / Disabled;
@@ -470,6 +506,53 @@ local function canDrive(player: Player, model: Model): boolean
 	return model:GetAttribute("Police") == true and isLaw(player)
 end
 
+-- Lighting state ---------------------------------------------------------------------
+-- Attributes on the car model (Shared/VehicleLighting lists them). Only this file writes them; the driver's
+-- client asks for changes through VehicleAction. Nothing here looks at violations, suspects or flags.
+
+local function setAttr(model: Model, name: string, value: any)
+	if model:GetAttribute(name) ~= value then
+		model:SetAttribute(name, value)
+	end
+end
+
+local function isOccupied(model: Model): boolean
+	local seat = model:FindFirstChild("DriverSeat")
+	return seat ~= nil and seat:IsA("VehicleSeat") and seat.Occupant ~= nil
+end
+
+-- Headlights = the effective level for the picked HeadMode (auto reads the clock and the weather)
+local function refreshHeadlights(model: Model)
+	local level = VehicleLighting.headLevel(model:GetAttribute("HeadMode"), Lighting.ClockTime, workspace:GetAttribute("RoadWet"), isOccupied(model))
+	setAttr(model, "Headlights", level)
+end
+
+local function setEngine(model: Model, on: boolean)
+	local engine = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Engine")
+	if engine and engine:IsA("Sound") then
+		engine.Playing = on
+	end
+end
+
+local function onDriverEnter(model: Model)
+	refreshHeadlights(model)
+	setEngine(model, true)
+end
+
+-- Driver left: brake, reverse and handbrake clear, auto headlights go off, a turn signal stops.
+-- Hazards, emergency lights and the siren stay on.
+local function onDriverLeave(model: Model)
+	setAttr(model, "Brake", false)
+	setAttr(model, "Reverse", false)
+	setAttr(model, "Handbrake", false)
+	local signal = model:GetAttribute("Signal")
+	if signal == "left" or signal == "right" then
+		setAttr(model, "Signal", "off")
+	end
+	refreshHeadlights(model)
+	setEngine(model, false)
+end
+
 -- Seat:Sit can silently fail when the character is standing a few studs away and
 -- colliding with the body. Move them onto the seat first, then retry once.
 local function seatHumanoid(st: Seat, humanoid: Humanoid)
@@ -529,6 +612,7 @@ local function hookSeats(model: Model)
 					if driver and chassis:CanSetNetworkOwnership() then
 						chassis:SetNetworkOwner(driver)
 					end
+					onDriverEnter(model)
 				end
 				return
 			end
@@ -545,6 +629,7 @@ local function hookSeats(model: Model)
 				if chassis.Parent and chassis:CanSetNetworkOwnership() then
 					chassis:SetNetworkOwner(nil)
 				end
+				onDriverLeave(model)
 			end
 			local character = left and left.Parent
 			local player = character and Players:GetPlayerFromCharacter(character)
@@ -932,7 +1017,70 @@ local function handleTone(player: Player, requested: unknown)
 	end
 end
 
-local function onVehicleAction(player: Player, action: unknown, arg: unknown)
+-- Signals, headlights, emergency lights, scene lights and the driver's brake / reverse / handbrake flags.
+-- Checks, in order: the player drives this car (drivenVehicle), exact argument types, and for emergency-only
+-- actions the car's Police attribute. Never violations, suspects or flags (owner rule).
+local LIGHT_ACTIONS: { [string]: boolean } = { signal = true, signalcancel = true, headlights = true, lights = true, siren = true, scene = true, drive = true }
+
+local function handleLights(player: Player, action: string, arg: unknown, arg2: unknown, arg3: unknown)
+	local model = drivenVehicle(player)
+	if not model then
+		return
+	end
+	local police = model:GetAttribute("Police") == true
+	if action == "signal" then
+		local pressed = VehicleLighting.requestedSignal(arg)
+		if pressed then
+			setAttr(model, "Signal", VehicleLighting.nextSignal(model:GetAttribute("Signal"), pressed))
+		end
+	elseif action == "signalcancel" then
+		-- The driver's client says the turn is done. Only cancels the signal it names, so a late message
+		-- can't turn off one the driver has just switched to.
+		local current = model:GetAttribute("Signal")
+		if (arg == "left" or arg == "right") and current == arg then
+			setAttr(model, "Signal", "off")
+		end
+	elseif action == "headlights" then
+		setAttr(model, "HeadMode", VehicleLighting.nextHeadMode(model:GetAttribute("HeadMode")))
+		refreshHeadlights(model)
+	elseif action == "drive" then
+		if typeof(arg) == "boolean" and typeof(arg2) == "boolean" and typeof(arg3) == "boolean" then
+			setAttr(model, "Brake", arg)
+			setAttr(model, "Reverse", arg2)
+			setAttr(model, "Handbrake", arg3)
+		end
+	elseif not police then
+		return
+	elseif action == "lights" then
+		local mode = VehicleLighting.nextLightMode(VehicleLighting.asLightMode(model:GetAttribute("LightMode"), model:GetAttribute("Lights")))
+		setAttr(model, "LightMode", mode)
+		setAttr(model, "Lights", mode ~= "off") -- BodyCamService and TrafficService read this boolean
+	elseif action == "scene" then
+		setAttr(model, "Scene", model:GetAttribute("Scene") ~= true)
+	elseif action == "siren" then
+		local on = not model:GetAttribute("Siren")
+		model:SetAttribute("Siren", on)
+		if on then
+			-- The siren forces every light zone on
+			setAttr(model, "LightMode", "all")
+			setAttr(model, "Lights", true)
+		end
+		local siren = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Siren")
+		if siren and siren:IsA("Sound") then
+			siren.Playing = on
+		end
+	end
+end
+
+local function onVehicleAction(player: Player, action: unknown, arg: unknown, arg2: unknown, arg3: unknown)
+	if typeof(action) == "string" and LIGHT_ACTIONS[action] then
+		-- Own bucket: key mashing can't use up the spawn / buy allowance. The driver's client resends
+		-- the final brake / reverse / handbrake state, so a dropped message is repaired.
+		if RateLimit.allow(player, "VehicleLights", 16) then
+			handleLights(player, action, arg, arg2, arg3)
+		end
+		return
+	end
 	if action == "horn" then
 		if RateLimit.allow(player, "VehicleHorn", 8) then
 			handleHorn(player, arg)
@@ -956,28 +1104,6 @@ local function onVehicleAction(player: Player, action: unknown, arg: unknown)
 		buyVehicle(player, arg)
 	elseif action == "despawn" then
 		despawn(player)
-	elseif action == "lights" or action == "siren" then
-		-- Driver of a police vehicle toggles lights / siren
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local seat = humanoid and humanoid.SeatPart
-		local model = seat and seat:IsA("VehicleSeat") and seat.Parent
-		if not model or not model:IsA("Model") or model:GetAttribute("Police") ~= true then
-			return
-		end
-		if action == "lights" then
-			model:SetAttribute("Lights", not model:GetAttribute("Lights"))
-		else
-			local on = not model:GetAttribute("Siren")
-			model:SetAttribute("Siren", on)
-			if on then
-				model:SetAttribute("Lights", true)
-			end
-			local siren = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Siren")
-			if siren and siren:IsA("Sound") then
-				siren.Playing = on
-			end
-		end
 	elseif action == "flip" then
 		local model = owned[player]
 		local root = rootOf(player)
@@ -1118,6 +1244,18 @@ function VehicleService.start()
 		PhysicsService:CollisionGroupSetCollidable("Escorted", WHEEL_GROUP, false)
 	end
 	vehicleAction.OnServerEvent:Connect(onVehicleAction)
+
+	-- Auto headlights follow the clock and the weather
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, model in CollectionService:GetTagged("OCVehicle") do
+				if model:IsA("Model") and model:GetAttribute("HeadMode") == "auto" then
+					refreshHeadlights(model)
+				end
+			end
+		end
+	end)
 
 	for _, desk in CollectionService:GetTagged("Dealership") do
 		local prompt = Instance.new("ProximityPrompt")

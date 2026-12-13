@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local VehicleLighting = require(ReplicatedStorage.Shared.VehicleLighting)
 local VehicleModels = require(ReplicatedStorage.Shared.VehicleModels)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
@@ -17,8 +18,19 @@ export type Dressed = {
 	groundY: number, -- ground plane in chassis space
 	tire: MeshPart?, -- template tire / rim (out of the model, cloned per wheel by addWheelVisuals)
 	rim: MeshPart?,
+	hub: MeshPart?, -- chrome WheelHub, cloned onto the wheel with the rim (the Mod Shop never recolors it)
 	tireRot: CFrame, -- their rotation relative to the aligned vehicle frame
 	rimRot: CFrame,
+	hubRot: CFrame,
+}
+-- Where the lights go, in chassis space (relative to the `at` CFrame the car was built at)
+export type Rig = {
+	headX: number, -- headlight x (the left one is -headX)
+	headY: number,
+	headZ: number,
+	roofY: number, -- emergency lights: roof height and z of the light bar
+	roofZ: number,
+	frontZ: number,
 }
 
 local Dressing = {}
@@ -26,12 +38,39 @@ local Dressing = {}
 local WHEEL_Y = -0.3 -- wheel centers in chassis space (same as the code-built cars)
 local NEON = Enum.Material.Neon
 local PLASTIC = Enum.Material.SmoothPlastic
+local METAL = Enum.Material.Metal
+local CHROME = Color3.fromRGB(200, 205, 212)
+local LC = VehicleLighting.COLORS
 
 local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 	DecalDoorR = Enum.NormalId.Right,
 	DecalDoorL = Enum.NormalId.Left,
 	DecalRear = Enum.NormalId.Back,
 	DecalHood = Enum.NormalId.Top,
+}
+
+-- Per-model looks and fit that don't belong in the generated VehicleModels.luau. Heights are above the ground.
+export type Style = {
+	glassColor: Color3?, -- near-black glass for models with a simple interior
+	glassTransparency: number?,
+	rimColor: Color3?, -- default rims are light grey
+	rimMaterial: Enum.Material?,
+	grillePlain: boolean?, -- no texture uploaded yet: plain near-black Grille
+	plateY: number?, -- plate center height and size, to sit in the model's plate recess
+	plateSize: Vector2?,
+	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
+}
+local STYLES: { [string]: Style } = {
+	forge_vanguard = {
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.1,
+		rimColor = Color3.fromRGB(24, 24, 26),
+		rimMaterial = METAL,
+		grillePlain = true,
+		plateY = 2.85,
+		plateSize = Vector2.new(0.84, 0.4),
+		plateZ = 7.65,
+	},
 }
 
 local warned: { [string]: boolean } = {}
@@ -91,6 +130,15 @@ function Dressing.lookup(config: Vehicles.VehicleConfig): (ModelMeta?, Model?)
 	return meta, template
 end
 
+-- Plate size, height and z (in chassis space) for a mesh car, or nil to use the default plate
+function Dressing.plateFit(config: Vehicles.VehicleConfig, groundY: number): (Vector3?, number?, number?)
+	local style = STYLES[config.model or ""]
+	if style and style.plateSize and style.plateY then
+		return Vector3.new(style.plateSize.X, style.plateSize.Y, 0.1), groundY + style.plateY, style.plateZ
+	end
+	return nil, nil, nil
+end
+
 function Dressing.chassisSize(meta: ModelMeta): Vector3
 	return Vector3.new(meta.trackHalf * 2 - meta.wheelWidth - 0.4, 1, meta.length * 0.85)
 end
@@ -100,6 +148,81 @@ function Dressing.wheelAxles(meta: ModelMeta): { number }
 	return { meta.frontAxleZ, meta.rearAxleZ }
 end
 
+
+-- A small invisible part (holds a Light), welded to the chassis
+local function lightPart(model: Model, chassis: BasePart, at: CFrame, name: string, offset: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.new(0.6, 0.4, 0.4)
+	part.CFrame = at * CFrame.new(offset)
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Massless = true
+	part.Parent = model
+	weld(chassis, part)
+	return part
+end
+
+local function spot(parent: Part, range: number, brightness: number, angle: number, color: Color3?): SpotLight
+	local light = Instance.new("SpotLight")
+	light.Name = "Beam"
+	light.Face = Enum.NormalId.Front
+	light.Range = range
+	light.Brightness = brightness
+	light.Angle = angle
+	light.Color = color or Color3.new(1, 1, 1)
+	light.Enabled = false -- VehicleLights turns them on
+	light.Parent = parent
+	return light
+end
+
+-- The few real Light objects a car has: two headlight SpotLights, and for emergency vehicles two scene
+-- floods, one spotlight and one red and one blue glow. All start off; the client lights them.
+-- Used by both mesh cars and code-built cars. The lamps themselves are the HeadLight / SignalFL ... parts.
+function Dressing.addLightRig(model: Model, chassis: BasePart, at: CFrame, rig: Rig, config: Vehicles.VehicleConfig)
+	local names = VehicleLighting.PART
+	local low = VehicleLighting.BEAM[1]
+	for _, side in { -1, 1 } do
+		local head = lightPart(model, chassis, at, names.headBeam, Vector3.new(side * rig.headX, rig.headY, rig.headZ))
+		spot(head, low.range, low.brightness, low.angle)
+	end
+	if not config.lightbar then
+		return
+	end
+	for _, side in { -1, 1 } do
+		local flood = lightPart(model, chassis, at, names.sceneBeam, Vector3.new(side * rig.headX * 0.8, rig.roofY, rig.frontZ + 1.5))
+		spot(flood, 95, 2, 88, LC.sceneOn)
+	end
+	local lamp = lightPart(model, chassis, at, names.spotBeam, Vector3.new(-rig.headX * 0.75, rig.roofY, rig.frontZ + 1))
+	spot(lamp, 160, 5, 22, LC.sceneOn)
+	for _, red in { true, false } do
+		local color = if red then LC.redOn else (config.altLight or LC.blueOn)
+		local glowPart = lightPart(model, chassis, at, if red then names.glowRed else names.glowBlue, Vector3.new((if red then -1 else 1) * rig.headX * 0.4, rig.roofY + 0.5, rig.roofZ))
+		local glow = Instance.new("PointLight")
+		glow.Name = "Glow"
+		glow.Color = color
+		glow.Range = 24
+		glow.Brightness = 4
+		glow.Enabled = false
+		glow.Parent = glowPart
+	end
+end
+
+-- A weak white light for the reverse lamp (one per car; the client switches it)
+function Dressing.addReverseGlow(lamp: BasePart)
+	if lamp:FindFirstChild("ReverseGlow") then
+		return
+	end
+	local glow = Instance.new("PointLight")
+	glow.Name = "ReverseGlow"
+	glow.Color = Color3.fromRGB(235, 240, 255)
+	glow.Range = 9
+	glow.Brightness = 0.9
+	glow.Enabled = false
+	glow.Parent = lamp
+end
 
 -- A thin invisible part carrying the livery text, over a decal panel mesh
 local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: CFrame, face: Enum.NormalId, text: string, color: Color3)
@@ -150,9 +273,11 @@ local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: C
 end
 
 -- Aligns, restyles and welds the mesh onto the chassis. Also adds the invisible Body collision proxy
--- and the Headlight parts. Call after the chassis exists and before wheels are visualised.
+-- and the light rig. Call after the chassis exists and before wheels are visualised.
 function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.VehicleConfig, meta: ModelMeta, template: Model, at: CFrame): Dressed
 	local groundY = WHEEL_Y - meta.wheelRadius
+	local style: Style = STYLES[config.model or ""] or {}
+	local headLamps: { Vector3 } = {} -- HeadLight centers in chassis space, for the beams
 	local clone = template:Clone()
 	for _, d in clone:GetDescendants() do
 		if d:IsA("MeshPart") then
@@ -179,8 +304,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	-- Wheel templates: remember their rotation in the aligned frame, then take them out of the clone
 	local tire = findMesh(clone, "Wheel")
 	local rim = findMesh(clone, "WheelRim")
+	local hub = findMesh(clone, "WheelHub")
 	local tireRot = CFrame.identity
 	local rimRot = CFrame.identity
+	local hubRot = CFrame.identity
 	if tire then
 		tireRot = target:ToObjectSpace(tire.CFrame).Rotation
 		setLook(tire, Color3.fromRGB(25, 25, 27), PLASTIC)
@@ -188,8 +315,13 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	end
 	if rim then
 		rimRot = target:ToObjectSpace(rim.CFrame).Rotation
-		setLook(rim, Color3.fromRGB(170, 170, 175), Enum.Material.Metal)
+		setLook(rim, style.rimColor or Color3.fromRGB(170, 170, 175), style.rimMaterial or METAL)
 		rim.Parent = nil
+	end
+	if hub then
+		hubRot = target:ToObjectSpace(hub.CFrame).Rotation
+		setLook(hub, CHROME, METAL)
+		hub.Parent = nil
 	end
 
 	local decalPanels: { MeshPart } = {}
@@ -207,7 +339,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			table.insert(decalPanels, part)
 			continue
 		end
-		if name == "Wheel" or name == "WheelRim" then
+		if name == "Wheel" or name == "WheelRim" or name == "WheelHub" then
 			part:Destroy() -- spare copies
 			continue
 		end
@@ -221,36 +353,63 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		elseif name == "Paint" then
 			setLook(part, config.color, PLASTIC)
 		elseif name == "Glass" then
-			setLook(part, Color3.fromRGB(40, 55, 70), Enum.Material.Glass)
-			part.Transparency = 0.35
+			setLook(part, style.glassColor or Color3.fromRGB(40, 55, 70), Enum.Material.Glass)
+			part.Transparency = style.glassTransparency or 0.35
 		elseif name == "Trim" then
 			setLook(part, Color3.fromRGB(22, 22, 24), PLASTIC)
-		elseif name == "Chrome" then
-			setLook(part, Color3.fromRGB(190, 190, 195), Enum.Material.Metal)
+		elseif name == "Chrome" or name == "Silver" then
+			setLook(part, if name == "Chrome" then Color3.fromRGB(190, 190, 195) else Color3.fromRGB(176, 179, 186), METAL)
+		elseif name == "SilverDark" then
+			setLook(part, Color3.fromRGB(115, 115, 118), METAL)
+		elseif name == "MirrorGlass" then
+			setLook(part, CHROME, METAL)
+		elseif name == "Gloss" then
+			setLook(part, Color3.fromRGB(14, 14, 17), PLASTIC)
+			part.Reflectance = 0.08
 		elseif name == "Interior" then
 			setLook(part, Color3.fromRGB(30, 30, 34), PLASTIC)
+		elseif name == "LampHousing" then
+			setLook(part, Color3.fromRGB(24, 24, 28), PLASTIC)
+		elseif name == "Reflector" then
+			setLook(part, Color3.fromRGB(190, 28, 32), PLASTIC)
+			part.Reflectance = 0.15
+		elseif name == "TailLens" then
+			setLook(part, Color3.fromRGB(150, 18, 24), Enum.Material.Glass)
+			part.Transparency = 0.35
+		elseif name == "Grille" then
+			-- The one mesh that keeps its SurfaceAppearance. Without one it gets a plain dark look.
+			if style.grillePlain then
+				setLook(part, Color3.fromRGB(14, 14, 15), PLASTIC)
+			elseif not part:FindFirstChildOfClass("SurfaceAppearance") then
+				part.Color = Color3.fromRGB(18, 18, 20)
+				part.Material = PLASTIC
+			end
 		elseif name == "HeadLight" then
-			setLook(part, Color3.fromRGB(255, 250, 230), NEON)
-		elseif name == "TailLight" then
-			setLook(part, Color3.fromRGB(200, 20, 20), NEON)
-		elseif name == "LightWhite" then
-			setLook(part, Color3.fromRGB(255, 255, 255), NEON)
+			table.insert(headLamps, at:ToObjectSpace(part.CFrame).Position)
+			setLook(part, LC.headOff, PLASTIC) -- off lamps are plain plastic; VehicleLights makes them Neon when lit
+		elseif name == "BrakeL" or name == "BrakeR" or name == "TailLight" then
+			setLook(part, LC.brakeOff, PLASTIC)
+		elseif name == "SignalFL" or name == "SignalFR" then
+			setLook(part, LC.signalOff, PLASTIC)
+		elseif name == "ReverseLight" then
+			setLook(part, LC.reverseOff, PLASTIC)
+			Dressing.addReverseGlow(part)
+		elseif name == "LightWhite" or name == "SpotLens" then
+			setLook(part, LC.sceneOff, PLASTIC)
 		elseif name == "LightAmber" then
 			setLook(part, Color3.fromRGB(255, 170, 30), NEON)
-		elseif name == "LightRed" or name == "LightBlue" then
-			if not config.lightbar then
-				part:Destroy()
-				continue
+		else
+			local info = VehicleLighting.partInfo(name)
+			if info and (info.role == "zone" or info.role == "legacy") then
+				if not config.lightbar then
+					part:Destroy()
+					continue
+				end
+				local color = if info.color == "red" then LC.redOn else (config.altLight or LC.blueOn)
+				setLook(part, color, PLASTIC)
+				part:SetAttribute("OnColor", color) -- VehicleLights lights and dims the part from this color
+				part.Transparency = VehicleLighting.ZONE_OFF_TRANSPARENCY
 			end
-			local color = if name == "LightRed" then Color3.fromRGB(255, 30, 30) else (config.altLight or Color3.fromRGB(30, 80, 255))
-			setLook(part, color, NEON)
-			part.Transparency = 0.6 -- VehicleController makes them flash
-			local glow = Instance.new("PointLight")
-			glow.Color = color
-			glow.Range = 24
-			glow.Brightness = 4
-			glow.Enabled = false
-			glow.Parent = part
 		end
 		-- Flatten under the vehicle model and weld to the chassis
 		part.Anchored = false
@@ -285,32 +444,38 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	body.Parent = model
 	weld(chassis, body)
 
-	-- Headlight beams from invisible parts at the front
-	for _, side in { -1, 1 } do
-		local head = Instance.new("Part")
-		head.Name = "Headlight"
-		head.Size = Vector3.new(1.4, 0.6, 0.2)
-		head.CFrame = at * CFrame.new(side * meta.width * 0.33, groundY + meta.height * 0.4, meta.frontZ - 0.1)
-		head.Transparency = 1
-		head.CanCollide = false
-		head.Massless = true
-		head.Parent = model
-		weld(chassis, head)
-		local beam = Instance.new("SpotLight")
-		beam.Face = Enum.NormalId.Front
-		beam.Range = 60
-		beam.Angle = 70
-		beam.Brightness = 3
-		beam.Parent = head
+	-- Real lights: headlight beams, and for emergency vehicles scene floods, a spotlight and the red / blue glow
+	-- Beams start at the real HeadLight lamps when the mesh has them
+	local headX, headY, headZ = meta.width * 0.33, groundY + meta.height * 0.4, meta.frontZ - 0.1
+	if #headLamps > 0 then
+		local sumX, sumY, minZ = 0, 0, math.huge
+		for _, p in headLamps do
+			sumX += math.abs(p.X)
+			sumY += p.Y
+			minZ = math.min(minZ, p.Z)
+		end
+		if sumX / #headLamps > 0.5 then
+			headX = sumX / #headLamps -- one mesh per lamp; a single mesh holding both keeps the default spacing
+		end
+		headY = sumY / #headLamps
+		headZ = minZ - 0.1
 	end
+	Dressing.addLightRig(model, chassis, at, {
+		headX = headX,
+		headY = headY,
+		headZ = headZ,
+		roofY = groundY + (meta.roofY or meta.height),
+		roofZ = meta.lightbarZ or 0,
+		frontZ = meta.frontZ,
+	}, config)
 
-	return { groundY = groundY, tire = tire, rim = rim, tireRot = tireRot, rimRot = rimRot }
+	return { groundY = groundY, tire = tire, rim = rim, hub = hub, tireRot = tireRot, rimRot = rimRot, hubRot = hubRot }
 end
 
 -- Visual tires and rims on the physics wheels (they spin with them); the physics wheels turn invisible.
 -- Call once all four wheels exist. Dual rear wheels get an extra visual pair inboard.
 function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMeta, at: CFrame, wheels: { WheelSpec })
-	local tire, rim = dressed.tire, dressed.rim
+	local tire, rim, hub = dressed.tire, dressed.rim, dressed.hub
 	local function visual(source: MeshPart?, name: string, rot: CFrame, position: Vector3, side: number, holder: BasePart)
 		if not source then
 			return
@@ -335,6 +500,7 @@ function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMet
 		for _, p in positions do
 			visual(tire, "WheelVisual", dressed.tireRot, p, w.side, w.part)
 			visual(rim, "RimVisual", dressed.rimRot, p, w.side, w.part)
+			visual(hub, "HubVisual", dressed.hubRot, p, w.side, w.part)
 		end
 		if tire then
 			w.part.Transparency = 1
@@ -345,6 +511,9 @@ function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMet
 	end
 	if rim then
 		rim:Destroy()
+	end
+	if hub then
+		hub:Destroy()
 	end
 end
 

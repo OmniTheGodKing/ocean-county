@@ -541,6 +541,8 @@ def build_equipment():
     for i in range(n):
         y = -(hw - .01) + w * (i + .5); c = "Blue" if y < 0 else "Red"
         S.rbox("Lightbar_" + c, "Light" + c, (.25 if 0 < i < n - 1 else .20, w - .010, .048), (x, y, z0 + .0345), bevel=.010)
+    for s in (1, -1):                         # small clear scene floods let into the front of the second lamp out from the middle
+        S.rbox("Lightbar_Clear", "LampClear", (.012, .064, .022), (x + .122, s * w * 1.5, z0 + .0345), bevel=0)
     S.rbox("Lightbar", "Trim", (.255, 2 * hw - .01, .008), (x, 0, z0 + .0630), bevel=.003)
     b = bmesh.new(); rows = []; zb = float(S.surf_z(-.27, 0)) - .004                  # shark-fin antenna, one loft
     for h, x0, x1, t in ((0, -.085, .085, .027), (.025, -.080, .060, .022), (.050, -.074, .020, .013), (.062, -.070, -.008, .006)):

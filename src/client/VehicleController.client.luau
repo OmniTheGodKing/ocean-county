@@ -1,19 +1,26 @@
 --!strict
 -- Keybinds are listed in Shared/Controls.luau; keep it in sync.
--- Driving (this client simulates the car it's driving), flashing police lights for every car,
--- the speedometer, and the vehicle spawn (V) and dealership menus.
+-- Driving (this client simulates the car it's driving), the dashboard (VehicleDash), turn signals, headlights,
+-- handbrake, exit-the-car, and the vehicle spawn (V) and dealership menus. The light visuals live in VehicleLights.
+--
+-- Keys: , left signal  . right signal  Z hazards  [ headlights  Space handbrake (hold)  hold F exit
+--       X horn  L lights  H siren  Q tone  ] scene lights (emergency vehicles)  V vehicles
 
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(script.Parent:WaitForChild("UI"))
 local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
+local VehicleDash = require(script.Parent:WaitForChild("VehicleDash"))
 local Vehicles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicles"))
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 local Siren = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Siren"))
+local VehicleLighting = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VehicleLighting"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
@@ -29,69 +36,21 @@ local REVERSE_SPEED = 30
 local DRIVE_TORQUE = 4000
 local BRAKE_TORQUE = 9000
 local COAST_TORQUE = 250
-local MPH = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Traffic")).MPH_PER_STUD -- studs/s to mph
 local Weather = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Weather"))
 local LIMP_SPEED_MULT = 0.45 -- top speed multiplier while the car is in limp mode (Health < 35)
-local LOW_FUEL = 15
+
+local HANDBRAKE_TORQUE = 30000 -- rear wheels locked, and all four when stopped
+local HANDBRAKE_HOLD_SPEED = 3 -- below this (studs/s) the handbrake holds the whole car
+local HANDBRAKE_GRIP = 0.55 -- rear wheel friction multiplier while the handbrake is held
+local EXIT_HOLD = 0.5 -- seconds of holding F to get out
+local SEND_GAP = 0.12 -- shortest time between brake / reverse / handbrake messages
+local RECONCILE_GAP = 0.75 -- re-send if the server's copy still disagrees after this long
 
 -- Driving ------------------------------------------------------------------
 
 local gui = UI.screen("Vehicles")
 
-local speedo = Instance.new("TextLabel")
-speedo.AnchorPoint = Vector2.new(1, 1)
-speedo.Position = UDim2.new(1, -20, 1, -20)
-speedo.Size = UDim2.fromOffset(170, 56)
-speedo.BackgroundColor3 = UI.DARK
-speedo.BackgroundTransparency = 0.2
-speedo.TextColor3 = UI.TEXT
-speedo.Font = Enum.Font.GothamBold
-speedo.TextSize = 26
-speedo.Visible = false
-speedo.Parent = gui
-UI.corner(speedo)
-
-local hint = Instance.new("TextLabel")
-hint.AnchorPoint = Vector2.new(1, 1)
-hint.Position = UDim2.new(1, -20, 1, -80)
-hint.Size = UDim2.fromOffset(170, 22)
-hint.BackgroundTransparency = 1
-hint.TextColor3 = UI.MUTED
-hint.Font = Enum.Font.Gotham
-hint.TextSize = 14
-hint.TextXAlignment = Enum.TextXAlignment.Right
-hint.Size = UDim2.fromOffset(260, 22)
-hint.Text = "L lights  H siren  Q tone  X horn"
-hint.Visible = false
-hint.Parent = gui
-
 local currentCar: () -> (VehicleSeat?, Model?)
-
--- Lights / siren buttons next to the speedometer (police cars only). The keys still work.
-local function carButton(text: string, action: string): TextButton
-	local b = Instance.new("TextButton")
-	b.AnchorPoint = Vector2.new(1, 1)
-	b.Size = UDim2.fromOffset(64, 44)
-	b.BackgroundColor3 = UI.DARK
-	b.BackgroundTransparency = 0.2
-	b.Text = text
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 14
-	b.Visible = false
-	b.Parent = gui
-	UI.corner(b)
-	b.Activated:Connect(function()
-		local _, car = currentCar()
-		if car and car:GetAttribute("Police") then
-			vehicleAction:FireServer(action)
-		end
-	end)
-	return b
-end
-local lightsButton = carButton("Lights", "lights")
-local sirenButton = carButton("Siren", "siren")
-local toneButton = carButton("Tone", "tone")
 
 -- Horn works in any car you drive: hold the button (or X). Tap or hold; release stops it.
 local hornDown = false
@@ -108,119 +67,79 @@ local function setHorn(down: boolean)
 	hornDown = down
 	vehicleAction:FireServer("horn", down)
 end
-local hornButton = carButton("Horn", "horn")
-hornButton.Text = "Horn (X)"
-hornButton.Size = UDim2.fromOffset(78, 44)
-hornButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		setHorn(true)
-	end
-end)
-hornButton.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		setHorn(false)
-	end
-end)
 
--- Fuel bar and health line (only for cars with Fuel / Health attributes)
-local care = Instance.new("Frame")
-care.AnchorPoint = Vector2.new(1, 1)
-care.Position = UDim2.new(1, -20, 1, -106)
-care.Size = UDim2.fromOffset(200, 44)
-care.BackgroundTransparency = 1
-care.Visible = false
-care.Parent = gui
+-- Handbrake: held with Space (ContextActionService, only while driving) or the phone button
+local handbrakeHeld = false
 
-local fuelBack = Instance.new("Frame")
-fuelBack.Size = UDim2.new(1, 0, 0, 18)
-fuelBack.BackgroundColor3 = UI.DARK
-fuelBack.BackgroundTransparency = 0.2
-fuelBack.Parent = care
-UI.corner(fuelBack, 4)
+-- Exit: hold F for EXIT_HOLD seconds, or the Exit button. A ProximityPrompt that triggers or starts its hold
+-- during the same F press wins (F is also the prompt key), and cuffed or jailed players never get out this way.
+local exitHoldStart: number? = nil
+local exitCancelled = false
 
-local fuelFill = Instance.new("Frame")
-fuelFill.Size = UDim2.fromScale(1, 1)
-fuelFill.BackgroundColor3 = UI.GOOD
-fuelFill.BorderSizePixel = 0
-fuelFill.Parent = fuelBack
-UI.corner(fuelFill, 4)
-
-local fuelText = Instance.new("TextLabel")
-fuelText.Size = UDim2.fromScale(1, 1)
-fuelText.BackgroundTransparency = 1
-fuelText.TextColor3 = UI.TEXT
-fuelText.Font = Enum.Font.GothamBold
-fuelText.TextSize = 14
-fuelText.ZIndex = 2
-fuelText.Parent = fuelBack
-
-local healthText = Instance.new("TextLabel")
-healthText.Position = UDim2.fromOffset(0, 22)
-healthText.Size = UDim2.new(1, 0, 0, 20)
-healthText.BackgroundTransparency = 1
-healthText.TextColor3 = UI.MUTED
-healthText.Font = Enum.Font.GothamBold
-healthText.TextSize = 14
-healthText.TextXAlignment = Enum.TextXAlignment.Right
-healthText.Parent = care
-
--- Desktop keeps the corner stack. On a phone it moves up so the jump button (bottom right) stays
--- clear, and the lights / siren buttons sit in a row to the left of the speedometer.
--- Button row, right to left: siren, lights, tone, horn (police cars); just the horn in other cars.
-local dashPolice = false
-local function layoutDash()
-	local right, bottom, speedoWidth
-	if UI.isCompact() then
-		bottom = -130
-		right = -16
-		speedoWidth = 150
-		speedo.Size = UDim2.fromOffset(150, 52)
-		speedo.Position = UDim2.new(1, right, 1, bottom)
-		care.Position = UDim2.new(1, -16, 1, bottom - 52 - 6)
-		hint.Visible = false
-	else
-		bottom = -20
-		right = -20
-		speedoWidth = 170
-		speedo.Size = UDim2.fromOffset(170, 56)
-		speedo.Position = UDim2.new(1, right, 1, bottom)
-		care.Position = UDim2.new(1, -20, 1, -106)
-	end
-	local x = right - speedoWidth - 6
-	local order: { TextButton } = if dashPolice then { sirenButton, lightsButton, toneButton, hornButton } else { hornButton }
-	for _, b in order do
-		b.Position = UDim2.new(1, x, 1, bottom)
-		x -= b.Size.X.Offset + 6
-	end
+local function mayExit(): boolean
+	return player:GetAttribute("Cuffed") ~= true and player:GetAttribute("InCustody") ~= true
 end
-layoutDash()
-UI.onCompactChanged(layoutDash)
 
-local function updateCare(car: Model)
-	local fuel = car:GetAttribute("Fuel")
-	local health = car:GetAttribute("Health")
-	if typeof(fuel) ~= "number" or typeof(health) ~= "number" then
-		care.Visible = false
+local function exitCar()
+	local _, car = currentCar()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (car and humanoid and mayExit()) then
 		return
 	end
-	care.Visible = true
-	fuelFill.Size = UDim2.fromScale(math.clamp(fuel / 100, 0, 1), 1)
-	local low = fuel < LOW_FUEL
-	fuelFill.BackgroundColor3 = if low then UI.BAD else UI.GOOD
-	fuelText.Text = if fuel <= 0 then "NO FUEL" elseif low then `LOW FUEL {math.floor(fuel)}%` else `FUEL {math.floor(fuel)}%`
-
-	local label = `HEALTH {math.ceil(health)}%`
-	local color = UI.MUTED
-	if health <= 0 then
-		label ..= "  WRECKED"
-		color = UI.BAD
-	elseif car:GetAttribute("Limp") == true then
-		label ..= "  LIMP MODE"
-		color = Color3.fromRGB(240, 160, 40)
-	end
-	healthText.Text = label
-	healthText.TextColor3 = color
+	-- Same path as pressing jump, so CuffController's "no jumping, no climbing out of a seat" still applies.
+	-- The default controls write Jump every rendered frame, so set it right before physics for a few steps.
+	task.spawn(function()
+		for _ = 1, 10 do
+			RunService.PreSimulation:Wait()
+			if humanoid.SeatPart == nil or not mayExit() then
+				break
+			end
+			humanoid.Jump = true
+		end
+	end)
 end
+
+local function doAction(id: string, down: boolean)
+	local _, car = currentCar()
+	if not car then
+		return
+	end
+	if id == "horn" then
+		setHorn(down)
+		return
+	elseif id == "handbrake" then
+		handbrakeHeld = down
+		return
+	elseif not down then
+		return
+	end
+	local police = car:GetAttribute("Police") == true
+	if id == "signalL" then
+		vehicleAction:FireServer("signal", "left")
+	elseif id == "signalR" then
+		vehicleAction:FireServer("signal", "right")
+	elseif id == "hazard" then
+		vehicleAction:FireServer("signal", "hazard")
+	elseif id == "head" then
+		vehicleAction:FireServer("headlights")
+	elseif id == "exit" then
+		exitCar()
+	elseif police and (id == "lights" or id == "siren" or id == "scene") then
+		vehicleAction:FireServer(id)
+	elseif police and id == "tone" then
+		vehicleAction:FireServer("tone")
+	end
+end
+
+local dash = VehicleDash.new(gui, doAction)
+UI.onCompactChanged(function()
+	-- The held buttons go away with the old dash, so their release would never arrive
+	handbrakeHeld = false
+	setHorn(false)
+	dash.destroy()
+	dash = VehicleDash.new(gui, doAction)
+end)
 
 function currentCar(): (VehicleSeat?, Model?)
 	local character = player.Character
@@ -232,10 +151,64 @@ function currentCar(): (VehicleSeat?, Model?)
 	return nil, nil
 end
 
-local function drive(seat: VehicleSeat, car: Model)
+-- The motors, steering servos and rear wheels of the car being driven, found once instead of every frame
+type Rig = {
+	car: Model,
+	motors: { HingeConstraint },
+	rearMotors: { HingeConstraint },
+	steers: { HingeConstraint },
+	rearWheels: { BasePart },
+	saved: { [BasePart]: { props: PhysicalProperties? } }, -- rear wheel properties before the handbrake
+	gripped: boolean,
+	scannedAt: number,
+}
+local rig: Rig? = nil
+
+local function scanRig(car: Model): Rig
+	local found: Rig = { car = car, motors = {}, rearMotors = {}, steers = {}, rearWheels = {}, saved = {}, gripped = false, scannedAt = os.clock() }
+	for _, item in car:GetDescendants() do
+		if item:IsA("HingeConstraint") then
+			if item.Name == "Motor" then
+				table.insert(found.motors, item)
+				local wheel = item.Parent
+				if wheel and wheel:IsA("BasePart") and wheel.Name == "RearWheel" then
+					table.insert(found.rearMotors, item)
+					table.insert(found.rearWheels, wheel)
+				end
+			elseif item.Name == "Steer" then
+				table.insert(found.steers, item)
+			end
+		end
+	end
+	return found
+end
+
+-- Lower or restore the rear wheels' grip. Restoring puts back exactly what was there.
+local function setGrip(r: Rig, on: boolean)
+	if on == r.gripped then
+		return
+	end
+	r.gripped = on
+	if on then
+		for _, wheel in r.rearWheels do
+			local original = wheel.CustomPhysicalProperties
+			r.saved[wheel] = { props = original }
+			if original then
+				wheel.CustomPhysicalProperties = PhysicalProperties.new(original.Density, original.Friction * HANDBRAKE_GRIP, original.Elasticity, original.FrictionWeight, original.ElasticityWeight)
+			end
+		end
+	else
+		for wheel, before in r.saved do
+			wheel.CustomPhysicalProperties = before.props :: any
+		end
+		table.clear(r.saved)
+	end
+end
+
+local function drive(seat: VehicleSeat, car: Model, r: Rig): (number, boolean, boolean)
 	local chassis = car.PrimaryPart
 	if not chassis then
-		return
+		return 0, false, false
 	end
 	local maxSpeed = (car:GetAttribute("MaxSpeed") :: number?) or 90
 	local radius = (car:GetAttribute("WheelRadius") :: number?) or 1.4
@@ -260,13 +233,16 @@ local function drive(seat: VehicleSeat, car: Model)
 	end
 
 	local target, torque
+	local braking, reversing = false, false
 	if throttle > 0 then
 		target, torque = maxSpeed * throttle, DRIVE_TORQUE * wet.torque
 	elseif throttle < 0 then
 		if speed > 3 then
 			target, torque = 0, BRAKE_TORQUE
+			braking = true
 		else
 			target, torque = -REVERSE_SPEED, DRIVE_TORQUE
+			reversing = true
 		end
 	else
 		target, torque = 0, COAST_TORQUE
@@ -277,18 +253,56 @@ local function drive(seat: VehicleSeat, car: Model)
 	-- Less steering at speed so it doesn't flip
 	local steerAngle = -steer * MAX_STEER * wet.steer * (1 - math.clamp(math.abs(speed) / maxSpeed, 0, 1) * 0.6)
 
-	for _, item in car:GetDescendants() do
-		if item:IsA("HingeConstraint") then
-			if item.Name == "Motor" then
-				item.AngularVelocity = angular
-				item.MotorMaxTorque = torque
-			elseif item.Name == "Steer" then
-				item.TargetAngle = math.deg(steerAngle)
+	-- Streamed-in wheels can arrive late: look again now and then until all four are found
+	if #r.motors < 4 and os.clock() - r.scannedAt > 0.5 then
+		local fresh = scanRig(car)
+		r.motors, r.rearMotors, r.steers, r.rearWheels, r.scannedAt = fresh.motors, fresh.rearMotors, fresh.steers, fresh.rearWheels, fresh.scannedAt
+	end
+
+	for _, motor in r.motors do
+		motor.AngularVelocity = angular
+		motor.MotorMaxTorque = torque
+	end
+	for _, servo in r.steers do
+		servo.TargetAngle = math.deg(steerAngle)
+	end
+
+	-- Handbrake: rear wheels locked and a bit slippery; it holds the whole car when it is nearly stopped
+	setGrip(r, handbrakeHeld)
+	if handbrakeHeld then
+		for _, motor in r.rearMotors do
+			motor.AngularVelocity = 0
+			motor.MotorMaxTorque = HANDBRAKE_TORQUE
+		end
+		if math.abs(speed) < HANDBRAKE_HOLD_SPEED then
+			for _, motor in r.motors do
+				motor.AngularVelocity = 0
+				motor.MotorMaxTorque = HANDBRAKE_TORQUE
 			end
 		end
 	end
+	return speed, braking, reversing
+end
 
-	speedo.Text = `{math.floor(math.abs(speed) * MPH)} MPH`
+-- Brake / reverse / handbrake -> the server (for everyone else's lights). Sent only when they change, no faster
+-- than SEND_GAP; every frame checks again so the final state always gets out, and a copy the server still
+-- disagrees with later is sent again. The driver's own lights read the Local* attributes instead.
+local sent = { brake = false, reverse = false, handbrake = false }
+local lastSend = 0
+
+local function pushDriveState(car: Model, brake: boolean, reverse: boolean, handbrake: boolean, now: number)
+	car:SetAttribute(VehicleLighting.LOCAL_BRAKE, brake)
+	car:SetAttribute(VehicleLighting.LOCAL_REVERSE, reverse)
+	car:SetAttribute(VehicleLighting.LOCAL_HANDBRAKE, handbrake)
+	local differs = brake ~= sent.brake or reverse ~= sent.reverse or handbrake ~= sent.handbrake
+	if not differs and now - lastSend >= RECONCILE_GAP then
+		differs = car:GetAttribute("Brake") ~= brake or car:GetAttribute("Reverse") ~= reverse or car:GetAttribute("Handbrake") ~= handbrake
+	end
+	if differs and now - lastSend >= SEND_GAP then
+		sent.brake, sent.reverse, sent.handbrake = brake, reverse, handbrake
+		lastSend = now
+		vehicleAction:FireServer("drive", brake, reverse, handbrake)
+	end
 end
 
 -- Hide the seat prompts of the car you're sitting in (they'd float over your view).
@@ -305,7 +319,57 @@ local function setSeatPrompts(car: Model, visible: boolean)
 	end
 end
 
-RunService.Heartbeat:Connect(function()
+-- Space is the handbrake only while sitting in a driver seat; everywhere else it still jumps
+local HANDBRAKE_ACTION = "OCHandbrake"
+local function onHandbrakeKey(_name: string, state: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
+	if state == Enum.UserInputState.Begin then
+		handbrakeHeld = true
+	else
+		handbrakeHeld = false
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local activeCar: Model? = nil
+local cancelState = VehicleLighting.newCancel()
+
+local function enterCar(car: Model)
+	activeCar = car
+	rig = scanRig(car)
+	sent.brake, sent.reverse, sent.handbrake = false, false, false
+	lastSend = 0
+	handbrakeHeld = false
+	cancelState = VehicleLighting.newCancel()
+	ContextActionService:BindActionAtPriority(HANDBRAKE_ACTION, onHandbrakeKey, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space)
+end
+
+-- Left the seat (or the car went away): put grip back exactly, clear local flags, let go of horn and exit
+local function leaveCar()
+	ContextActionService:UnbindAction(HANDBRAKE_ACTION)
+	handbrakeHeld = false
+	local r = rig
+	if r then
+		setGrip(r, false)
+	end
+	rig = nil
+	local car = activeCar
+	activeCar = nil
+	if car then
+		car:SetAttribute(VehicleLighting.LOCAL_BRAKE, nil)
+		car:SetAttribute(VehicleLighting.LOCAL_REVERSE, nil)
+		car:SetAttribute(VehicleLighting.LOCAL_HANDBRAKE, nil)
+	end
+	exitHoldStart = nil
+	exitCancelled = false
+	dash.setExitProgress(0)
+	if hornDown then
+		hornDown = false
+		vehicleAction:FireServer("horn", false)
+	end
+	dash.hide()
+end
+
+RunService.Heartbeat:Connect(function(dt)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seatPart = humanoid and humanoid.SeatPart
@@ -321,61 +385,102 @@ RunService.Heartbeat:Connect(function()
 	end
 
 	local seat, car = currentCar()
-	if seat and car then
-		drive(seat, car)
-		speedo.Visible = true
-		local police = car:GetAttribute("Police") == true
-		hint.Visible = police and not UI.isCompact()
-		lightsButton.Visible = police
-		sirenButton.Visible = police
-		toneButton.Visible = police
-		hornButton.Visible = true
-		if police ~= dashPolice then
-			dashPolice = police
-			layoutDash()
+	if activeCar and activeCar ~= car then
+		leaveCar()
+	end
+	if not (seat and car) then
+		return
+	end
+	if activeCar ~= car then
+		enterCar(car)
+	end
+	local r = rig
+	if not r then
+		return
+	end
+
+	local now = os.clock()
+	local speed, braking, reversing = drive(seat, car, r)
+	pushDriveState(car, braking, reversing, handbrakeHeld, now)
+
+	-- Turn signal cancels itself after a real turn, once the wheel is straight again
+	local signal = car:GetAttribute("Signal")
+	local chassis = car.PrimaryPart
+	if chassis and VehicleLighting.stepCancel(cancelState, dt, tostring(signal), seat.SteerFloat, chassis.AssemblyAngularVelocity.Y, speed) then
+		vehicleAction:FireServer("signalcancel", signal)
+		cancelState.turned = 0
+		cancelState.straight = 0
+	end
+
+	-- Holding F
+	local started = exitHoldStart
+	if started then
+		local fraction = (now - started) / EXIT_HOLD
+		dash.setExitProgress(if exitCancelled then 0 else fraction)
+		if fraction >= 1 then
+			exitHoldStart = nil
+			dash.setExitProgress(0)
+			if not exitCancelled then
+				exitCar()
+			end
 		end
-		local toneDef = Siren.toneById[tostring(car:GetAttribute("SirenTone"))]
-		toneButton.Text = if toneDef then toneDef.name else "Tone"
-		hornButton.BackgroundColor3 = if hornDown then UI.ACCENT else UI.DARK
-		lightsButton.BackgroundColor3 = if car:GetAttribute("Lights") == true then UI.ACCENT else UI.DARK
-		sirenButton.BackgroundColor3 = if car:GetAttribute("Siren") == true then UI.ACCENT else UI.DARK
-		updateCare(car)
-	else
-		speedo.Visible = false
-		hint.Visible = false
-		lightsButton.Visible = false
-		sirenButton.Visible = false
-		toneButton.Visible = false
-		hornButton.Visible = false
-		if hornDown then
-			hornDown = false
-			vehicleAction:FireServer("horn", false)
+	end
+
+	dash.update(car, {
+		speed = speed,
+		throttle = seat.ThrottleFloat,
+		headMode = VehicleLighting.asHeadMode(car:GetAttribute("HeadMode")),
+	})
+end)
+
+local function cancelExitHold()
+	if exitHoldStart then
+		exitCancelled = true
+		dash.setExitProgress(0)
+	end
+end
+ProximityPromptService.PromptTriggered:Connect(cancelExitHold)
+ProximityPromptService.PromptButtonHoldBegan:Connect(cancelExitHold)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.F then
+		local _, car = currentCar()
+		if car and mayExit() then
+			exitHoldStart = os.clock()
+			exitCancelled = false
 		end
-		care.Visible = false
+	elseif key == Enum.KeyCode.Comma then
+		doAction("signalL", true)
+	elseif key == Enum.KeyCode.Period then
+		doAction("signalR", true)
+	elseif key == Enum.KeyCode.Z then
+		doAction("hazard", true)
+	elseif key == Enum.KeyCode.LeftBracket then
+		doAction("head", true)
+	elseif key == Enum.KeyCode.RightBracket then
+		doAction("scene", true)
+	elseif key == Enum.KeyCode.L then
+		doAction("lights", true)
+	elseif key == Enum.KeyCode.H then
+		doAction("siren", true)
+	elseif key == Enum.KeyCode.Q then
+		doAction("tone", true)
+	elseif key == Enum.KeyCode.X then
+		setHorn(true)
 	end
 end)
 
--- Flashing lights on every police vehicle ---------------------------------------
-
-task.spawn(function()
-	local phase = false
-	while true do
-		phase = not phase
-		for _, car in CollectionService:GetTagged("OCVehicle") do
-			local on = car:GetAttribute("Lights") == true
-			for _, name in { "LightRed", "LightBlue" } do
-				local light = car:FindFirstChild(name)
-				if light and light:IsA("BasePart") then
-					local lit = on and ((name == "LightRed") == phase)
-					light.Transparency = if lit then 0 else 0.6
-					local glow = light:FindFirstChildOfClass("PointLight")
-					if glow then
-						glow.Enabled = lit
-					end
-				end
-			end
-		end
-		task.wait(0.3)
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.X then
+		setHorn(false)
+	elseif input.KeyCode == Enum.KeyCode.F then
+		exitHoldStart = nil
+		exitCancelled = false
+		dash.setExitProgress(0)
 	end
 end)
 
@@ -565,24 +670,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		else
 			openSpawnMenu()
 		end
-	elseif input.KeyCode == Enum.KeyCode.L or input.KeyCode == Enum.KeyCode.H then
-		local _, car = currentCar()
-		if car and car:GetAttribute("Police") then
-			vehicleAction:FireServer(if input.KeyCode == Enum.KeyCode.L then "lights" else "siren")
-		end
-	elseif input.KeyCode == Enum.KeyCode.Q then
-		local _, car = currentCar()
-		if car and car:GetAttribute("Police") then
-			vehicleAction:FireServer("tone")
-		end
-	elseif input.KeyCode == Enum.KeyCode.X then
-		setHorn(true)
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.X then
-		setHorn(false)
 	end
 end)
 

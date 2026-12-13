@@ -34,6 +34,11 @@ local list: { Control } = {
 	{ key = "N", action = "Call 911", who = { "all" } },
 	{ key = "V", action = "Vehicles (spawn your car)", who = { "all" } },
 	{ key = "X", action = "Horn (hold)", who = { "driver" } },
+	{ key = ", and .", action = "Left and right turn signal", who = { "driver" }, note = "Press again to turn it off. It also turns itself off after a turn." },
+	{ key = "Z", action = "Hazard lights", who = { "driver" } },
+	{ key = "[", action = "Headlights: Auto, Low, High, Off", who = { "driver" }, note = "Auto uses low beams at night and in heavy rain." },
+	{ key = "Space", action = "Handbrake (hold)", who = { "driver" }, note = "Locks the rear wheels so the car slides at speed. In a car, Space no longer jumps you out." },
+	{ key = "F (hold)", action = "Get out of the driver seat", who = { "driver" }, note = "Hold half a second, or tap the Exit button. A nearby F prompt wins." },
 
 	-- Police
 	{ key = "B", action = "Book a suspect", who = { "law" }, note = "Near a cuffed suspect, at a booking spot." },
@@ -50,8 +55,9 @@ local list: { Control } = {
 	{ key = "C", action = "Calls board", who = { "law", "fireems", "job:Tow", "job:Mechanic", "job:PublicWorks" }, note = "Respond to a call to get a waypoint." },
 	{ key = "R", action = "Radio", who = { "law", "fireems" } },
 	{ key = "U", action = "Body cam on / off", who = { "law", "fireems" } },
-	{ key = "L", action = "Lights", who = { "agencydriver" } },
-	{ key = "H", action = "Siren", who = { "agencydriver" } },
+	{ key = "L", action = "Emergency lights: Off, Rear only, All", who = { "agencydriver" } },
+	{ key = "H", action = "Siren (turns all lights on)", who = { "agencydriver" } },
+	{ key = "]", action = "Scene lights (white floods and spotlight)", who = { "agencydriver" } },
 	{ key = "Q", action = "Change siren tone", who = { "agencydriver" } },
 
 	-- Fire and EMS
