@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-13
+- Patrol SUV (Forge Vanguard) remade from scratch to match real photos: new front end, lights, roof spoiler, bumpers, mirrors and wheels. Not in the game yet. The first batch of vehicle models is being replaced one at a time.
+
 ## 2026-12-09
 - Real-looking vehicles: 21 original models (police SUVs, sedans and trucks, fire engine, ambulance, bus, tow, plow, box truck, civilian cars). Each agency has its own livery: GPD white with a navy band, OCSO black and white with gold SHERIFF, CSHP black and silver, SBI unmarked. Fire and EMS lights flash red and white. New GPD and OCSO patrol trucks. Shows up once the models are imported in Studio; until then cars look the same as before.
 - Investigations: robberies and shootings leave evidence (store footage, shell casings, witnesses) that officers can collect to identify suspects and get warrants.

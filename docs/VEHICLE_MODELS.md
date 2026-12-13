@@ -2,6 +2,18 @@
 
 Every vehicle is an original low-poly model built by code in Blender, then imported into Studio once. Real police and civilian vehicles are the reference for size and silhouette only. No real brand names, badges, logos or signature grille shapes.
 
+## Status (2026-12-13)
+Kendrick rejected the look of the first 21 models. They're still in `assets/vehicles` but treat them as placeholders, don't import them. Vehicles now get redone one at a time, matched to real photos, and each one needs Kendrick's OK before the next starts.
+
+**Forge Vanguard Utility is the first redo, OK'd "fine for now" in Blender.** Not exported, not in Roblox yet.
+- Files: `tools/blender/forge_vanguard.py` (build script), `forge_vanguard.blend`, `patrol_suv.py` (shared helpers), `textures/` (original, from `make_textures.js`). Reference photos stay local in `refs/`, not in git.
+- 39,688 tris, body 10,512, one wheel mesh used four times. White slick look only, no liveries yet.
+- Rebuild: open the .blend, run `build_all()`, then `check()`.
+- Before export: split multi-color parts by color, apply the negative scale on right-side lamps and check their normals, map part names to the table below, and settle the triangle budget (the old under-6,000 rule doesn't fit this model).
+- Known gaps: taillight outline more angular than the photo, clear lens is a flat panel, simplified bumper shapes, reflectors flush instead of inset, open underside.
+
+The pipeline below is the old one, from the first 21.
+
 ## Pipeline
 1. Specs: `tools/blender/vehicles/<model_id>.py`, one per model, using the `Vehicle` API in `tools/blender/ocv.py`. Units are meters off the spec sheet.
 2. Build (headless, safe to run several at once):

@@ -10,3 +10,10 @@ sourcemap.json
 
 # Blender build cache
 __pycache__/
+
+# Blender auto-backups and old versions
+*.blend1
+tools/blender/*_backup.blend
+
+# Reference photos (not ours, keep local)
+refs/
