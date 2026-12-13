@@ -34,7 +34,7 @@ const run=(r,s0,s1,n=0,step=3)=>{const o=[];for(let s=s0;s<s1;s+=step)o.push(off
 // ---------------------------------------------------------------- ground and river
 const gnd=(x0,x1,z0,z1,top,t,c,m,n="Ground")=>part("Ground",n,[x1-x0,t,z1-z0],{p:[(x0+x1)/2,top-t/2,(z0+z1)/2],r:I},c,m,{flat:true});
 gnd(X0,X1,Z0,RIVER[0],-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[1],Z1,-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[0],RIVER[1],-22,4,C.sand,"Sand","Riverbed");
-for(const[z,s]of[[RIVER[0],1],[RIVER[1],-1]]){part("Ground","RiverWall",[X1-X0,14,2],{p:[0,-6.4,z+s*.9],r:I},C.stone,"Cobblestone");}
+for(const[z,s]of[[RIVER[0],1],[RIVER[1],-1]]){part("Ground","RiverWall",[X1-X0,13.7,2],{p:[0,-7.55,z+s*.9],r:I},C.stone,"Cobblestone");}
 for(const[x,z,w,d]of[[X0,450,2,2300],[X1,450,2,2300],[0,Z0,1400,2],[0,Z1,1400,2]])for(const k of d>2000?[-1,1]:[0])part("Bounds","Boundary",[w,140,d>2000?d/2:d],{p:[x,50,z+k*d/4],r:I},[0,0,0],"SmoothPlastic",{clear:1,flat:true});
 // ---------------------------------------------------------------- road surfaces
 const rank=r=>r.w>=60?0:r.w>=44?.02:.04;
@@ -80,8 +80,10 @@ for(let i=0;i<4;i++)for(let j=0;j<4;j++){const P=[[i,j],[i+1,j],[i+1,j+1],[i,j+1
 const driveways=[];const lots=[];
 function lot(x0,x1,z0,z1,o={}){part("Lots","Lot",[x1-x0,1.2,z1-z0],{p:[(x0+x1)/2,.56-.6,(z0+z1)/2],r:I},o.color||C.asphalt,o.mat||"Asphalt",{flat:true});lots.push([x0,x1,z0,z1]);
   if(o.stalls)for(const[ax,fix,a,b,len]of o.stalls)for(let k=a;k<=b+.01;k+=11)part("Markings","Stall",ax==="x"?[.35,.1,len]:[len,.1,.35],{p:ax==="x"?[k,.56,fix]:[fix,.56,k],r:I},C.white,"SmoothPlastic",paint);}
-function drive(name,p,w=24,toLot=0){const r=road(name),n=nearest(r,p),q=on(r,n.s),side=Math.sign((p[0]-q.p[0])*right(q.d)[0]+(p[1]-q.p[1])*right(q.d)[1]);const out=right(q.d).map(v=>-v*side),a=off(q,side*(r.w/2-1.3));
-  part("Lots","Ramp",[w,.56,2.6],look([a[0],.28,a[1]],out),C.walk,"Concrete",{cls:"WedgePart",flat:true});const b=off(q,side*(r.w/2+(10+toLot)/2));part("Lots","Driveway",[w,1.2,10+toLot],look([b[0],.56-.6,b[1]],out),[120,120,118],"Concrete",{flat:true});driveways.push({r,s:n.s,side,w});}
+function drive(name,p,w=24,toLot=0){const r=road(name),n=nearest(r,p),q=on(r,n.s),side=Math.sign((p[0]-q.p[0])*right(q.d)[0]+(p[1]-q.p[1])*right(q.d)[1]);const out=right(q.d).map(v=>-v*side),a=off(q,side*(r.w/2-.9));
+  part("Lots","Ramp",[w,.56,1.8],look([a[0],.28,a[1]],out),C.walk,"Concrete",{cls:"WedgePart",flat:true});// run on until the whole width sits on the lot, so there is no gap to drop into
+  const inLot=t=>[-1,0,1].every(k=>{const p=off(q,side*(r.w/2+10+t)),x=p[0]+q.d[0]*k*(w/2-1),z=p[1]+q.d[1]*k*(w/2-1);return lots.some(l=>x>l[0]&&x<l[1]&&z>l[2]&&z<l[3]);});let t=0;while(t<40&&!inLot(t))t+=.5;if(t<40)toLot=Math.max(toLot,t+.5);
+  const b=off(q,side*(r.w/2+(10+toLot)/2));part("Lots","Driveway",[w,1.2,10+toLot],look([b[0],.57-.6,b[1]],out),[120,120,118],"Concrete",{flat:true});driveways.push({r,s:n.s,side,w,toLot,reach:t<40});}
 const pads=[];function pad(x,z,d,teams,o={}){const n=part("Pads","VehicleSpawn",[14,.2,24],look([x,.68,z],d),[230,200,40],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["VehicleSpawn"],attrs:teams?{Teams:teams}:{}});billboard(n,"Vehicles (V)",3,120);pads.push({x,z,d});}
 const hook=(kind,x,z,attrs,y=.5)=>part("Hooks",kind,[1,1,1],{p:[x,y,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,attrs});
 const spot=(tag,x,z,attrs)=>part("Hooks",tag,[1,1,1],{p:[x,1,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,tags:[tag],attrs});

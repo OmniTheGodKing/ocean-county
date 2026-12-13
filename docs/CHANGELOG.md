@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- First Studio test of downtown. Fixed steps across both bridges, driveways that stopped short of their lots, ramps poking into lanes, and home parking with no pavement. Streetlights now only glow at night, and floating labels show from closer up.
 - New downtown Greenville: 16 blocks of real streets with curbs, crosswalks, traffic lights on arms, street signs, streetlights, a town square, a riverfront park and two bridges over the Cape River. Greenville Police HQ has a full exterior with a patrol lot and sally port. Other buildings are simple for now. Shows up in Studio play tests only until it's tested.
 - Every car now has turn signals (, and .), hazards (Z), headlights ([) that come on by themselves at night, brake lights and reverse lights.
 - Handbrake on Space. To get out of the driver seat, hold F or tap Exit.

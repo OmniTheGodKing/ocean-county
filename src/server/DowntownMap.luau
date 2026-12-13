@@ -19,6 +19,7 @@ local DowntownMap = {}
 -- River box, matches RIVER and WATER in build_downtown.js (on the 4-stud terrain grid)
 local RIVER_CENTER = Vector3.new(0, -12, 804)
 local RIVER_SIZE = Vector3.new(1400, 16, 200)
+local LABEL_DISTANCE = 90
 
 local function template(): Folder?
 	local maps = ServerStorage:FindFirstChild("Maps")
@@ -62,6 +63,12 @@ function DowntownMap.build(kit: Kit): boolean
 					hook.Position.Z
 				)
 				hook:Destroy()
+			end
+		end
+		-- The plots reuse the old map's labels, which show from 400 studs. Too much clutter in town.
+		for _, item in map:GetDescendants() do
+			if item:IsA("BillboardGui") then
+				item.MaxDistance = math.min(item.MaxDistance, LABEL_DISTANCE)
 			end
 		end
 		workspace.Terrain:FillBlock(CFrame.new(RIVER_CENTER), RIVER_SIZE, Enum.Material.Water)

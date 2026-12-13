@@ -23,7 +23,7 @@ const child=(n,c)=>{(n.Children=n.Children||[]).push(c);return c;};
 const label=(text,color,o={})=>({Name:"Label",ClassName:"TextLabel",Properties:{Size:{UDim2:[[1,0],[1,0]]},BackgroundTransparency:1,Text:text,TextColor3:color.map(c=>R(c/255)),Font:o.font||"GothamBold",TextScaled:true,...(o.stroke?{TextStrokeTransparency:.3}:{})}});
 // Text on the part's front (LookVector) face
 function face(n,text,color=[255,255,255],o={}){child(n,{Name:"Text",ClassName:"SurfaceGui",Properties:{Face:o.face||"Front",SizingMode:"PixelsPerStud",PixelsPerStud:o.pps||24,LightInfluence:o.glow?0:.6,MaxDistance:o.max||600},Children:[label(text,color,o)]});parts.find(q=>q.n===n).text={text,color};return n;}
-function billboard(n,text,h=4,max=250){child(n,{Name:"Sign",ClassName:"BillboardGui",Properties:{Size:{UDim2:[[0,200],[0,34]]},StudsOffsetWorldSpace:{Vector3:[0,h,0]},MaxDistance:max},Children:[label(text,[255,255,255],{stroke:true})]});return n;}
+function billboard(n,text,h=4,max=250){child(n,{Name:"Sign",ClassName:"BillboardGui",Properties:{Size:{UDim2:[[0,200],[0,34]]},StudsOffsetWorldSpace:{Vector3:[0,h,0]},MaxDistance:Math.min(max,90)},Children:[label(text,[255,255,255],{stroke:true})]});return n;}
 // Flat triangle (two wedges) with its top at y
 function tri(g,name,a,b,c,top,t,color,mat,o={}){const L=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);const s=[[a,b,c],[b,c,a],[c,a,b]].sort((p,q)=>L(q[1],q[2])-L(p[1],p[2]))[0];[a,b,c]=s;
   const e=[(c[0]-b[0])/L(b,c),(c[1]-b[1])/L(b,c)],k=(a[0]-b[0])*e[0]+(a[1]-b[1])*e[1],p=[b[0]+e[0]*k,b[1]+e[1]*k],h=L(a,p),Y=[(a[0]-p[0])/h,0,(a[1]-p[1])/h];
