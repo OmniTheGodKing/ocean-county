@@ -1,7 +1,8 @@
-// Downtown Greenville blocks, DRAFT. Same units and axes as layout.js.
+// Downtown Greenville: local streets and buildings. Same units and axes as layout.js (studs, x east, z south).
+// Main, Market, Union, Riverside and the Cedar St bridge road come from layout.js.
 const streets=[
   {name:"Foundry St",w:32,pts:[[-480,-470],[-470,-150],[-455,45],[-440,300],[-420,560]]},
-  {name:"Cedar St",w:32,pts:[[-235,-480],[-235,0],[-225,300],[-215,560],[-222,640]]},
+  {name:"Cedar St",w:32,pts:[[-235,-480],[-235,0],[-225,300],[-215,560]]},
   {name:"Main St",w:60,pts:[[0,-600],[0,0],[0,640]]},
   {name:"Court St",w:32,pts:[[205,-480],[205,0],[215,300],[225,565]]},
   {name:"Harbor St",w:32,pts:[[460,-460],[455,-150],[470,60],[475,300],[480,570]]},
@@ -11,22 +12,22 @@ const streets=[
   {name:"Water St",w:32,pts:[[-440,315],[-225,300],[0,300],[215,300],[475,315]]},
   {name:"Riverside Dr",w:44,pts:[[-640,550],[-420,560],[0,560],[480,570],[640,570]]},
 ];
-// [name, x, z, width, depth, kind, floors]
-const B=[
-  ["GPD HQ",-120,-350,140,150,"law",3],
-  ["Bus Terminal",-355,-350,130,120,"svc",1],
-  ["Courthouse",110,178,120,140,"gov",3],
-  ["City Hall",330,-345,150,130,"gov",4],
-  ["Garage",-355,-95,140,150,"svc",5],
-  ["Bank",-65,-60,52,120,"shop",6],["Offices",-160,-140,70,80,"shop",8],["Diner",-160,-24,70,56,"shop",1],
+// [name, x, z, width, depth, kind, floors, faces, style]  faces = the street side with the door and sign
+const buildings=[
+  ["GPD HQ",-112,-390,104,90,"law",3,"E"],
+  ["Bus Terminal",-355,-375,130,80,"svc",1,"S","stone"],
+  ["SBI Office",77,-396,68,74,"law",5,"W","slate"],["Corner Store",77,-278,68,50,"shop",2,"W","brick"],["Theater",151,-345,50,150,"shop",2,"E","tan"],
+  ["City Hall",330,-345,150,130,"gov",4,"S","stone"],
+  ["Garage",-355,-95,130,140,"svc",5,"E","concrete"],
+  ["Bank",-68,-62,52,116,"shop",6,"E","stone"],["Offices",-166,-138,66,80,"shop",8,"W","slate"],["Diner",-166,-27,66,50,"shop",1,"S","red"],
   ["Town Square",103,-82,120,180,"park",0],
-  ["Job Center",275,-145,80,80,"gov",2],["Realty",275,-25,80,70,"shop",3],["Apartments",385,-82,80,188,"home",6],
-  ["Fire Station 1",-340,180,150,130,"law",2],
-  ["Shops",-70,175,60,170,"shop",3],["Apartments",-168,180,65,170,"home",4],
-  ["SBI Office",75,-390,70,80,"law",5],["Corner Store",75,-290,70,55,"shop",2],["Theater",153,-345,55,150,"shop",2],
-  ["Hotel",290,180,90,150,"shop",7],["Restaurants",410,185,75,150,"shop",2],
-  ["Pawn + Arms",-358,430,84,130,"shop",2],["Lofts",-275,430,55,160,"home",4],
-  ["Brewery",-120,430,130,150,"shop",2],["Apartments",115,430,130,150,"home",5],
+  ["Job Center",274,-147,78,76,"gov",2,"W","tan"],["Realty",274,-26,78,64,"shop",3,"S","cream"],["Apartments",385,-85,70,180,"home",6,"E","brick"],
+  ["Fire Station 1",-339,140,150,90,"law",2,"S","red"],
+  ["Shops",-72,175,60,160,"shop",3,"E","cream"],["Apartments",-168,182,62,164,"home",4,"W","brick"],
+  ["Courthouse",110,178,116,130,"gov",3,"W","stone"],
+  ["Hotel",291,182,84,150,"shop",7,"N","tan"],["Restaurants",404,185,70,146,"shop",2,"E","red"],
+  ["Pawn + Arms",-356,430,78,130,"shop",2,"N","concrete"],["Lofts",-279,430,50,160,"home",4,"E","brick"],
+  ["Brewery",-120,430,126,150,"shop",2,"E","red"],["Apartments",114,430,126,150,"home",5,"W","cream"],
   ["Parking lot",350,435,180,140,"svc",0],
 ];
-module.exports={streets,buildings:B};
+module.exports={streets,buildings};

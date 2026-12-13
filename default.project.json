@@ -69,6 +69,12 @@
     "ServerStorage": {
       "Loadouts": {
         "$className": "Folder"
+      },
+      "Maps": {
+        "$className": "Folder",
+        "Downtown": {
+          "$path": "assets/map/downtown.model.json"
+        }
       }
     },
 

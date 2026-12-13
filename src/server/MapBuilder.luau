@@ -1,6 +1,7 @@
 --!strict
 -- Builds a blocky placeholder Ocean County when the place has no Workspace.Map.
 -- Once a real map exists (folder named "Map"), none of this runs.
+-- MapConfig.ACTIVE picks between this and the new downtown (DowntownMap).
 --
 -- Layout (north = -Z):
 --   Greenville downtown grid in the middle, roads every 100 studs from -300 to 300
@@ -17,6 +18,8 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DowntownMap = require(script.Parent.DowntownMap)
+local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 
 local MapBuilder = {}
@@ -711,6 +714,7 @@ end
 function MapBuilder.start()
 	-- (Day/night and weather moved to WeatherService)
 	if workspace:FindFirstChild("Map") then
+		DowntownMap.discard()
 		return
 	end
 	-- The Rojo test baseplate gets in the way of the river
@@ -718,6 +722,21 @@ function MapBuilder.start()
 	if baseplate then
 		baseplate:Destroy()
 	end
+
+	if MapConfig.ACTIVE == "downtown" then
+		local built = DowntownMap.build({
+			setMap = function(folder: Folder)
+				map = folder
+			end,
+			spawnPad = spawnPad,
+			propertyPlot = propertyPlot,
+		})
+		if built then
+			print("[MapBuilder] Built downtown Greenville")
+			return
+		end
+	end
+	DowntownMap.discard()
 
 	map = Instance.new("Folder")
 	map.Name = "Map"

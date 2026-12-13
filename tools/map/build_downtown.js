@@ -1,0 +1,117 @@
+// node tools/map/build_downtown.js -> assets/map/downtown.model.json (Rojo puts it in ServerStorage.Maps.Downtown).
+// Static geometry and gameplay tags. DowntownMap.luau adds spawns, housing plots and the river water.
+// Road top is y = 0, sidewalks 0.5. Every check at the bottom must pass.
+const fs=require("fs"),path=require("path");const L=require("./layout.js"),D=require("./downtown.js"),K=require("./kit.js");
+const{look,at,rot,part,face,billboard,tri,I}=K;
+const C={asphalt:[52,54,58],walk:[176,174,168],pave:[158,155,148],grass:[88,122,66],white:[235,235,230],yellow:[238,190,50],metal:[62,66,72],steel:[150,154,158],stone:[205,198,182],brick:[134,72,56],dark:[40,44,50],glass:[58,78,98],sand:[196,180,140],concrete:[160,160,156],wood:[120,86,56]};
+const X0=-700,X1=700,Z0=-700,Z1=1600,RIVER=[704,904],WATER=-4;
+const paint={ghost:true,noquery:true,flat:true};
+// ---------------------------------------------------------------- streets
+const clip=p=>p.filter(q=>q[0]>X0+14&&q[0]<X1-14&&q[1]>Z0+14&&q[1]<Z1-14);
+const fromCounty=(id,name)=>({name,w:L.W[L.R[id].type],C:clip(L.spline(L.R[id].pts,3))});
+const roads=[fromCounty("main","Main St"),fromCounty("market","Market St"),fromCounty("union","Union Ave"),fromCounty("river_dr","Riverside Dr"),fromCounty("farm","Old Farm Rd"),
+  ...["Foundry St","Court St","Harbor St","College Ave","Water St"].map(n=>{const s=D.streets.find(q=>q.name===n);return{name:n,w:s.w,C:L.spline(s.pts,3)};})];
+{const s=D.streets.find(q=>q.name==="Cedar St");roads.push({name:"Cedar St",w:32,C:[...L.spline(s.pts,3).slice(0,-1),...L.spline(L.R.cedar.pts,3)]});}
+const road=n=>roads.find(r=>r.name===n);
+for(const r of roads){r.S=[0];for(let i=1;i<r.C.length;i++)r.S.push(r.S[i-1]+Math.hypot(r.C[i][0]-r.C[i-1][0],r.C[i][1]-r.C[i-1][1]));r.len=r.S.at(-1);}
+function on(r,s){s=Math.max(0,Math.min(r.len,s));let i=1;while(i<r.S.length-1&&r.S[i]<s)i++;const a=r.C[i-1],b=r.C[i],k=(s-r.S[i-1])/(r.S[i]-r.S[i-1]||1),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return{p:[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k],d:[(b[0]-a[0])/l,(b[1]-a[1])/l]};}
+const right=d=>[-d[1],d[0]];const off=(q,n)=>{const r=right(q.d);return[q.p[0]+r[0]*n,q.p[1]+r[1]*n];};
+function nearest(r,p){let m=1e9,s=0,e=false;for(let i=1;i<r.C.length;i++){const a=r.C[i-1],b=r.C[i],l=r.S[i]-r.S[i-1];let k=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/(l*l);const out=(i===1&&k<0)||(i===r.C.length-1&&k>1);k=Math.max(0,Math.min(1,k));const d=Math.hypot(p[0]-a[0]-k*(b[0]-a[0]),p[1]-a[1]-k*(b[1]-a[1]));if(d<m){m=d;s=r.S[i-1]+k*l;e=out;}}return{d:m,s,beyond:e};}
+// crossings
+const X=[];for(let i=0;i<roads.length;i++)for(let j=i+1;j<roads.length;j++){const a=roads[i],b=roads[j];const pts=L.cross(a.C,b.C);for(const[e,o]of[[a,b],[b,a]])for(const q of[e.C[0],e.C.at(-1)])if(nearest(o,q).d<12&&!pts.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<60))pts.push(q);
+  for(const p of pts)X.push({a,b,p,sa:nearest(a,p).s,sb:nearest(b,p).s});}
+for(const x of X)for(const[r,s,o]of[[x.a,x.sa,x.b],[x.b,x.sb,x.a]]){(r.X=r.X||[]).push({s,o,x,ends:s<25||s>r.len-25});}
+const SIGNALS=[["Main St","Union Ave"],["Main St","College Ave"],["Main St","Market St"],["Main St","Water St"],["Main St","Riverside Dr"],["Market St","Foundry St"],["Market St","Cedar St"],["Market St","Court St"],["Market St","Harbor St"],["Main St","Old Farm Rd"]];
+for(const x of X)x.sig=SIGNALS.findIndex(k=>k.includes(x.a.name)&&k.includes(x.b.name));
+// Douglas-Peucker, so long straight runs are one part
+function slim(P,t=.35){if(P.length<3)return P;let m=0,k=0;const a=P[0],b=P.at(-1),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;P.forEach((p,i)=>{const d=Math.abs((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/l;if(d>m){m=d;k=i;}});return m<=t?[a,b]:[...slim(P.slice(0,k+1),t).slice(0,-1),...slim(P.slice(k),t)];}
+function strip(g,name,P,w,top,t,color,mat,o={}){P=slim(P,o.tol);for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.2)continue;const d=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+    const bend=(u,v)=>{if(!u||!v)return 0;const c=(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v));return w/2*Math.tan(Math.acos(Math.min(1,c))/2)+.05;};
+    const e0=bend(i>1&&[a[0]-P[i-2][0],a[1]-P[i-2][1]],d),e1=bend(d,i<P.length-1&&[P[i+1][0]-b[0],P[i+1][1]-b[1]]);
+    const L2=l+e0+e1,k=l/2+(e1-e0)/2;let n=Math.ceil(L2/1900);for(let j=0;j<n;j++){const q=(j+.5)/n*L2-L2/2+k;
+    part(g,name,[w,t,L2/n],look([a[0]+d[0]*q,top-t/2-(i%2)*.008,a[1]+d[1]*q],d),color,mat,{flat:true,...o});}}}
+const run=(r,s0,s1,n=0,step=3)=>{const o=[];for(let s=s0;s<s1;s+=step)o.push(off(on(r,s),n));o.push(off(on(r,s1),n));return o;};
+// ---------------------------------------------------------------- ground and river
+const gnd=(x0,x1,z0,z1,top,t,c,m,n="Ground")=>part("Ground",n,[x1-x0,t,z1-z0],{p:[(x0+x1)/2,top-t/2,(z0+z1)/2],r:I},c,m,{flat:true});
+gnd(X0,X1,Z0,RIVER[0],-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[1],Z1,-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[0],RIVER[1],-22,4,C.sand,"Sand","Riverbed");
+for(const[z,s]of[[RIVER[0],1],[RIVER[1],-1]]){part("Ground","RiverWall",[X1-X0,14,2],{p:[0,-6.4,z+s*.9],r:I},C.stone,"Cobblestone");}
+for(const[x,z,w,d]of[[X0,450,2,2300],[X1,450,2,2300],[0,Z0,1400,2],[0,Z1,1400,2]])for(const k of d>2000?[-1,1]:[0])part("Bounds","Boundary",[w,140,d>2000?d/2:d],{p:[x,50,z+k*d/4],r:I},[0,0,0],"SmoothPlastic",{clear:1,flat:true});
+// ---------------------------------------------------------------- road surfaces
+const rank=r=>r.w>=60?0:r.w>=44?.02:.04;
+for(const r of roads){strip("Roads","Road",r.C,r.w,-rank(r)-(r.name==="Market St"?.01:0),1,C.asphalt,"Asphalt",{tags:["RoadSegment"]});}
+const clearOf=(r,p,m)=>roads.every(o=>{if(o===r)return true;const n=nearest(o,p);return n.beyond||n.d>=o.w/2+m;});
+const walks=[];
+for(const r of roads){for(const side of[-1,1]){let s0=null;for(let s=0;s<=r.len+1;s++){const q=on(r,s),ok=s<=r.len&&clearOf(r,off(q,side*(r.w/2+.2)),0)&&clearOf(r,off(q,side*(r.w/2+9.8)),0);if(ok&&s0===null)s0=s;if((!ok||s>r.len)&&s0!==null){if(s-1-s0>6){walks.push({r,side,s0,s1:s-1});const P=run(r,s0,s-1,side*(r.w/2+5));strip("Sidewalks","Sidewalk",P,9.2,.5,1.4,C.walk,"Concrete");strip("Sidewalks","Curb",run(r,s0,s-1,side*(r.w/2+.4)),.8,.52,1.4,[196,194,188],"Concrete");}s0=null;}}}}
+// ---------------------------------------------------------------- markings, crosswalks, stop control
+let signalId=0;
+for(const r of roads){const cuts=r.X.map(c=>({...c,h:c.o.w/2+14})).sort((a,b)=>a.s-b.s);let s=0;const runs=[];for(const c of cuts){if(c.s-c.h>s+4)runs.push([s,c.s-c.h]);s=Math.max(s,c.s+c.h);}if(r.len>s+4)runs.push([s,r.len]);
+  for(const[a,b]of runs){for(const n of[-.6,.6])strip("Markings","CenterLine",run(r,a,b,n),.4,.05,.1,C.yellow,"SmoothPlastic",paint);
+    if(r.w>=44){const e=r.w/2-(r.w>=60?5:2.5);for(const n of[-e,e])strip("Markings","EdgeLine",run(r,a,b,n),.35,.05,.1,C.white,"SmoothPlastic",paint);}
+    if(r.w>=60)for(let q=a+4;q+10<b;q+=32)for(const n of[-13,13]){const o=on(r,q+5);part("Markings","LaneDash",[.45,.1,10],look([off(o,n)[0],0,off(o,n)[1]],o.d),C.white,"SmoothPlastic",paint);}}
+  for(const c of cuts)for(const dir of[1,-1]){const st=c.s-dir*(c.o.w/2+5);if(st<4||st>r.len-4)continue;const q=on(r,st),d=[q.d[0]*dir,q.d[1]*dir],rt=right(d);
+    const signal=c.x.sig>=0,other=c.o.X.find(k=>k.x===c.x);const stops=signal||c.ends||(!other.ends&&c.o.w>=r.w);
+    if(signal)for(let n=-r.w/2+2.5;n<=r.w/2-2;n+=4.2)part("Markings","Crosswalk",[2,.1,7.5],look([q.p[0]+rt[0]*n,0,q.p[1]+rt[1]*n],d),C.white,"SmoothPlastic",paint);
+    else if(stops)for(const k of[-3.6,3.6])part("Markings","Crosswalk",[r.w-2,.1,.6],look([q.p[0]+d[0]*k,0,q.p[1]+d[1]*k],d),C.white,"SmoothPlastic",paint);
+    if(!stops)continue;const sl=on(r,c.s-dir*(c.o.w/2+12.2)),inb=r.w/2-2,mid=1+inb/2;part("Markings","StopLine",[inb,.1,1.4],look([sl.p[0]+rt[0]*mid,0,sl.p[1]+rt[1]*mid],d),C.white,"SmoothPlastic",paint);
+    c.stop={d,rt,sl};
+    if(!signal){const p=[sl.p[0]+rt[0]*(r.w/2+2),sl.p[1]+rt[1]*(r.w/2+2)];const f=look([p[0],0,p[1]],[-d[0],-d[1]]);part("Signs","SignPost",[.3,8,.3],at(f,[0,4.4,0]),C.steel,"Metal");
+      const s0=part("Signs","StopSign",[2.6,2.6,.2],at(f,[0,8.2,-.25]),[190,30,35],"SmoothPlastic",{ghost:true});face(s0,"STOP",[255,255,255],{max:200});}}}
+// signals: mast arm on the far right corner, heads over the inbound lanes
+for(const x of X.filter(q=>q.sig>=0)){const id="DT"+(x.sig+1),ctr={Vector3:[K.R(x.p[0]),0,K.R(x.p[1])]};
+  for(const[r,o]of[[x.a,x.b],[x.b,x.a]]){const c=r.X.find(q=>q.x===x);for(const dir of[1,-1]){const before=c.s-dir*30;if(before<0||before>r.len)continue;const q=on(r,c.s),d=[q.d[0]*dir,q.d[1]*dir],rt=right(d);
+    const axis=Math.abs(d[1])>Math.abs(d[0])?"NS":"EW",ap=axis==="NS"?(d[1]>0?"N":"S"):(d[0]>0?"W":"E"),A={IntersectionId:id,Axis:axis,Approach:ap,Center:ctr};
+    const f=look([x.p[0],0,x.p[1]],[-d[0],-d[1]]); // looks back at the drivers: local +X = driver's left, -Z = toward driver
+    const cp=[x.p[0]+d[0]*(o.w/2+3.5)+rt[0]*(r.w/2+3.5),x.p[1]+d[1]*(o.w/2+3.5)+rt[1]*(r.w/2+3.5)]; // corner, pushed clear of both roads
+    for(let k=0;k<40;k++)for(const q2 of[r,o]){const n=nearest(q2,cp),a=on(q2,n.s).p;if(n.d<q2.w/2+3.2){cp[0]+=(cp[0]-a[0])/n.d*.3;cp[1]+=(cp[1]-a[1])/n.d*.3;}}
+    const lat=(cp[0]-x.p[0])*rt[0]+(cp[1]-x.p[1])*rt[1],fwd=(cp[0]-x.p[0])*d[0]+(cp[1]-x.p[1])*d[1],arm=lat-2;part("Signals","SignalPole",[20,1,1],at(f,[-lat,10.5,fwd],rot("z",90)),C.metal,"Metal",{shape:"Cylinder"});part("Signals","PoleBase",[1.2,2,2],at(f,[-lat,1.1,fwd],rot("z",90)),C.metal,"Metal",{shape:"Cylinder"});
+    part("Signals","MastArm",[arm,.6,.6],at(f,[-lat+arm/2,19.4,fwd]),C.metal,"Metal",{shape:"Cylinder",ghost:true});
+    for(const n of r.w>=60?[7,19]:[r.w/4]){const h=part("Signals","SignalHead",[1.8,5.6,1.2],at(f,[-n,17.6,fwd-.9]),[30,31,34],"Metal",{ghost:true,tags:["TrafficSignal"],attrs:A});part("Signals","Backplate",[3,6.8,.2],at(f,[-n,17.6,fwd-.3]),[22,22,24],"SmoothPlastic",{ghost:true});
+      ["Red","Yellow","Green"].forEach((nm,i)=>{const lf=at(f,[-n,19.3-i*1.7,fwd-1.6],rot("y",90));const l=part("Signals",nm,[.3,1.3,1.3],lf,[35,35,38],"SmoothPlastic",{shape:"Cylinder",ghost:true});const g=K.G("Signals");g.Children.splice(g.Children.indexOf(l),1);K.child(h,l);});}
+    const ns=part("Signs","StreetName",[9,1.6,.2],at(f,[-lat+6.5,18,fwd-.5]),[20,95,60],"SmoothPlastic",{ghost:true});face(ns,o.name,[255,255,255],{max:350});
+    if(c.stop||1){const sl=on(r,c.s-dir*(o.w/2+12.2)),inb=r.w/2-2,m=1+inb/2;part("Signals","SignalStopLineZone",[inb,10,2],look([sl.p[0]+rt[0]*m,5,sl.p[1]+rt[1]*m],d),[255,255,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,tags:["SignalStopLine"],attrs:A});}}}}
+// road ends
+for(const r of roads)for(const[s,k]of[[3,1],[r.len-3,-1]]){const q=on(r,s);if(r.X.some(c=>Math.abs(c.s-s)<40))continue;const f=look([q.p[0],0,q.p[1]],[q.d[0]*k,q.d[1]*k]);for(let n=-r.w/2+5;n<r.w/2;n+=10)part("Signs","Barrier",[9,3.2,1.6],at(f,[n,1.6,0]),C.concrete,"Concrete");const b=part("Signs","RoadClosed",[14,4,.4],at(f,[0,6,0]),[235,130,30],"SmoothPlastic");face(b,"ROAD WORK AHEAD",[20,20,20],{max:300});for(const n of[-5,5])part("Signs","SignPost",[.5,5,.5],at(f,[n,3,.4]),C.steel,"Metal");}
+// ---------------------------------------------------------------- blocks
+const NS=["Foundry St","Cedar St","Main St","Court St","Harbor St"].map(road),EW=["Union Ave","College Ave","Market St","Water St","Riverside Dr"].map(road);
+const xp=(a,b)=>X.find(q=>(q.a===a&&q.b===b)||(q.a===b&&q.b===a)).p;const blockQuads=[];
+for(let i=0;i<4;i++)for(let j=0;j<4;j++){const P=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>({p:xp(NS[a],EW[b]),n:NS[a].w/2+6,e:EW[b].w/2+6}));const sx=[1,-1,-1,1],sz=[1,1,-1,-1];const q=P.map((c,k)=>[c.p[0]+sx[k]*c.n,c.p[1]+sz[k]*c.e]);blockQuads.push(q);
+  tri("Blocks","Block",q[0],q[1],q[2],.44,1.2,C.pave,"Concrete");tri("Blocks","Block",q[0],q[2],q[3],.44,1.2,C.pave,"Concrete");}
+// ---------------------------------------------------------------- lots, driveways, pads
+const driveways=[];const lots=[];
+function lot(x0,x1,z0,z1,o={}){part("Lots","Lot",[x1-x0,1.2,z1-z0],{p:[(x0+x1)/2,.56-.6,(z0+z1)/2],r:I},o.color||C.asphalt,o.mat||"Asphalt",{flat:true});lots.push([x0,x1,z0,z1]);
+  if(o.stalls)for(const[ax,fix,a,b,len]of o.stalls)for(let k=a;k<=b+.01;k+=11)part("Markings","Stall",ax==="x"?[.35,.1,len]:[len,.1,.35],{p:ax==="x"?[k,.56,fix]:[fix,.56,k],r:I},C.white,"SmoothPlastic",paint);}
+function drive(name,p,w=24,toLot=0){const r=road(name),n=nearest(r,p),q=on(r,n.s),side=Math.sign((p[0]-q.p[0])*right(q.d)[0]+(p[1]-q.p[1])*right(q.d)[1]);const out=right(q.d).map(v=>-v*side),a=off(q,side*(r.w/2-1.3));
+  part("Lots","Ramp",[w,.56,2.6],look([a[0],.28,a[1]],out),C.walk,"Concrete",{cls:"WedgePart",flat:true});const b=off(q,side*(r.w/2+(10+toLot)/2));part("Lots","Driveway",[w,1.2,10+toLot],look([b[0],.56-.6,b[1]],out),[120,120,118],"Concrete",{flat:true});driveways.push({r,s:n.s,side,w});}
+const pads=[];function pad(x,z,d,teams,o={}){const n=part("Pads","VehicleSpawn",[14,.2,24],look([x,.68,z],d),[230,200,40],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["VehicleSpawn"],attrs:teams?{Teams:teams}:{}});billboard(n,"Vehicles (V)",3,120);pads.push({x,z,d});}
+const hook=(kind,x,z,attrs,y=.5)=>part("Hooks",kind,[1,1,1],{p:[x,y,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,attrs});
+const spot=(tag,x,z,attrs)=>part("Hooks",tag,[1,1,1],{p:[x,1,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,tags:[tag],attrs});
+function kiosk(name,tag,x,z,size,color,text,attrs={},d=[0,1]){const n=part("Props",name,size,look([x,.5+size[1]/2,z],d),color,"SmoothPlastic",{tags:[tag],attrs});if(text)billboard(n,text,size[1]/2+2,160);return n;}
+// ---------------------------------------------------------------- buildings
+const ST={brick:[[136,74,58],"Brick",[206,198,184]],red:[[150,62,50],"Brick",[220,212,196]],stone:[[200,192,174],"Limestone",[222,216,202]],slate:[[92,100,112],"Concrete",[60,66,76]],tan:[[186,160,126],"Brick",[226,216,198]],cream:[[212,204,186],"Concrete",[150,110,86]],concrete:[[158,158,154],"Concrete",[118,120,122]]};
+const DIR={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};const solid=[];
+function building(g,name,x,z,w,d,floors,dir,style,sign,o={}){const[c,m,trim]=ST[style];const B=.44,h=14+(floors-1)*12+2,f0={p:[x,B,z],r:I};solid.push({name,x,z,w,d});
+  part(g,o.partName||name,[w,h,d],at(f0,[0,h/2,0]),c,m,{tags:o.essential?["EssentialFacility"]:undefined});part(g,"Base",[w+.8,2.6,d+.8],at(f0,[0,1.3,0]),trim,"Concrete");
+  part(g,"Cornice",[w+2,1.6,d+2],at(f0,[0,h+.4,0]),trim,"Concrete");part(g,"Roof",[w-2,.4,d-2],at(f0,[0,h+1.3,0]),[70,70,72],"Concrete",{flat:true});
+  for(const s of[-1,1]){part(g,"Parapet",[w+1,2.6,1],at(f0,[0,h+2.4,s*(d/2)]),c,m);part(g,"Parapet",[1,2.6,d+1],at(f0,[s*(w/2),h+2.4,0]),c,m);}
+  part(g,"RoofUnit",[Math.min(14,w/4),5,Math.min(12,d/4)],at(f0,[w/6,h+3.9,-d/6]),C.steel,"Metal");if(w>50)part(g,"RoofUnit",[8,4,8],at(f0,[-w/4,h+3.4,d/5]),C.steel,"Metal");
+  for(let i=1;i<floors;i++){part(g,"Windows",[w+.3,6.6,d+.3],at(f0,[0,14+(i-1)*12+6,0]),o.open?[34,36,40]:C.glass,o.open?"SmoothPlastic":"Glass",{refl:o.open?0:.12});part(g,"Sill",[w+1.3,.6,d+1.3],at(f0,[0,14+(i-1)*12+2.3,0]),trim,"Concrete");}
+  const sides=[["E",w/2,d],["W",w/2,d],["N",d/2,w],["S",d/2,w]];
+  for(const[k,n,l]of sides){const fr=look([x+DIR[k][0]*n,B,z+DIR[k][1]*n],DIR[k]);const bays=Math.max(2,Math.round(l/13)),bw=l/bays;const front=k===dir;
+    if(floors>1)for(let i=0;i<=bays;i++){const u=Math.max(-l/2+1.6,Math.min(l/2-1.6,-l/2+i*bw));part(g,"Pier",[i===0||i===bays?3.4:bw*.42,h-14+.2,1],at(fr,[u,14+(h-14)/2,-.1]),c,m);}
+    // ground floor: storefront glass on the street side, plain openings elsewhere
+    if(front){const gw=Math.min(l-6,o.wide||l-6);part(g,"Storefront",[gw,8.4,.5],at(fr,[0,6.6,-.35]),C.glass,"Glass",{refl:.15});const mm=Math.max(2,Math.round(gw/8));for(let i=0;i<=mm;i++)part(g,"Mullion",[.5,8.4,.5],at(fr,[-gw/2+i*gw/mm,6.6,-.7]),C.dark,"Metal");
+      part(g,"Door",[7,8.2,.4],at(fr,[0,4.4,-.95]),[46,60,74],"Glass",{refl:.2});part(g,"DoorFrame",[8.4,.8,.8],at(fr,[0,8.9,-1]),C.dark,"Metal");part(g,"DoorFrame",[.5,8.2,.7],at(fr,[0,4.4,-1]),C.dark,"Metal");for(const s of[-1,1])part(g,"DoorFrame",[.6,8.6,.8],at(fr,[s*3.9,4.5,-1]),C.dark,"Metal");
+      part(g,"Awning",[Math.min(gw,26),.7,5],at(fr,[0,11.2,-3]),o.awning||trim,"SmoothPlastic");
+      if(sign){const sw=Math.min(l-4,sign.length*2.3+5);const b=part(g,"NameSign",[sw,3.2,.5],at(fr,[0,13.6,-1]),C.dark,"SmoothPlastic");face(b,sign,[250,248,240],{glow:true});}}
+    else for(let i=0;i<bays;i++)if(i%2===0||floors>1)part(g,"SideWindow",[bw*.5,5.2,.3],at(fr,[-l/2+(i+.5)*bw,7.4,-.2]),o.open?[34,36,40]:C.glass,"Glass",{refl:.1});}
+  return{f0,h};}
+const NAMES={"Corner Store":"QUIK MART","Garage":"CITY PARKING","Bank":"GREENVILLE SAVINGS BANK","Offices":"CAPE RIVER TOWER","Diner":"MAIN ST DINER","Realty":"OCEAN COUNTY REALTY","Fire Station 1":"OCEAN COUNTY FIRE STATION 1","Shops":"CAROLINA JEWELERS","Courthouse":"OCEAN COUNTY COURTHOUSE","Restaurants":"HARBOR GRILL","Pawn + Arms":"CAROLINA ARMS","Brewery":"FOUNDRY BREWING CO","SBI Office":"STATE BUREAU OF INVESTIGATION","Theater":"THE GRAND THEATER","City Hall":"GREENVILLE CITY HALL","Job Center":"JOB CENTER","Bus Terminal":"BUS TERMINAL","Hotel":"HOTEL GREENVILLE","Lofts":"CEDAR LOFTS"};
+for(const[n,x,z,w,d,kind,fl,dir,style]of D.buildings){if(!fl||n==="GPD HQ")continue;building(K.group(n,K.G("Buildings")),n,x,z,w,d,fl,dir,style,n==="Apartments"?["PELICAN APARTMENTS","CEDAR COURT","RIVERFRONT APARTMENTS"][["E","W"].indexOf(dir)+(z>300?1:0)]:(/Courthouse|City Hall/.test(n)?null:NAMES[n]),{essential:/Fire|SBI/.test(n),open:n==="Garage",awning:kind==="shop"?[[150,44,40],[36,82,66],[40,62,104]][Math.abs(x+z)%3]:undefined});}
+// civic columns
+for(const[n,dir]of[["Courthouse","W"],["City Hall","S"]]){const b=D.buildings.find(q=>q[0]===n),l=dir==="W"?b[4]:b[3],u=dir==="W"?b[3]/2:b[4]/2;const fr=look([b[1]+DIR[dir][0]*u,.44,b[2]+DIR[dir][1]*u],DIR[dir]);const g=K.G("Buildings").Children.find(q=>q.Name===n);const H=26;
+  for(let i=-3;i<=3;i++)if(i)part(g,"Column",[H,2.4,2.4],at(fr,[i*7,H/2+.4,-6.5],rot("z",90)),[226,220,206],"Limestone",{shape:"Cylinder"});part(g,"Portico",[50,3,9],at(fr,[0,H+1.9,-4.4]),[222,216,202],"Limestone");part(g,"Steps",[50,.8,10],at(fr,[0,.4,-5]),[214,208,194],"Limestone");part(g,"Steps",[54,.4,13],at(fr,[0,.2,-6.5]),[206,200,186],"Limestone");
+  const ns=part(g,"PorticoSign",[44,2.2,.3],at(fr,[0,H+1.9,-9]),[222,216,202],"Limestone");face(ns,NAMES[n],[50,46,40]);}
+// fire station bay doors
+{const b=D.buildings.find(q=>q[0]==="Fire Station 1"),g=K.G("Buildings").Children.find(q=>q.Name==="Fire Station 1"),fr=look([b[1],.44,b[2]+b[4]/2],[0,1]);for(const n of[-54,-32,32,54]){part(g,"BayDoor",[18,11.5,.6],at(fr,[n,5.9,-.9]),[176,40,36],"Metal");for(let k=0;k<3;k++)part(g,"BayRail",[18,.25,.3],at(fr,[n,3+k*3,-1.3]),[230,226,220],"Metal");part(g,"BayGlass",[15,2,.2],at(fr,[n,8,-1.3]),C.glass,"Glass");}}
+module.exports={benches:[],lamps:[],stops:[],trees:[],C,K,L,D,X0,X1,Z0,Z1,RIVER,WATER,roads,road,on,off,right,nearest,X,run,strip,paint,walks,driveways,lots,pads,lot,drive,pad,hook,spot,kiosk,building,solid,blockQuads,DIR,ST,slim};
+require("./downtown_places.js");require("./downtown_finish.js");

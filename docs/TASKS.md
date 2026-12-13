@@ -24,8 +24,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Bans to `Players:BanAsync`, admin action log | static | 7d1699a |
 | Shared `Util` (teamIdOf, isLaw, rootOf copied in 6 files) | static | 7e4782f |
 | Vehicle abstraction (A-Chassis ready) | todo (models done, code-built chassis kept) | |
-| Road layout drawing, county + downtown (`tools/map`, `docs/map`) | draft, waiting on Kendrick | |
-| Road/spline system and terrain blockout | todo (after layout OK) | |
+| Road layout drawing, county + downtown (`tools/map`, `docs/map`) | done, Kendrick OK'd downtown | ed64db1 |
+| Downtown Greenville: streets, 10 signals, 2 bridges, riverfront, GPD HQ exterior, plain block buildings (`tools/map`, `DowntownMap.luau`) | static, Blender renders reviewed, R64-R70 owed | |
+| Rest of the county: highways, districts, towns | todo, one district at a time | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
 
 ## V1 launch

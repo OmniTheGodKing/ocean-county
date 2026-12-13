@@ -13,7 +13,9 @@ export type District = {
 	radius: number,
 }
 
-local list: { District } = {
+local MapConfig = require(script.Parent.MapConfig)
+
+local placeholder: { District } = {
 	{ id = "greenville", name = "Greenville", center = Vector3.new(0, 0, 0), radius = 430 },
 	{ id = "millbrook", name = "Millbrook", center = Vector3.new(-860, 0, -700), radius = 220 },
 	{ id = "hardenville", name = "Hardenville", center = Vector3.new(-860, 0, 700), radius = 220 },
@@ -21,6 +23,14 @@ local list: { District } = {
 	{ id = "sandy_point", name = "Sandy Point", center = Vector3.new(850, 0, 250), radius = 220 },
 	{ id = "dunmore", name = "Dunmore", center = Vector3.new(450, 0, 820), radius = 220 },
 }
+
+-- The new downtown map is bigger and has no outer towns yet
+local downtown: { District } = {
+	{ id = "greenville", name = "Greenville", center = Vector3.new(0, 0, 0), radius = 960 },
+	{ id = "south_bank", name = "South Bank", center = Vector3.new(0, 0, 1300), radius = 800 },
+}
+
+local list: { District } = if MapConfig.ACTIVE == "downtown" then downtown else placeholder
 
 local byId: { [string]: District } = {}
 for _, district in list do

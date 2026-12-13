@@ -1,0 +1,82 @@
+--!strict
+-- Loads the generated downtown map (tools/map/build_downtown.js -> assets/map/downtown.model.json).
+-- The model already has the streets, buildings and tagged gameplay parts. This adds what needs code:
+-- team spawns, housing plots, river water and the Jail folder JailService looks for.
+--
+-- The template is tagged, and CollectionService sees tags in ServerStorage too. So it is always moved out (take)
+-- or destroyed (discard) at startup, never cloned and left behind.
+
+local ServerStorage = game:GetService("ServerStorage")
+
+export type Kit = {
+	setMap: (Folder) -> (),
+	spawnPad: (teamId: string, position: Vector3) -> (),
+	propertyPlot: (id: string, tierId: string, bx: number, bz: number) -> (),
+}
+
+local DowntownMap = {}
+
+-- River box, matches RIVER and WATER in build_downtown.js (on the 4-stud terrain grid)
+local RIVER_CENTER = Vector3.new(0, -12, 804)
+local RIVER_SIZE = Vector3.new(1400, 16, 200)
+
+local function template(): Folder?
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local found = if maps then maps:FindFirstChild("Downtown") else nil
+	return if found and found:IsA("Folder") then found else nil
+end
+
+function DowntownMap.discard()
+	local found = template()
+	if found then
+		found:Destroy()
+	end
+end
+
+-- True if the map was built. On any problem it cleans up and returns false, so the old map can be used instead.
+function DowntownMap.build(kit: Kit): boolean
+	local map = template()
+	if not map then
+		warn("[DowntownMap] ServerStorage.Maps.Downtown is missing (is Rojo connected?)")
+		return false
+	end
+	map.Name = "Map"
+	map.Parent = nil
+	local jail = map:FindFirstChild("Jail")
+	local ok, err = pcall(function()
+		kit.setMap(map)
+		local hooks = map:FindFirstChild("Hooks")
+		assert(hooks and jail, "Hooks or Jail folder missing")
+		for _, hook in hooks:GetChildren() do
+			if not hook:IsA("BasePart") then
+				continue
+			end
+			if hook.Name == "TeamSpawn" then
+				kit.spawnPad(hook:GetAttribute("Team") :: string, Vector3.new(hook.Position.X, 0.45, hook.Position.Z))
+				hook:Destroy()
+			elseif hook.Name == "PropertyPlot" then
+				kit.propertyPlot(
+					hook:GetAttribute("PropertyId") :: string,
+					hook:GetAttribute("Tier") :: string,
+					hook.Position.X,
+					hook.Position.Z
+				)
+				hook:Destroy()
+			end
+		end
+		workspace.Terrain:FillBlock(CFrame.new(RIVER_CENTER), RIVER_SIZE, Enum.Material.Water)
+		jail.Parent = workspace
+		map.Parent = workspace
+	end)
+	if not ok then
+		warn(`[DowntownMap] failed, using the old map: {err}`)
+		if jail then
+			jail:Destroy()
+		end
+		map:Destroy()
+		workspace.Terrain:FillBlock(CFrame.new(RIVER_CENTER), RIVER_SIZE, Enum.Material.Air)
+	end
+	return ok
+end
+
+return DowntownMap
