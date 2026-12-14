@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StoreItems = require(Shared:WaitForChild("StoreItems"))
+local InstanceMap = require(Shared:WaitForChild("InstanceMap"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("EquipmentAction") :: RemoteEvent
@@ -22,7 +23,7 @@ local ghost: Model? = nil
 local ghostId: string? = nil
 local ghostHighlight: Highlight? = nil
 local hit: { position: Vector3, normal: Vector3 }? = nil
-local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local hooked: { [Tool]: boolean } = InstanceMap() :: any
 
 local gui = UI.screen("EquipmentHUD", 12)
 

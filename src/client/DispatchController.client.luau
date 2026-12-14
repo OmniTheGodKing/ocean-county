@@ -19,6 +19,7 @@ local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
 local callToast = remotes:WaitForChild("CallToast") :: RemoteEvent
 local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local player = Players.LocalPlayer
 local gui = UI.screen("Dispatch")
@@ -340,7 +341,7 @@ end)
 
 -- Buttons other scripts add: wrap long labels, and close the menu after a tap so whatever
 -- the button opened isn't hidden behind the grid
-local hookedButtons: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local hookedButtons: { [Instance]: boolean } = InstanceMap() :: any
 local function hookBarChild(child: Instance)
 	if child:IsA("TextButton") and not hookedButtons[child] then
 		hookedButtons[child] = true

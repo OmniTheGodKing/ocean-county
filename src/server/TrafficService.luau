@@ -29,6 +29,7 @@ local SignalService = require(script.Parent.SignalService)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Traffic = require(ReplicatedStorage.Shared.Traffic)
 local Util = require(ReplicatedStorage.Shared.Util)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 local VehicleRecords = require(script.Parent.VehicleRecords)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
@@ -47,7 +48,7 @@ local observeToast: { [Player]: { [Model]: number } } = {}
 local redLightToast: { [Player]: { [Model]: number } } = {}
 local alprToast:{ [Player]: { [Model]: number } } = {}
 local boloToast: { [Player]: { [Model]: number } } = {}
-local cameraHits: { [Model]: { [BasePart]: number } } = setmetatable({}, { __mode = "k" }) :: any
+local cameraHits: { [Model]: { [BasePart]: number } } = InstanceMap() :: any
 local lastSuspendedDrive: { [Player]: number } = {}
 local debugUntil: { [Player]: number } = {} -- admin id -> next toast time (presence = enabled)
 

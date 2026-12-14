@@ -27,6 +27,7 @@ local StoreItems = require(ReplicatedStorage.Shared.StoreItems)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Traffic = require(ReplicatedStorage.Shared.Traffic)
 local Util = require(ReplicatedStorage.Shared.Util)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local remotes = ReplicatedStorage.Remotes
 local equipmentAction = remotes.EquipmentAction :: RemoteEvent
@@ -59,7 +60,7 @@ local EquipmentService = {}
 local placed: { Placed } = {}
 local placedByOwner: { [Player]: { Placed } } = {}
 local flats: { [Model]: Flat } = {}
-local lastPos: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
+local lastPos: { [Model]: Vector3 } = InstanceMap() :: any
 local vehicleCache: { Model } = {}
 local vehicleCacheAt = 0
 local spawnCache: { BasePart } = {}
@@ -68,7 +69,7 @@ local stripConn: RBXScriptConnection? = nil
 local flatConn: RBXScriptConnection? = nil
 local stepAccum = 0
 local folder: Folder
-local radarToken: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any
+local radarToken: { [Tool]: number } = InstanceMap() :: any
 
 local isLaw = Util.isLaw
 local now = Util.now

@@ -11,6 +11,7 @@ Roblox police/civilian roleplay game. Kendrick is owner and creative director; C
 - Source of truth is the files in `src/`, synced to Studio by Rojo (`rojo serve`). Anything changed in Studio through MCP gets written back to `src/` or it will be lost.
 - Never run `rojo build -o OceanCounty.rbxlx`: it overwrites the place. Build to a temp path.
 - Server decides everything that matters: money, permissions, ownership, incidents, rewards. Every `OnServerEvent`/`OnServerInvoke` starts with `RateLimit.allow` and validates types.
+- Tables keyed by Instances use `Shared/InstanceMap`, never weak tables (`__mode`): Roblox drops weak entries while the object is still in the game.
 - Save data changes: bump `SCHEMA_VERSION` in `DataService`, add a step in `migrate()`, never delete old steps.
 - Run `bash scripts/check.sh` before every commit. No new type-check issues vs `.tools/analyze-baseline.txt` unless reviewed.
 - One coherent local commit per task. Never push, publish to Roblox, or touch live data without Kendrick saying so.

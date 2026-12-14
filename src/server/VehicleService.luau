@@ -21,6 +21,7 @@ local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleLighting = require(ReplicatedStorage.Shared.VehicleLighting)
 local VehicleDressing = require(script.Parent.VehicleDressing)
 local VehiclePackages = require(ReplicatedStorage.Shared.VehiclePackages)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local remotes = ReplicatedStorage.Remotes
 local vehicleAction = remotes.VehicleAction :: RemoteEvent
@@ -46,10 +47,10 @@ local usedPlates: { [string]: boolean } = {}
 -- names) replicate to every client, which would let an exploiter map plates to owners without the MDT.
 -- The owner's own client never needs it: V menu actions act on owned[player] server-side.
 type OwnerRecord = { player: Player, userId: number, name: string }
-local ownerRecords: { [Model]: OwnerRecord } = setmetatable({}, { __mode = "k" }) :: any
+local ownerRecords: { [Model]: OwnerRecord } = InstanceMap() :: any
 -- Vehicle record id (in the owner's profile) of each spawned personal car. Server-only for the same reason.
 -- Job and agency vehicles have no record and aren't in here.
-local recordIds: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+local recordIds: { [Model]: string } = InstanceMap() :: any
 -- Set by CuffService (it requires this module, so it can't be required back): true while escorted
 VehicleService.isEscorted = nil :: ((Player) -> boolean)?
 -- Set by KeyService (it requires this module): true if the player holds keys to this spawned car
@@ -912,7 +913,7 @@ end
 
 -- Horn: only checks are "you drive it" and a short gap between starts. No gating on violations,
 -- suspect state or flags (owner rule). Held = plays; release or SirenConfig.HORN_MAX_HOLD stops it.
-local hornHolder: { [Model]: { player: Player, token: number } } = setmetatable({}, { __mode = "k" }) :: any
+local hornHolder: { [Model]: { player: Player, token: number } } = InstanceMap() :: any
 local hornLastStart: { [Player]: number } = {}
 local hornToken = 0
 

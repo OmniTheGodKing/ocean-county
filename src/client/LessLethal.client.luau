@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
+
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -67,7 +69,7 @@ local function nearest(range: number): Player?
 	return best
 end
 
-local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local hooked: { [Tool]: boolean } = InstanceMap() :: any
 
 local ammoGui = UI.screen("LessLethal")
 local ammoLabel = Instance.new("TextLabel")
@@ -190,7 +192,7 @@ UI.onCompactChanged(updateButton)
 updateButton()
 
 -- Hands-up pose. The animator rewrites Transform each frame, so we add our offset after it.
-local armCache: { [Model]: { { joint: any, offset: CFrame } } } = setmetatable({}, { __mode = "k" }) :: any
+local armCache: { [Model]: { { joint: any, offset: CFrame } } } = InstanceMap() :: any
 
 local function armsOf(character: Model): { { joint: any, offset: CFrame } }
 	local cached = armCache[character]

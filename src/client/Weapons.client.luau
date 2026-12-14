@@ -8,12 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
+
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local weaponFire = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WeaponFire") :: RemoteEvent
 local player = Players.LocalPlayer
 
-local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local hooked: { [Tool]: boolean } = InstanceMap() :: any
 
 local function aimDirection(): Vector3?
 	local head = player.Character and player.Character:FindFirstChild("Head")

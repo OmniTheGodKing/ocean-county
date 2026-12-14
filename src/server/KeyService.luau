@@ -19,6 +19,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
+
 local RateLimit = require(script.Parent.RateLimit)
 local VehicleService = require(script.Parent.VehicleService)
 
@@ -32,7 +34,7 @@ local KeyService = {}
 
 -- model -> holder userId -> holder
 local keys: { [Model]: { [number]: Player } } = {}
-local watching: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local watching: { [Model]: boolean } = InstanceMap() :: any
 
 local function carLabel(model: Model): string
 	local plate = model:GetAttribute("Plate")

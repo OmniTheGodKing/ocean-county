@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
+
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -30,7 +32,7 @@ escortUpdate.OnClientEvent:Connect(function(state: unknown)
 	escorting = state == true
 end)
 
-local hookedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local hookedTools: { [Tool]: boolean } = InstanceMap() :: any
 local cuffsOut = false
 
 -- Hint shown while holding cuffs

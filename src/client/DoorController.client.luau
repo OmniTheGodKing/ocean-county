@@ -6,6 +6,9 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local player = Players.LocalPlayer
 
@@ -18,7 +21,7 @@ type Door = { model: Model, move: string, amount: number, target: number, side: 
 local moving: { [Model]: Door } = {}
 local known: { [Model]: Door } = {}
 -- Where each part sits when the door is shut. Parts arrive from the server shut, so the first look is the truth.
-local shut: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local shut: { [BasePart]: CFrame } = InstanceMap() :: any
 
 local function leavesOf(model: Model): { [number]: Leaf }
 	local leaves: { [number]: Leaf } = {}

@@ -45,6 +45,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local BAY_RANGE = 26 * Vehicles.SCALE -- a car this close (flat) to a RepairBay counts as at the bay
 local PARK_SECONDS = 12 -- parked and damaged this long at the bay before an order opens by itself
@@ -96,7 +97,7 @@ type Order = {
 local orders: { Order } = {}
 local byRecord: { [string]: Order } = {}
 local byCar: { [Model]: Order } = {}
-local parkedSince: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local parkedSince: { [Model]: number } = InstanceMap() :: any
 local hasTarget: { [Player]: boolean } = {}
 local noMechanicSince = 0
 

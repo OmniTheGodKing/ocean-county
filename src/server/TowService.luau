@@ -53,6 +53,7 @@ local Jobs = require(ReplicatedStorage.Shared.Jobs)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local ABANDON_AFTER = 300 -- seconds with nobody in the vehicle
 local ABANDON_OWNER_RANGE = 500 -- owner this far away counts as gone
@@ -127,8 +128,8 @@ type Extra = {
 
 local calls: { Call } = {}
 local byTarget: { [Model]: Call } = {}
-local idleSince: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
-local ignoreUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local idleSince: { [Model]: number } = InstanceMap() :: any
+local ignoreUntil: { [Model]: number } = InstanceMap() :: any
 local hasTarget: { [Player]: boolean } = {}
 local openRequests: { [number]: Call } = {} -- requester user id -> their open request
 local lastRequest: { [number]: number } = {} -- requester user id -> os.clock when they last asked (cooldown)

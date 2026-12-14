@@ -41,6 +41,7 @@ local Districts = require(ReplicatedStorage.Shared.Districts)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Weather = require(ReplicatedStorage.Shared.Weather)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local MAX_CHUNK = 300
 local BUCKET = 20
@@ -105,7 +106,7 @@ local rng = Random.new()
 local segments: { Segment } = {}
 local byIncident: { [number]: Segment } = {}
 local routines: { Routine } = {}
-local slowed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local slowed: { [Model]: boolean } = InstanceMap() :: any
 local folder: Folder
 
 local now = Util.now

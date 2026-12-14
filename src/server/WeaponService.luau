@@ -23,6 +23,7 @@ local RateLimit = require(script.Parent.RateLimit)
 local StoreItems = require(ReplicatedStorage.Shared.StoreItems)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local BLEED_OUT = 90 -- blueprint 10.7
 local HEADSHOT = 1.5
@@ -36,7 +37,7 @@ local notify = remotes.Notify :: RemoteEvent
 
 local WeaponService = {}
 local lastShot: { [Player]: number } = {}
-local reloadToken: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any
+local reloadToken: { [Tool]: number } = InstanceMap() :: any
 
 local isLaw = Util.isLaw
 

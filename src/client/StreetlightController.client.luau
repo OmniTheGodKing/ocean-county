@@ -4,12 +4,15 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local ON_AT, OFF_AT = 18, 6.5
 local DISTANCE = 450
 local UPDATE_GAP = 0.5
 
-local original: { [Light]: number } = setmetatable({}, { __mode = "k" }) :: any
+local original: { [Light]: number } = InstanceMap() :: any
 
 while true do
 	local camera = workspace.CurrentCamera
