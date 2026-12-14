@@ -64,8 +64,15 @@ local function sign(spec: MeshBlockData.Sign, parent: Instance)
 	board.Parent = parent
 end
 
+-- Buildings with real rooms (tools/map/interiors): collision starts above them, and the painted-on doors are left out
+local function hollowHeight(interiors: Instance?, name: string): number
+	local interior = interiors and interiors:FindFirstChild(name .. " Interior")
+	local height = interior and interior:GetAttribute("Hollow")
+	return if typeof(height) == "number" then height else 0
+end
+
 -- The finished building, or nil and why
-local function assemble(spec: MeshBlockData.Building, found: { [string]: MeshPart }): (Model?, string?)
+local function assemble(spec: MeshBlockData.Building, found: { [string]: MeshPart }, hollow: number): (Model?, string?)
 	local model = Instance.new("Model")
 	model.Name = spec.name
 	for _, mesh in spec.meshes do
@@ -85,16 +92,24 @@ local function assemble(spec: MeshBlockData.Building, found: { [string]: MeshPar
 		part.Color = Color3.fromRGB(mesh.color[1], mesh.color[2], mesh.color[3])
 		part.Material = (Enum.Material :: any)[mesh.material]
 		part.Reflectance = mesh.shine
+		if hollow > 0 and string.find(mesh.name, "_Door", 1, true) then
+			continue
+		end
 		part.Parent = model
 	end
 	for _, box in spec.collision do
+		local top = box[2] + box[5] / 2
+		local bottom = math.max(box[2] - box[5] / 2, hollow)
+		if top - bottom < 0.5 then
+			continue
+		end
 		local part = Instance.new("Part")
 		part.Name = "Collision"
 		part.Anchored = true
 		part.Transparency = 1
 		part.CastShadow = false
-		part.Size = Vector3.new(box[4], box[5], box[6])
-		part.Position = Vector3.new(box[1], box[2], box[3])
+		part.Size = Vector3.new(box[4], top - bottom, box[6])
+		part.Position = Vector3.new(box[1], (top + bottom) / 2, box[3])
 		part.Parent = model
 	end
 	for _, spec2 in spec.signs do
@@ -103,7 +118,7 @@ local function assemble(spec: MeshBlockData.Building, found: { [string]: MeshPar
 	return model, nil
 end
 
-local function swap(block: MeshBlockData.Block, buildings: Instance): boolean
+local function swap(block: MeshBlockData.Block, buildings: Instance, interiors: Instance?): boolean
 	local loaded = load(block.asset)
 	if not loaded then
 		return false
@@ -116,7 +131,7 @@ local function swap(block: MeshBlockData.Block, buildings: Instance): boolean
 	end
 	local models: { [string]: Model } = {}
 	for _, spec in block.buildings do
-		local model, problem = assemble(spec, found)
+		local model, problem = assemble(spec, found, hollowHeight(interiors, spec.name))
 		if not model then
 			warn(`[MeshBlocks] {block.name} kept its old buildings: {problem}`)
 			for _, done in models do
@@ -162,7 +177,7 @@ function MeshBlocks.run(map: Instance): (number, number)
 	end
 	local done = 0
 	for _, block in MeshBlockData do
-		if swap(block, buildings) then
+		if swap(block, buildings, map:FindFirstChild("Interiors")) then
 			done += 1
 		end
 		task.wait()

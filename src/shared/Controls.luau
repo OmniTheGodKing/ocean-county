@@ -51,6 +51,9 @@ local list: { Control } = {
 	{ key = "K", action = "Start a traffic stop", who = { "law" } },
 	{ key = "P", action = "Panic button", who = { "law" } },
 	{ key = "Click", action = "Taser and baton", who = { "law" }, note = "Taser: 18 studs, 2 shots, then 12 seconds to reload. Baton: up close, a short stun." },
+	{ key = "R", action = "Reload, or turn the item you're placing", who = { "all" }, note = "With a gun or placeable in hand. Otherwise police, fire and EMS get the radio." },
+	{ key = "E / Q (hold)", action = "Spawn your last vehicle / pick weapons", who = { "law", "fireems" }, note = "At your vehicle pads." },
+	{ key = "F", action = "Open the store, pick up placed gear, work a cell door", who = { "law" } },
 	{ key = "T", action = "Write a ticket", who = { "law" } },
 	{ key = "Y", action = "Tag a car you're chasing", who = { "law" }, note = "From the driver seat of a patrol car." },
 

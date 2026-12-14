@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local VehicleLighting = require(ReplicatedStorage.Shared.VehicleLighting)
+local VehiclePackages = require(ReplicatedStorage.Shared.VehiclePackages)
 local VehicleModels = require(ReplicatedStorage.Shared.VehicleModels)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
@@ -266,7 +267,7 @@ function Dressing.addReverseGlow(lamp: BasePart)
 end
 
 -- A thin invisible part carrying the livery text, over a decal panel mesh
-local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: CFrame, face: Enum.NormalId, text: string, color: Color3)
+local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: CFrame, face: Enum.NormalId, text: string, color: Color3, emblem: string?, accent: Color3?)
 	local rel = at:ToObjectSpace(panel.CFrame)
 	local r, u, l = rel.RightVector, rel.UpVector, rel.LookVector
 	local s = panel.Size
@@ -302,20 +303,13 @@ local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: C
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.Name = "DecalText"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = color
-	label.Parent = gui
+	VehiclePackages.fillDecal(gui, text, color, emblem, accent) -- text, plus the GPD shield when the package has one
 end
 
 -- Aligns, restyles and welds the mesh onto the chassis. Also adds the invisible Body collision proxy
 -- and the light rig. Call after the chassis exists and before wheels are visualised.
-function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.VehicleConfig, meta: ModelMeta, template: Model, at: CFrame): Dressed
+-- config is the package-adjusted config (VehiclePackages.effective); look / opts say which light groups exist.
+function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.VehicleConfig, meta: ModelMeta, template: Model, at: CFrame, look: VehiclePackages.Look?, opts: VehiclePackages.Options?): Dressed
 	local groundY = WHEEL_Y - meta.wheelRadius
 	local style: Style = STYLES[config.model or ""] or {}
 	local headLamps: { Vector3 } = {} -- HeadLight centers in chassis space, for the beams
@@ -442,7 +436,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		else
 			local info = VehicleLighting.partInfo(name)
 			if info and (info.role == "zone" or info.role == "legacy") then
-				if not config.lightbar then
+				-- A group that is switched off (grille option, or the roof bar on Unmarked / Slicktop) has no parts at all
+				local group = VehicleLighting.optionOf(info)
+				local groupOn = opts == nil or group == nil or group == "rear" or (opts :: any)[group] ~= false
+				if not config.lightbar or not groupOn then
 					part:Destroy()
 					continue
 				end
@@ -466,7 +463,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		local decal = config.decal
 		local face = FACE_BY_PANEL[panel.Name]
 		if decal and face then
-			makeDecal(model, chassis, panel, at, face, decal.text, decal.color or config.accent or Color3.new(1, 1, 1))
+			makeDecal(model, chassis, panel, at, face, decal.text, decal.color or config.accent or Color3.new(1, 1, 1), if look then look.emblem else nil, config.accent)
 		end
 		panel:Destroy()
 	end
@@ -484,6 +481,27 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	body.Massless = true
 	body.Parent = model
 	weld(chassis, body)
+
+	-- Side window and dash lights have no mesh: they are small parts placed from the model's numbers
+	if opts and config.lightbar then
+		local belt = groundY + meta.height * 0.55
+		local rowA = meta.seatRowsZ[1] or 0
+		local rowB = meta.seatRowsZ[2] or rowA + 3 * K
+		VehiclePackages.addInteriorLights(model, function(p: Part, _collide: boolean)
+			p.Massless = true
+			p.CanCollide = false
+			p.CanTouch = false
+			weld(chassis, p)
+		end, at, {
+			width = meta.width,
+			belt = belt,
+			roof = groundY + (meta.roofY or meta.height),
+			zf = rowA - 1.5 * K,
+			zr = rowB + 1.5 * K,
+			dashZ = rowA - 1.8 * K,
+			dashY = belt + 0.1 * K,
+		}, config, opts)
+	end
 
 	-- Real lights: headlight beams, and for emergency vehicles scene floods, a spotlight and the red / blue glow
 	-- Beams start at the real HeadLight lamps when the mesh has them

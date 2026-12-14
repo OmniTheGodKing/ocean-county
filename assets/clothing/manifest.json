@@ -1,0 +1,273 @@
+{
+ "note": "Original textures made by tools/clothing/make_clothing.js. Not uploaded. Fill shirtId/pantsId in src/shared/Outfits.luau after Kendrick approves the upload (docs/UPLOAD_QUEUE.md).",
+ "template": {
+  "width": 585,
+  "height": 559
+ },
+ "outfits": {
+  "gpd_classa": {
+   "shirt": "shirts/gpd_classa.png",
+   "pants": "pants/gpd_dress.png"
+  },
+  "gpd_classb_long": {
+   "shirt": "shirts/gpd_classb_long.png",
+   "pants": "pants/gpd_duty.png"
+  },
+  "gpd_classb_short": {
+   "shirt": "shirts/gpd_classb_short.png",
+   "pants": "pants/gpd_duty.png"
+  },
+  "gpd_classc_long": {
+   "shirt": "shirts/gpd_classc_long.png",
+   "pants": "pants/gpd_utility.png"
+  },
+  "gpd_classc_short": {
+   "shirt": "shirts/gpd_classc_short.png",
+   "pants": "pants/gpd_utility.png"
+  },
+  "gpd_parka": {
+   "shirt": "shirts/gpd_parka.png",
+   "pants": "pants/gpd_utility.png"
+  },
+  "gpd_polo": {
+   "shirt": "shirts/gpd_polo.png",
+   "pants": "pants/gpd_duty.png"
+  },
+  "gpd_classb_kit": {
+   "shirt": "shirts/gpd_classb_long.png",
+   "pants": "pants/gpd_duty.png"
+  },
+  "gpd_classc_kit": {
+   "shirt": "shirts/gpd_classc_long.png",
+   "pants": "pants/gpd_utility.png"
+  },
+  "gpd_polo_kit": {
+   "shirt": "shirts/gpd_polo.png",
+   "pants": "pants/gpd_duty.png"
+  },
+  "ocso_classa": {
+   "shirt": "shirts/ocso_classa.png",
+   "pants": "pants/ocso_dress.png"
+  },
+  "ocso_classb_long": {
+   "shirt": "shirts/ocso_classb_long.png",
+   "pants": "pants/ocso_duty.png"
+  },
+  "ocso_classb_short": {
+   "shirt": "shirts/ocso_classb_short.png",
+   "pants": "pants/ocso_duty.png"
+  },
+  "ocso_classc_long": {
+   "shirt": "shirts/ocso_classc_long.png",
+   "pants": "pants/ocso_utility.png"
+  },
+  "ocso_classc_short": {
+   "shirt": "shirts/ocso_classc_short.png",
+   "pants": "pants/ocso_utility.png"
+  },
+  "ocso_parka": {
+   "shirt": "shirts/ocso_parka.png",
+   "pants": "pants/ocso_utility.png"
+  },
+  "ocso_polo": {
+   "shirt": "shirts/ocso_polo.png",
+   "pants": "pants/ocso_duty.png"
+  },
+  "ocso_classb_kit": {
+   "shirt": "shirts/ocso_classb_long.png",
+   "pants": "pants/ocso_duty.png"
+  },
+  "ocso_classc_kit": {
+   "shirt": "shirts/ocso_classc_long.png",
+   "pants": "pants/ocso_utility.png"
+  },
+  "ocso_polo_kit": {
+   "shirt": "shirts/ocso_polo.png",
+   "pants": "pants/ocso_duty.png"
+  },
+  "cshp_classa": {
+   "shirt": "shirts/cshp_classa.png",
+   "pants": "pants/cshp_dress.png"
+  },
+  "cshp_classb_long": {
+   "shirt": "shirts/cshp_classb_long.png",
+   "pants": "pants/cshp_duty.png"
+  },
+  "cshp_classb_short": {
+   "shirt": "shirts/cshp_classb_short.png",
+   "pants": "pants/cshp_duty.png"
+  },
+  "cshp_classc_long": {
+   "shirt": "shirts/cshp_classc_long.png",
+   "pants": "pants/cshp_utility.png"
+  },
+  "cshp_classc_short": {
+   "shirt": "shirts/cshp_classc_short.png",
+   "pants": "pants/cshp_utility.png"
+  },
+  "cshp_parka": {
+   "shirt": "shirts/cshp_parka.png",
+   "pants": "pants/cshp_utility.png"
+  },
+  "cshp_polo": {
+   "shirt": "shirts/cshp_polo.png",
+   "pants": "pants/cshp_duty.png"
+  },
+  "cshp_classb_kit": {
+   "shirt": "shirts/cshp_classb_long.png",
+   "pants": "pants/cshp_duty.png"
+  },
+  "cshp_classc_kit": {
+   "shirt": "shirts/cshp_classc_long.png",
+   "pants": "pants/cshp_utility.png"
+  },
+  "cshp_polo_kit": {
+   "shirt": "shirts/cshp_polo.png",
+   "pants": "pants/cshp_duty.png"
+  },
+  "gpd_swat": {
+   "shirt": "shirts/swat.png",
+   "pants": "pants/swat_pants.png"
+  },
+  "ocso_sert": {
+   "shirt": "shirts/sert.png",
+   "pants": "pants/sert_pants.png"
+  },
+  "cshp_ert": {
+   "shirt": "shirts/ert.png",
+   "pants": "pants/ert_pants.png"
+  },
+  "sbi_suit": {
+   "shirt": "shirts/sbi_suit.png",
+   "pants": "pants/sbi_suit_pants.png"
+  },
+  "sbi_shirt": {
+   "shirt": "shirts/sbi_shirt.png",
+   "pants": "pants/sbi_slacks.png"
+  },
+  "sbi_polo": {
+   "shirt": "shirts/sbi_polo.png",
+   "pants": "pants/sbi_tac.png"
+  },
+  "sbi_polo_kit": {
+   "shirt": "shirts/sbi_polo.png",
+   "pants": "pants/sbi_tac.png"
+  },
+  "sbi_raid": {
+   "shirt": "shirts/sbi_raid.png",
+   "pants": "pants/sbi_tac.png"
+  },
+  "sbi_raid_kit": {
+   "shirt": "shirts/sbi_raid.png",
+   "pants": "pants/sbi_tac.png"
+  },
+  "sbi_wind": {
+   "shirt": "shirts/sbi_wind.png",
+   "pants": "pants/sbi_slacks.png"
+  },
+  "fd_classa": {
+   "shirt": "shirts/fd_classa.png",
+   "pants": "pants/fd_dress.png"
+  },
+  "fd_classb_long": {
+   "shirt": "shirts/fd_classb_long.png",
+   "pants": "pants/fd_station.png"
+  },
+  "fd_classb_short": {
+   "shirt": "shirts/fd_classb_short.png",
+   "pants": "pants/fd_station.png"
+  },
+  "fd_tee": {
+   "shirt": "shirts/fd_tee.png",
+   "pants": "pants/fd_station.png"
+  },
+  "fd_turnout": {
+   "shirt": "shirts/fd_turnout.png",
+   "pants": "pants/fd_bunker.png"
+  },
+  "fd_fullgear": {
+   "shirt": "shirts/fd_turnout.png",
+   "pants": "pants/fd_bunker.png"
+  },
+  "fd_wildland": {
+   "shirt": "shirts/fd_wildland.png",
+   "pants": "pants/fd_wildland_pants.png"
+  },
+  "fd_jacket": {
+   "shirt": "shirts/fd_jacket.png",
+   "pants": "pants/fd_station.png"
+  },
+  "ems_classa": {
+   "shirt": "shirts/ems_classa.png",
+   "pants": "pants/ems_dress.png"
+  },
+  "ems_classb_long": {
+   "shirt": "shirts/ems_classb_long.png",
+   "pants": "pants/ems_duty.png"
+  },
+  "ems_classb_short": {
+   "shirt": "shirts/ems_classb_short.png",
+   "pants": "pants/ems_duty.png"
+  },
+  "ems_polo": {
+   "shirt": "shirts/ems_polo.png",
+   "pants": "pants/ems_duty.png"
+  },
+  "ems_scrubs": {
+   "shirt": "shirts/ems_scrubs.png",
+   "pants": "pants/ems_scrubs_pants.png"
+  },
+  "ems_jumpsuit": {
+   "shirt": "shirts/ems_jumpsuit.png",
+   "pants": "pants/ems_jumpsuit_pants.png"
+  },
+  "ems_jacket": {
+   "shirt": "shirts/ems_jacket.png",
+   "pants": "pants/ems_duty.png"
+  },
+  "ems_trauma": {
+   "shirt": "shirts/ems_polo.png",
+   "pants": "pants/ems_duty.png"
+  },
+  "work_trucker": {
+   "shirt": "shirts/work_trucker.png",
+   "pants": "pants/work_jeans.png"
+  },
+  "work_bus": {
+   "shirt": "shirts/work_bus.png",
+   "pants": "pants/work_bus_pants.png"
+  },
+  "work_taxi": {
+   "shirt": "shirts/work_taxi.png",
+   "pants": "pants/work_slacks.png"
+  },
+  "work_tow": {
+   "shirt": "shirts/work_tow.png",
+   "pants": "pants/work_tow_pants.png"
+  },
+  "work_stocker": {
+   "shirt": "shirts/work_stocker.png",
+   "pants": "pants/work_khaki.png"
+  },
+  "work_mechanic": {
+   "shirt": "shirts/work_mechanic.png",
+   "pants": "pants/work_mech_pants.png"
+  },
+  "work_publicworks": {
+   "shirt": "shirts/work_pw.png",
+   "pants": "pants/work_pw_pants.png"
+  },
+  "work_construction": {
+   "shirt": "shirts/work_construction.png",
+   "pants": "pants/work_jeans.png"
+  },
+  "work_farmer": {
+   "shirt": "shirts/work_farmer.png",
+   "pants": "pants/work_overalls.png"
+  },
+  "work_logger": {
+   "shirt": "shirts/work_logger.png",
+   "pants": "pants/work_canvas.png"
+  }
+ }
+}

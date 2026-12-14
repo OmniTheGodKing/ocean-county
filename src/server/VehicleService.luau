@@ -20,42 +20,17 @@ local Registration = require(ReplicatedStorage.Shared.Registration)
 local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleLighting = require(ReplicatedStorage.Shared.VehicleLighting)
 local VehicleDressing = require(script.Parent.VehicleDressing)
+local VehiclePackages = require(ReplicatedStorage.Shared.VehiclePackages)
 
 local remotes = ReplicatedStorage.Remotes
 local vehicleAction = remotes.VehicleAction :: RemoteEvent
 local openMenu = remotes.OpenMenu :: RemoteEvent
 local notify = remotes.Notify :: RemoteEvent
 
-type Shape = {
-	L: number, -- length
-	W: number, -- width
-	bodyH: number,
-	cabH: number,
-	cabL: number,
-	cabZ: number, -- cabin center, negative = toward the front
-	wheelR: number,
-	box: number?, -- height of a cargo box behind the cab
-}
-
--- True-size numbers; SHAPES below is the same table times Vehicles.SCALE (the only thing the rest of the file reads)
-local BASE_SHAPES: { [string]: Shape } = {
-	sedan = { L = 13, W = 6.4, bodyH = 2.2, cabH = 1.8, cabL = 6.5, cabZ = 0.6, wheelR = 1.4 },
-	suv = { L = 14, W = 6.8, bodyH = 3, cabH = 2.4, cabL = 9, cabZ = 1.5, wheelR = 1.6 },
-	pickup = { L = 15, W = 6.8, bodyH = 2.8, cabH = 2.4, cabL = 5, cabZ = -1.5, wheelR = 1.6 },
-	sports = { L = 12.5, W = 6.4, bodyH = 1.7, cabH = 1.4, cabL = 5, cabZ = 0.8, wheelR = 1.3 },
-	box = { L = 20, W = 7.4, bodyH = 3, cabH = 2.6, cabL = 4.5, cabZ = -6.5, wheelR = 1.7, box = 8 },
-	engine = { L = 24, W = 7.6, bodyH = 4, cabH = 3, cabL = 6, cabZ = -8, wheelR = 1.8, box = 5 },
-	bus = { L = 30, W = 8, bodyH = 3, cabH = 5, cabL = 29, cabZ = 0, wheelR = 1.8 },
-}
-
+-- Shapes of the code-built cars live in Shared/VehiclePackages (the dealer preview builds the same car)
+type Shape = VehiclePackages.Shape
 local K = Vehicles.SCALE
-local SHAPES: { [string]: Shape } = {}
-for id, b in BASE_SHAPES do
-	SHAPES[id] = {
-		L = b.L * K, W = b.W * K, bodyH = b.bodyH * K, cabH = b.cabH * K, cabL = b.cabL * K, cabZ = b.cabZ * K,
-		wheelR = b.wheelR * K, box = if b.box then b.box * K else nil,
-	}
-end
+local SHAPES = VehiclePackages.SHAPES
 
 local VehicleService = {}
 
@@ -125,7 +100,10 @@ local PARK_TORQUE = 8000 * K -- parked: handbrake
 
 -- Building -------------------------------------------------------------------
 
-local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, plateText: string): Model
+local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFrame, plateText: string, packageId: string, opts: VehiclePackages.Options): Model
+	-- The package paints the config (color, accent, livery, door text, roof). Speed and handling come from baseConfig only.
+	local look = VehiclePackages.resolve(baseConfig, packageId)
+	local config = VehiclePackages.effective(baseConfig, look)
 	local s = SHAPES[config.body]
 	-- Blender mesh + metadata, or nil: then the old code-built car is made, exactly as before
 	local meta, template = VehicleDressing.lookup(config)
@@ -161,61 +139,20 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 
 	local dressed: VehicleDressing.Dressed? = nil
 	if not meta then
-		local base = 0.5 * K -- top of the chassis
-		local top = base + s.bodyH
-		bodyPart(piece("Body", Vector3.new(s.W, s.bodyH, s.L), Vector3.new(0, base + s.bodyH / 2, 0), config.color))
-		local cabin = piece("Cabin", Vector3.new(s.W - 0.6 * K, s.cabH, s.cabL), Vector3.new(0, top + s.cabH / 2, s.cabZ), Color3.fromRGB(40, 50, 60), Enum.Material.Glass)
-		cabin.Transparency = 0.35
-		bodyPart(cabin)
-		local roofTop = top + s.cabH
-
-		if s.box then
-			local boxStart = s.cabZ + s.cabL / 2 + 0.5 * K
-			local boxLength = s.L / 2 - boxStart
-			bodyPart(piece("Box", Vector3.new(s.W + 0.2 * K, s.box, boxLength), Vector3.new(0, top + s.box / 2, boxStart + boxLength / 2), config.color))
+		-- Code-built stand-in (VehiclePackages.buildBody, shared with the dealer preview): welded on, only Body, Cabin,
+		-- Box and the plow collide
+		VehiclePackages.buildBody(model, function(p: Part, collide: boolean)
+			bodyPart(p, collide)
+		end, at, config, s, look, opts, false)
+		local rig = VehiclePackages.rigFor(s)
+		-- The old builder put one reverse glow on the reverse lamp
+		local reverse = model:FindFirstChild("ReverseLight")
+		if reverse and reverse:IsA("BasePart") then
+			VehicleDressing.addReverseGlow(reverse)
 		end
-		if config.accent then
-			bodyPart(piece("Stripe", Vector3.new(s.W + 0.1 * K, s.bodyH * 0.45, s.L * 0.45), Vector3.new(0, base + s.bodyH * 0.55, s.cabZ * 0.5), config.accent), false)
-		end
-
-		if config.id == "PlowTruck" then
-			-- Front plow blade (RoadService tracks the truck itself, the blade is just for show)
-			bodyPart(piece("PlowBlade", Vector3.new(s.W + 2 * K, 2.4 * K, 0.6 * K), Vector3.new(0, 1.7 * K, -s.L / 2 - 0.7 * K), Color3.fromRGB(200, 200, 205), Enum.Material.Metal))
-		end
-
-		-- Lights. Off lamps are plain plastic; VehicleLights makes them glow. L / R are the driver's left / right.
-		-- The real Light objects come from VehicleDressing.addLightRig below.
-		local lampY = base + s.bodyH * 0.6
-		local LC = VehicleLighting.COLORS
-		for _, side in { -1, 1 } do
-			local left = side < 0
-			bodyPart(piece("HeadLight", Vector3.new(1.4, 0.6, 0.2) * K, Vector3.new(side * (s.W / 2 - K), lampY, -s.L / 2 - 0.1 * K), LC.headOff), false)
-			bodyPart(piece(if left then "SignalFL" else "SignalFR", Vector3.new(0.9, 0.3, 0.2) * K, Vector3.new(side * (s.W / 2 - K), lampY - 0.55 * K, -s.L / 2 - 0.1 * K), LC.signalOff), false)
-			bodyPart(piece(if left then "BrakeL" else "BrakeR", Vector3.new(1.4, 0.6, 0.2) * K, Vector3.new(side * (s.W / 2 - K), lampY, s.L / 2 + 0.1 * K), LC.brakeOff), false)
-		end
-		local reverse = piece("ReverseLight", Vector3.new(1.2, 0.3, 0.2) * K, Vector3.new(0, base + s.bodyH * 0.35 + 0.75 * K, s.L / 2 + 0.1 * K), LC.reverseOff)
-		bodyPart(reverse, false)
-		VehicleDressing.addReverseGlow(reverse)
-
-		if config.lightbar then
-			for _, side in { -1, 1 } do
-				local color = if side < 0 then LC.redOn else (config.altLight or LC.blueOn)
-				local light = piece(if side < 0 then "LightRed" else "LightBlue", Vector3.new(s.W * 0.35, 0.5 * K, K), Vector3.new(side * s.W * 0.2, roofTop + 0.25 * K, s.cabZ - s.cabL * 0.2), color)
-				light.Transparency = VehicleLighting.ZONE_OFF_TRANSPARENCY -- VehicleLights makes them flash
-				light:SetAttribute("OnColor", color)
-				bodyPart(light, false)
-			end
-		end
-		VehicleDressing.addLightRig(model, chassis, at, {
-			headX = s.W / 2 - K,
-			headY = lampY,
-			headZ = -s.L / 2 - 0.1 * K,
-			roofY = roofTop + 0.25 * K,
-			roofZ = s.cabZ - s.cabL * 0.2,
-			frontZ = -s.L / 2,
-		}, config)
+		VehicleDressing.addLightRig(model, chassis, at, rig, config)
 	else
-		dressed = VehicleDressing.dress(model, chassis, config, meta, template :: Model, at)
+		dressed = VehicleDressing.dress(model, chassis, config, meta, template :: Model, at, look, opts)
 	end
 
 	if config.lightbar and Vehicles.SIREN_SOUND ~= "" then
@@ -340,6 +277,9 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 			local wheel = piece(if front then "FrontWheel" else "RearWheel", Vector3.new(wheelW, wheelR * 2, wheelR * 2), position, Color3.fromRGB(25, 25, 25))
 			table.insert(wheelSpecs, { part = wheel :: BasePart, position = position, side = side, rear = not front })
 			wheel.Shape = Enum.PartType.Cylinder
+			if not meta then
+				VehiclePackages.addRim(model, wheel, wheelR, wheelW) -- stand-in rim and hub (mesh cars bring their own)
+			end
 			wheel.CustomPhysicalProperties = PhysicalProperties.new(0.7 / K ^ 3, 2, 0, 100, 1)
 
 			local holder: BasePart = chassis
@@ -393,6 +333,7 @@ local function build(config: Vehicles.VehicleConfig, owner: Player, at: CFrame, 
 	end
 
 	model:SetAttribute("VehicleId", config.id)
+	model:SetAttribute("Package", look.package) -- cosmetic only; harmless to replicate
 	model:SetAttribute("Plate", plateText)
 	model:SetAttribute("MaxSpeed", config.maxSpeed)
 	model:SetAttribute("WheelRadius", wheelR)
@@ -467,13 +408,14 @@ end
 -- Paint and wheels from saved mods (nil / unknown ids = factory / stock)
 local function applyLook(model: Model, config: Vehicles.VehicleConfig, mods: { paint: string?, wheels: string? })
 	local paint = Customization.paintById[mods.paint or "factory"]
-	local color = if paint and paint.color then paint.color else config.color
+	local packageColor = VehiclePackages.resolve(config, tostring(model:GetAttribute("Package"))).color
+	local color = if paint and paint.color then paint.color else packageColor
 	local style = Customization.wheelById[mods.wheels or "stock"] or Customization.wheelById.stock
 	for _, item in model:GetChildren() do
 		if item:IsA("Part") then
-			if item.Name == "Body" or item.Name == "Box" then
+			if item.Name == "Body" or item.Name == "Box" or item.Name == "Paint" then
 				item.Color = color
-			elseif item.Name == "FrontWheel" or item.Name == "RearWheel" then
+			elseif item.Name == "RimVisual" or item.Name == "FrontWheel" or item.Name == "RearWheel" then
 				item.Color = style.color
 				item.Material = style.material
 			end
@@ -736,29 +678,39 @@ local function padBlocked(pad: BasePart, except: Model?): boolean
 	return #workspace:GetPartBoundsInBox(pad.CFrame + Vector3.new(0, 4 * K, 0), Vector3.new(12, 8, 26) * K, params) > 0
 end
 
-local function spawnVehicle(player: Player, vehicleId: string)
+-- The package and light options this player last saved for a vehicle (paid packages need to be owned)
+local function savedSetup(player: Player, config: Vehicles.VehicleConfig): (string, VehiclePackages.Options)
+	local profile = DataService.get(player)
+	local setup = if profile then profile.vehicleSetup[config.id] else nil
+	return VehiclePackages.sanitize(config, setup, function(packageId: string): boolean
+		return profile ~= nil and profile.packages[VehiclePackages.key(config.id, packageId)] == true
+	end)
+end
+
+-- True if the car was spawned. Every refusal tells the player why through Notify.
+local function spawnVehicle(player: Player, vehicleId: string): boolean
 	local config = Vehicles.byId[vehicleId]
 	local teamId = teamIdOf(player)
 	local root = rootOf(player)
 	if not config or not teamId or not root or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") then
-		return
+		return false
 	end
 	if not Vehicles.allowed(config, teamId) then
-		return
+		return false
 	end
 	if config.job and player:GetAttribute("Job") ~= config.job then
 		notify:FireClient(player, `The {config.name} is for the {config.job} job.`)
-		return
+		return false
 	end
 	if config.price > 0 and not DataService.ownsVehicle(player, vehicleId) then
 		notify:FireClient(player, "Buy it at Greenville Motors first.")
-		return
+		return false
 	end
 	-- Tow states on a personal car's record (TowService sets them)
 	local existing = if Vehicles.customizable(config) then DataService.recordForType(player, config.id) else nil
 	if existing and existing.impounded == true then
 		notify:FireClient(player, `Your {config.name} is impounded. Pay the ${Economy.IMPOUND_FEE} release fee at the Impound Lot.`)
-		return
+		return false
 	end
 	local atRepair = existing ~= nil and existing.towedTo == "repair"
 	local found: BasePart?
@@ -775,20 +727,20 @@ local function spawnVehicle(player: Player, vehicleId: string)
 			player,
 			if atRepair then `Your {config.name} is at Greenville Auto Repair. Go to the Repair Bay to take it back.` else "Go to one of your vehicle pads."
 		)
-		return
+		return false
 	end
 	local pad: BasePart = found
 
 	-- Don't spawn on top of another car
 	if padBlocked(pad, owned[player]) then
 		notify:FireClient(player, "The pad is blocked. Move the car that's on it.")
-		return
+		return false
 	end
 
 	local ready, wait = RateLimit.cooldown(player, "VehicleSpawn", Vehicles.SPAWN_COOLDOWN)
 	if not ready then
 		notify:FireClient(player, `Wait {math.ceil(wait)}s before spawning another vehicle.`)
-		return
+		return false
 	end
 
 	despawn(player)
@@ -813,7 +765,8 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	else
 		plateText = newPlate()
 	end
-	local model = build(config, player, at, plateText)
+	local packageId, lightOpts = savedSetup(player, config)
+	local model = build(config, player, at, plateText, packageId, lightOpts)
 	if record then
 		recordIds[model] = record.id
 	end
@@ -827,6 +780,7 @@ local function spawnVehicle(player: Player, vehicleId: string)
 	end
 	applyMods(player, model)
 	notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
+	return true
 end
 
 local function buyVehicle(player: Player, vehicleId: string)
@@ -1149,6 +1103,30 @@ end
 function VehicleService.spawnFor(player: Player, vehicleId: string): Model?
 	spawnVehicle(player, vehicleId)
 	return owned[player]
+end
+
+-- Same rules as the V menu (pad range, cooldown, ownership, impound). True if a car was spawned.
+-- Uses the player's saved package and light options (DealerService saves them first).
+function VehicleService.trySpawn(player: Player, vehicleId: string): boolean
+	return spawnVehicle(player, vehicleId)
+end
+
+-- True if the player is close enough to a vehicle pad their team (or home) may use
+function VehicleService.nearPad(player: Player): boolean
+	local teamId = teamIdOf(player)
+	local root = rootOf(player)
+	if not teamId or not root then
+		return false
+	end
+	return nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
+		return padAllows(candidate, player, teamId)
+	end) ~= nil
+end
+
+-- True if this pad is open to the player's team (used by the pad hold prompts in DealerService)
+function VehicleService.padUsable(pad: BasePart, player: Player): boolean
+	local teamId = teamIdOf(player)
+	return teamId ~= nil and padAllows(pad, player, teamId)
 end
 
 function VehicleService.ownedBy(player: Player): Model?

@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Radio = require(Shared:WaitForChild("Radio"))
+local StoreItems = require(Shared:WaitForChild("StoreItems"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
@@ -655,6 +656,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.R then
+		-- R reloads a gun or turns the item you're placing. The Radio button still works with one in hand
+		local held = player.Character:FindFirstChildOfClass("Tool")
+		local item = held and StoreItems.byId[(held:GetAttribute("ItemId") :: string?) or ""]
+		if held and (held:GetAttribute("WeaponTool") or (item and item.place)) then
+			return
+		end
 		toggle()
 	elseif input.KeyCode == Enum.KeyCode.N then
 		toggleMic()

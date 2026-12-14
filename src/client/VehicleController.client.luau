@@ -24,7 +24,6 @@ local VehicleLighting = require(ReplicatedStorage:WaitForChild("Shared"):WaitFor
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
-local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
 local privateStatus = remotes:WaitForChild("PrivateStatus") :: RemoteEvent
 local payFines = remotes:WaitForChild("PayFines") :: RemoteEvent
 local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
@@ -208,6 +207,8 @@ local function setGrip(r: Rig, on: boolean)
 	end
 end
 
+local FLAT_STEER = math.rad(5) -- how far a flat tire turns the wheels on its own
+
 local function drive(seat: VehicleSeat, car: Model, r: Rig): (number, boolean, boolean)
 	local chassis = car.PrimaryPart
 	if not chassis then
@@ -226,6 +227,13 @@ local function drive(seat: VehicleSeat, car: Model, r: Rig): (number, boolean, b
 	local scale = car:GetAttribute("SpeedScale")
 	if typeof(scale) == "number" then
 		maxSpeed *= math.clamp(scale, 0.2, 1)
+	end
+	-- EquipmentService: spike strips. A flat car is slow and drags to one side
+	local flatPull = 0
+	local flatSpeed = car:GetAttribute("FlatSpeed")
+	if car:GetAttribute("FlatTires") == true and typeof(flatSpeed) == "number" then
+		maxSpeed *= math.clamp(flatSpeed, 0.2, 1)
+		flatPull = ((car:GetAttribute("FlatPull") :: number?) or 0) * FLAT_STEER * math.clamp(math.abs(speed) / 20, 0, 1)
 	end
 	-- Wet roads (workspace RoadWet 0/1/2): milder top speed, acceleration and steering. Feel only, no control is gated.
 	local wetLevel = workspace:GetAttribute("RoadWet")
@@ -254,7 +262,7 @@ local function drive(seat: VehicleSeat, car: Model, r: Rig): (number, boolean, b
 	-- Wheels roll forward (-Z) when spinning negative around their X axis
 	local angular = -target / radius
 	-- Less steering at speed so it doesn't flip
-	local steerAngle = -steer * MAX_STEER * wet.steer * (1 - math.clamp(math.abs(speed) / maxSpeed, 0, 1) * 0.6)
+	local steerAngle = -flatPull - steer * MAX_STEER * wet.steer * (1 - math.clamp(math.abs(speed) / maxSpeed, 0, 1) * 0.6)
 
 	-- Streamed-in wheels can arrive late: look again now and then until all four are found
 	if #r.motors < 4 and os.clock() - r.scannedAt > 0.5 then
@@ -550,8 +558,16 @@ privateStatus.OnClientEvent:Connect(function(status: unknown)
 	towOpen = typeof(tow) == "table" and (tow :: any).open == true
 end)
 
-local spawnMenu, spawnList = UI.panel(gui, "Vehicles")
-local dealerMenu, dealerList = UI.panel(gui, "Greenville Motors")
+-- The dealer (Browse / Purchase / Spawn) lives in DealerController. V and the Vehicles button ask it to toggle through
+-- this BindableEvent, and its Spawn tab asks for this panel (keys, fines, tow, recover) through OpenGarage.
+local toggleDealer = Instance.new("BindableEvent")
+toggleDealer.Name = "ToggleDealer"
+toggleDealer.Parent = gui
+local openGarage = Instance.new("BindableEvent")
+openGarage.Name = "OpenGarage"
+openGarage.Parent = gui
+
+local spawnMenu, spawnList = UI.panel(gui, "Garage")
 
 local function openSpawnMenu()
 	local teamId = myTeamId()
@@ -639,27 +655,11 @@ KeysUI.onChange(function()
 	end
 end)
 
-local function openDealer()
-	UI.clear(dealerList)
-	UI.label(dealerList, `Cash: {UI.money((player:GetAttribute("Cash") :: number?) or 0)}`, 15, UI.TEXT)
-	for _, config in Vehicles.list do
-		if config.price > 0 then
-			local have = owns(config.id)
-			local text = if have then `{config.name}  ·  owned` else `{config.name}  ·  {UI.money(config.price)}`
-			UI.button(dealerList, text, function()
-				if not have then
-					vehicleAction:FireServer("buy", config.id)
-					dealerMenu.Visible = false
-				end
-			end, if have then UI.DARK else UI.GOOD)
-		end
-	end
-	dealerMenu.Visible = true
-end
-
-openMenu.OnClientEvent:Connect(function(name: unknown)
-	if name == "Dealership" then
-		openDealer()
+openGarage.Event:Connect(function()
+	if spawnMenu.Visible then
+		spawnMenu.Visible = false
+	else
+		openSpawnMenu()
 	end
 end)
 
@@ -668,11 +668,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.V then
-		if spawnMenu.Visible then
-			spawnMenu.Visible = false
-		else
-			openSpawnMenu()
-		end
+		toggleDealer:Fire()
 	end
 end)
 
@@ -690,11 +686,7 @@ vButton.Parent = gui
 UI.corner(vButton)
 UI.dockInBar(vButton, 8) -- phones: joins the Menu grid instead of sitting under the thumbstick
 vButton.Activated:Connect(function()
-	if spawnMenu.Visible then
-		spawnMenu.Visible = false
-	else
-		openSpawnMenu()
-	end
+	toggleDealer:Fire()
 end)
 
 task.spawn(function()

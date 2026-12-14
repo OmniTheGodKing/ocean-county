@@ -53,7 +53,7 @@ local partInfos: { [string]: PartInfo } = {
 	LightRed = { role = "legacy", color = "red" },
 	LightBlue = { role = "legacy", color = "blue" },
 }
-local ZONES = { "BarInner", "BarOuter", "Front", "Rear" }
+local ZONES = { "BarInner", "BarOuter", "Front", "Rear", "Side", "Dash" }
 for _, zone in ZONES do
 	partInfos["LightRed_" .. zone] = { role = "zone", color = "red", zone = zone }
 	partInfos["LightBlue_" .. zone] = { role = "zone", color = "blue", zone = zone }
@@ -61,6 +61,15 @@ end
 
 function Lighting.partInfo(name: string): PartInfo?
 	return partInfos[name]
+end
+
+-- Which dealer light option a zone belongs to ("rear" has no switch). Legacy LightRed / LightBlue parts are the roof bar.
+local OPTION_OF_ZONE: { [string]: string } = { BarInner = "bar", BarOuter = "bar", Front = "grille", Side = "side", Dash = "dash", Rear = "rear" }
+function Lighting.optionOf(info: PartInfo): string?
+	if info.role == "legacy" then
+		return "bar"
+	end
+	return if info.zone then OPTION_OF_ZONE[info.zone] else nil
 end
 
 -- Name of the parent part -> which group of Light objects it belongs to
@@ -258,6 +267,10 @@ local bursts: { [string]: { number } } = {
 	blue_BarInner = { 16, 18 },
 	blue_Front = { 0, 2 },
 	blue_Rear = { 15, 17, 19 },
+	red_Side = { 1, 3, 5 },
+	blue_Side = { 11, 13, 15 },
+	red_Dash = { 7, 9 },
+	blue_Dash = { 17, 19 },
 }
 local patterns: { [string]: { boolean } } = {}
 for key, steps in bursts do

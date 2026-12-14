@@ -1,8 +1,9 @@
 --!strict
--- Pistols (police loadout, or buy at Carolina Arms), the downed state, and EMS revives.
+-- Guns (stats from Shared/StoreItems), the downed state, and EMS revives.
 -- All gun damage goes through here: instead of dying you go down, and EMS has 60 seconds to revive you.
+-- The server owns fire rate, ammo and reload. Guns are bought through StoreService; WeaponService.makeTool builds them.
+-- Riot shields block shots from the front here (shieldBlocks).
 
-local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,14 +20,15 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local ModerationService = require(script.Parent.ModerationService)
 local Crime = require(ReplicatedStorage.Shared.Crime)
 local RateLimit = require(script.Parent.RateLimit)
+local StoreItems = require(ReplicatedStorage.Shared.StoreItems)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
-local DAMAGE = 22
-local RANGE = 250
-local FIRE_DELAY = 0.3
 local BLEED_OUT = 90 -- blueprint 10.7
-local GUN_PRICE = 1200
+local HEADSHOT = 1.5
+local FIRE_SLACK = 0.92 -- network jitter: a shot may land this fraction early
+local SHIELD_HALF_ANGLE = 65 -- degrees either side of straight ahead that a riot shield covers
+local SHOT_FLASH = 0.05
 
 local remotes = ReplicatedStorage.Remotes
 local weaponFire = remotes.WeaponFire :: RemoteEvent
@@ -34,21 +36,47 @@ local notify = remotes.Notify :: RemoteEvent
 
 local WeaponService = {}
 local lastShot: { [Player]: number } = {}
-
-local teamIdOf = Util.teamIdOf
+local reloadToken: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local isLaw = Util.isLaw
 
 local isMedic = Util.isMedic
 
-local function makePistol(): Tool
+-- A gun tool for a StoreItems firearm. The pistol keeps its old name "Pistol" so older checks still match.
+function WeaponService.makeTool(itemId: string): Tool?
+	local item = StoreItems.byId[itemId]
+	local stats = item and item.stats
+	if not item or not stats then
+		return nil
+	end
+	local model = StoreItems.build(itemId)
 	local tool = Instance.new("Tool")
-	tool.Name = "Pistol"
-	tool.RequiresHandle = false
+	tool.Name = if itemId == "pistol" then "Pistol" else item.name
+	tool.RequiresHandle = true
 	tool.CanBeDropped = false
-	tool.ToolTip = "Click to shoot"
+	tool.ToolTip = "Click to shoot, R to reload"
 	tool:SetAttribute("WeaponTool", true)
+	tool:SetAttribute("ItemId", itemId)
+	tool:SetAttribute("Mag", stats.magazine)
+	tool:SetAttribute("Ammo", stats.magazine)
+	tool:SetAttribute("Reloading", false)
+	for _, child in model:GetChildren() do
+		child.Parent = tool
+	end
+	model:Destroy()
+	tool.Unequipped:Connect(function()
+		reloadToken[tool] = (reloadToken[tool] or 0) + 1 -- cancels a reload in progress
+		if tool:GetAttribute("Reloading") then
+			tool:SetAttribute("Reloading", false)
+		end
+	end)
 	return tool
+end
+
+-- Old tools without an ItemId behave like the pistol
+local function itemOf(tool: Tool): StoreItems.Item?
+	local id = tool:GetAttribute("ItemId")
+	return StoreItems.byId[if typeof(id) == "string" then id else "pistol"]
 end
 
 local function revive(victim: Player)
@@ -165,24 +193,103 @@ end
 
 local function tracer(from: Vector3, to: Vector3)
 	local length = (to - from).Magnitude
+	if length < 0.5 then
+		return
+	end
 	local beam = Instance.new("Part")
 	beam.Anchored = true
 	beam.CanCollide = false
 	beam.CanQuery = false
 	beam.CanTouch = false
+	beam.CastShadow = false
 	beam.Material = Enum.Material.Neon
 	beam.Color = Color3.fromRGB(255, 220, 120)
-	beam.Size = Vector3.new(0.08, 0.08, length)
+	beam.Size = Vector3.new(0.06, 0.06, length)
 	beam.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
 	beam.Parent = workspace
 	Debris:AddItem(beam, 0.06)
 end
 
-local function onFire(shooter: Player, direction: unknown)
-	if not RateLimit.allow(shooter, "WeaponFire", 5) then
+-- Blinks the flash part built into the gun model (everyone sees it: it replicates)
+local function muzzleFlash(tool: Tool)
+	local flash = tool:FindFirstChild("Flash")
+	if flash and flash:IsA("BasePart") then
+		flash.Transparency = 0.2
+		local light = flash:FindFirstChildOfClass("PointLight")
+		if light then
+			light.Enabled = true
+		end
+		task.delay(SHOT_FLASH, function()
+			flash.Transparency = 1
+			if light then
+				light.Enabled = false
+			end
+		end)
+	end
+end
+
+-- Can this player pull the trigger at all? Cuffed, down, jailed, hands up or tased: no.
+local function canShoot(player: Player): boolean
+	return not (
+		player:GetAttribute("Cuffed")
+		or player:GetAttribute("Downed")
+		or player:GetAttribute("Surrendered")
+		or player:GetAttribute("Tased")
+		or CustodyState.isJailed(player)
+	)
+end
+
+-- A held riot shield stops a shot coming from its front arc. travel = the direction the bullet moves.
+local function shieldBlocks(victim: Player, travel: Vector3): boolean
+	local character = victim.Character
+	local root = Util.rootOf(victim)
+	if not character or not root then
+		return false
+	end
+	local held = character:FindFirstChildOfClass("Tool")
+	if not held or held:GetAttribute("ItemId") ~= "riot_shield" then
+		return false
+	end
+	local flat = Vector3.new(-travel.X, 0, -travel.Z) -- toward the shooter
+	local facing = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flat.Magnitude < 0.01 or facing.Magnitude < 0.01 then
+		return false
+	end
+	return flat.Unit:Dot(facing.Unit) >= math.cos(math.rad(SHIELD_HALF_ANGLE))
+end
+
+local function pelletDirection(direction: Vector3, spread: number): Vector3
+	if spread <= 0 then
+		return direction
+	end
+	local angle = math.rad(spread) * math.sqrt(math.random())
+	local roll = math.random() * math.pi * 2
+	return (CFrame.lookAt(Vector3.zero, direction) * CFrame.Angles(0, 0, roll) * CFrame.Angles(angle, 0, 0)).LookVector
+end
+
+local function startReload(shooter: Player, tool: Tool, item: StoreItems.Item)
+	local stats = item.stats
+	if not stats or tool:GetAttribute("Reloading") or tool:GetAttribute("Ammo") == stats.magazine then
 		return
 	end
-	if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.5 then
+	local token = (reloadToken[tool] or 0) + 1
+	reloadToken[tool] = token
+	tool:SetAttribute("Reloading", true)
+	tool:SetAttribute("ReloadStart", workspace:GetServerTimeNow())
+	tool:SetAttribute("ReloadEnd", workspace:GetServerTimeNow() + stats.reload)
+	task.delay(stats.reload, function()
+		-- Still the same reload, same owner, still in their hand
+		if reloadToken[tool] ~= token or tool.Parent ~= shooter.Character then
+			return
+		end
+		tool:SetAttribute("Ammo", stats.magazine)
+		tool:SetAttribute("Reloading", false)
+	end)
+end
+
+-- The client sends an aim direction to shoot, or the string "reload"
+local function onFire(shooter: Player, direction: unknown)
+	if not RateLimit.allow(shooter, "WeaponFire", 8) then
 		return
 	end
 	local character = shooter.Character
@@ -192,76 +299,115 @@ local function onFire(shooter: Player, direction: unknown)
 	if not head or not head:IsA("BasePart") or not humanoid or humanoid.Health <= 0 or not tool or not tool:GetAttribute("WeaponTool") then
 		return
 	end
-	if shooter:GetAttribute("Downed") or shooter:GetAttribute("Cuffed") then
+	local item = itemOf(tool)
+	local stats = item and item.stats
+	if not item or not stats or not canShoot(shooter) then
+		return
+	end
+	if direction == "reload" then
+		startReload(shooter, tool, item)
+		return
+	end
+	if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.5 or direction.Magnitude ~= direction.Magnitude then
+		return
+	end
+	local ammo = tool:GetAttribute("Ammo")
+	if tool:GetAttribute("Reloading") or typeof(ammo) ~= "number" or ammo <= 0 then
 		return
 	end
 	local t = os.clock()
-	if (lastShot[shooter] or 0) > t - FIRE_DELAY then
+	if (lastShot[shooter] or 0) > t - stats.fireDelay * FIRE_SLACK then
 		return
 	end
 	lastShot[shooter] = t
+	tool:SetAttribute("Ammo", ammo - 1)
+	muzzleFlash(tool)
 
+	local muzzle = tool:FindFirstChild("Muzzle")
 	local origin = head.Position
+	local from = if muzzle and muzzle:IsA("BasePart") and (muzzle.Position - origin).Magnitude < 8 then muzzle.Position else origin
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character :: Instance }
-	local result = workspace:Raycast(origin, direction.Unit * RANGE, params)
-	local hitPoint = if result then result.Position else origin + direction.Unit * RANGE
-	tracer(origin, hitPoint)
-	if not result then
+
+	local aim = direction.Unit
+	local damageBy: { [Player]: number } = {}
+	for _ = 1, stats.pellets do
+		local dir = pelletDirection(aim, stats.spread)
+		local result = workspace:Raycast(origin, dir * stats.range, params)
+		tracer(from, if result then result.Position else origin + dir * stats.range)
+		if result then
+			local model = result.Instance:FindFirstAncestorOfClass("Model")
+			local victim = model and Players:GetPlayerFromCharacter(model)
+			if victim and victim ~= shooter and not shieldBlocks(victim, dir) then
+				local amount = if result.Instance.Name == "Head" then stats.damage * HEADSHOT else stats.damage
+				damageBy[victim] = (damageBy[victim] or 0) + amount
+			end
+		end
+	end
+	for victim, amount in damageBy do
+		WeaponService.damage(victim, amount, shooter)
+	end
+end
+
+-- Officers get their bought long guns back every spawn. Civilians never keep guns past death or arrest.
+function WeaponService.giveOwnedGuns(player: Player)
+	local profile = DataService.get(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not profile or not backpack or not isLaw(player) or CustodyState.isJailed(player) then
 		return
 	end
-	local model = result.Instance:FindFirstAncestorOfClass("Model")
-	local victim = model and Players:GetPlayerFromCharacter(model)
-	if victim and victim ~= shooter then
-		local amount = if result.Instance.Name == "Head" then DAMAGE * 1.5 else DAMAGE
-		WeaponService.damage(victim, amount, shooter)
+	for _, item in StoreItems.list do
+		if item.kind == "gun" and item.buy == "once" and profile.gear[item.id] == true then
+			local held = false
+			local containers: { Instance } = { backpack }
+			if player.Character then
+				table.insert(containers, player.Character)
+			end
+			for _, container in containers do
+				for _, child in container:GetChildren() do
+					held = held or child:GetAttribute("ItemId") == item.id
+				end
+			end
+			local tool = if held then nil else WeaponService.makeTool(item.id)
+			if tool then
+				tool.Parent = backpack
+			end
+		end
 	end
 end
 
 function WeaponService.start()
 	weaponFire.OnServerEvent:Connect(onFire)
 
+	-- Police are issued the pistol with every loadout (TeamService hands kits out on spawn)
 	local loadouts = ServerStorage:WaitForChild("Loadouts")
 	for _, config in TeamConfig.list do
 		if config.isLaw then
 			local kit = loadouts:FindFirstChild(config.id)
 			if kit and not kit:FindFirstChild("Pistol") then
-				makePistol().Parent = kit
+				local pistol = WeaponService.makeTool("pistol")
+				if pistol then
+					pistol.Parent = kit
+				end
 			end
 		end
-	end
-
-	for _, counter in CollectionService:GetTagged("GunStore") do
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = `Buy pistol (${GUN_PRICE})`
-		prompt.ObjectText = "Carolina Arms"
-		prompt.KeyboardKeyCode = Enum.KeyCode.F
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = counter
-		prompt.Triggered:Connect(function(player)
-			if teamIdOf(player) ~= "Civilian" then
-				return
-			end
-			local backpack = player:FindFirstChildOfClass("Backpack")
-			if not backpack or backpack:FindFirstChild("Pistol") or (player.Character and player.Character:FindFirstChild("Pistol")) then
-				notify:FireClient(player, "You already have one.")
-				return
-			end
-			if DataService.takeCash(player, GUN_PRICE, "purchase") then
-				makePistol().Parent = backpack
-				notify:FireClient(player, "Bought a pistol. You lose it if you die or get arrested.")
-			else
-				notify:FireClient(player, `You need ${GUN_PRICE}.`)
-			end
-		end)
 	end
 
 	local function onPlayerAdded(player: Player)
 		player.CharacterAdded:Connect(function()
 			player:SetAttribute("Downed", nil)
+			-- The kit lands in the backpack on the same event; wait a beat so we don't race it
+			task.delay(0.5, function()
+				if player.Parent == Players then
+					WeaponService.giveOwnedGuns(player)
+				end
+			end)
 		end)
 	end
+	DataService.onLoaded(function(player)
+		WeaponService.giveOwnedGuns(player)
+	end)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, p in Players:GetPlayers() do
 		onPlayerAdded(p)
