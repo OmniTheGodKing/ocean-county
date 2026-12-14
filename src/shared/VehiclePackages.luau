@@ -55,7 +55,7 @@ local BASE_SHAPES: { [string]: Shape } = {
 	suv = { L = 14, W = 6.8, bodyH = 3, cabH = 2.4, cabL = 9, cabZ = 1.5, wheelR = 1.6 },
 	pickup = { L = 15, W = 6.8, bodyH = 2.8, cabH = 2.4, cabL = 5, cabZ = -1.5, wheelR = 1.6 },
 	sports = { L = 12.5, W = 6.4, bodyH = 1.7, cabH = 1.4, cabL = 5, cabZ = 0.8, wheelR = 1.3 },
-	box = { L = 20, W = 7.4, bodyH = 3, cabH = 2.6, cabL = 4.5, cabZ = -6.5, wheelR = 1.7, box = 8 },
+	box = { L = 20, W = 7.4, bodyH = 3, cabH = 2.6, cabL = 4.5, cabZ = -6.5, wheelR = 1.7, box = 5.6 },
 	engine = { L = 24, W = 7.6, bodyH = 4, cabH = 3, cabL = 6, cabZ = -8, wheelR = 1.8, box = 5 },
 	bus = { L = 30, W = 8, bodyH = 3, cabH = 5, cabL = 29, cabZ = 0, wheelR = 1.8 },
 }

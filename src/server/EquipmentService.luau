@@ -729,13 +729,18 @@ function EquipmentService.start()
 		end
 	end)
 
-	-- Every officer is issued a flashlight; radar guns go to police only (taser, baton, cuffs come from other services)
+	-- Police, fire and EMS are issued a flashlight; radar guns go to police only (taser, baton, cuffs come from other services)
 	local loadouts = ServerStorage:WaitForChild("Loadouts")
 	for _, config in TeamConfig.list do
-		if config.isLaw then
+		if config.id ~= "Civilian" then
 			local kit = loadouts:FindFirstChild(config.id)
+			if not kit and not config.isLaw then
+				kit = Instance.new("Folder")
+				kit.Name = config.id
+				kit.Parent = loadouts
+			end
 			if kit then
-				for _, id in { "flashlight", "radar" } do
+				for _, id in if config.isLaw then { "flashlight", "radar" } else { "flashlight" } do
 					local tool = if not kit:FindFirstChild(StoreItems.byId[id].name) then EquipmentService.makeTool(id) else nil
 					if tool then
 						tool.Parent = kit

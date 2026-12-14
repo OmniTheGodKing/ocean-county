@@ -86,10 +86,10 @@ Run each in Studio with API Services on. Two-player items use Test > Clients and
 | R74 | Radio voice with two voice-enabled accounts, each channel, and proximity | You only hear your channel; leaving it cuts you off; nothing leaks to civilians | owed, **must pass before any publish** |
 | R75 | Two players: cuff, escort, arrest anywhere, taser, baton, surrender | Grounds and pay rules hold; the taser drops and then releases the target | owed. Surrender pose looks right solo |
 | R76 | Jail: spawn in a new cell, serve time, release | Lands inside a Detention Center cell and gets out at the front lot | owed |
-| R77 | Dealer: browse, packages, lights, spawn for each agency | Package and lights match the menu; paid ones need buying | part 2026-12-14: GPD menu, Regular sedan and Ghost SUV spawn and drive |
+| R77 | Dealer: browse, packages, lights, spawn for each agency | Package and lights match the menu; paid ones need buying | part 2026-12-14: GPD menu, Regular sedan, Unmarked and Ghost SUV spawn and drive. One vehicle spawned for each of OCSO, CSHP, OCFD and OCEMS |
 | R78 | Store and armory for each team | Wrong team refused, money taken once, closes when you walk away | part 2026-12-14: GPD armory, purchase and refusals pass |
-| R79 | Fire, aim and reload each gun; place cones, flares and markers; spike strip a moving car; radar | Damage decided by the server; flat tires slow and pull the car | owed. Grips look right for 6 tools |
-| R80 | Locker: buy and wear outfits on each team, die, switch team | Clothes come back after respawn and come off when you change team | part 2026-12-14: all 11 GPD outfits sit right on one avatar. Saving, respawn and other teams owed |
+| R79 | Fire, aim and reload each gun; place cones, flares and markers; spike strip a moving car; radar | Damage decided by the server; flat tires slow and pull the car | part 2026-12-14: pistol fires and reloads, spike strip places and flattens an SUV (98 to 38 studs a second, pulls to one side), grips right on 6 tools. Other guns, cones, flares, markers and radar owed |
+| R80 | Locker: buy and wear outfits on each team, die, switch team | Clothes come back after respawn and come off when you change team | part 2026-12-14: all 11 GPD outfits sit right on one avatar. All 66 outfits build without errors. Saving and respawn owed |
 | R81 | Doors as officer, civilian and prisoner | Right people get in, anyone can leave, cells need a prompt | part 2026-12-14: 7 GPD cases pass. Cell prompt owed |
 | R82 | Walk every room in the six buildings | No blocked doors, gaps or dark rooms | part 2026-12-14: rooms seen in all six. Full walk owed |
 | R83 | Get in a car from each side | You get the closest free seat | part 2026-12-14: driver's door passes |

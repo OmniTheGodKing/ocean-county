@@ -18,11 +18,14 @@ All 8 systems from `Feature Spec v1.txt` are in the game, and six buildings have
 Radio took N, booking zones are gone, furniture is stand-in parts until the detailed props are uploaded, doors open by proximity.
 
 ### Really tested in Studio, one player
-Joining GPD, a 911 call arriving, the MDT, buying and refusing items, how every tool sits in the hand, GPD outfits on a body, the dealer, spawning a sedan and an SUV, driving at top speed with a hard turn (held 60 fps on this PC), police doors (7 cases), and a walk through rooms in all six buildings.
+Joining every agency and spawning a vehicle for each, firing and reloading the pistol, a spike strip flattening a car, a 911 call arriving, the MDT, buying and refusing items, how every tool sits in the hand, GPD outfits on a body, the dealer, spawning a sedan and an SUV, driving at top speed with a hard turn (held 60 fps on this PC), police doors (7 cases), and a walk through rooms in all six buildings.
+
+### Bug worth knowing about
+Several scripts remembered objects in weak tables, and Roblox was dropping those entries while the objects were still in the game. One click could send two shots, and doors and streetlights could lose their saved state. All of them now use `Shared/InstanceMap`, and there's a rule for it in `CLAUDE.md`.
 
 ### Still broken, half done or not tested
 - **Two-player things, none tested:** voice, cuffing, tasing, arrest, jail cells, slowing someone with a taser, sharing a call. Voice has to pass a Team Test before any publish.
-- Not tried: firing and reloading, placing cones, spike strips and flat tires, radar, cell door prompt, other agencies' outfits and vehicles, phone screen sizes.
+- Not tried: guns other than the pistol, cones and flares, radar, the cell door prompt, outfits saving after a respawn, phone screen sizes.
 - **Cars are still code-built stand-ins.** They sit better now, but they aren't the look you want. Two detailed models (Danton Striker sedan, Forge Medix ambulance) were started and paused to save usage.
 - **Furniture is stand-in quality.** The approved front desk is still the target.
 - GPD's outside badge is still the old star. Your city shield isn't on the building yet.
