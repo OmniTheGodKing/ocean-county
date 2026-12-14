@@ -41,6 +41,12 @@ export type Incident = {
 	generatorId: string?, -- set when the event director (or a generator) produced it
 	origin: Origin, -- report (player 911/panic), automated, officer (self-started), service (service request)
 	sceneId: string?, -- shared scene this incident belongs to (composite events like a collision)
+	-- What the MDT shows (derived from the category when the caller doesn't give them)
+	title: string, -- short call type, e.g. "Vault Alarm"
+	info: string, -- flavor text shown to attached units
+	initiator: string, -- who reported it, e.g. "Alarm Company"
+	maxUnits: number, -- 6 by default. Panic calls are never full (see isFull)
+	requested: { [string]: boolean }, -- services already requested from this call (Request Units), server only
 	-- Investigation state (EvidenceService). SERVER ONLY: never put these in a view or an attribute.
 	suspects: { [number]: boolean }, -- userIds that collected evidence points at
 	evidenceBy: { [number]: boolean }, -- law userIds who collected evidence for this incident
@@ -60,7 +66,46 @@ export type CreateArgs = {
 	generatorId: string?,
 	origin: Origin?, -- derived from source/category when omitted
 	sceneId: string?,
+	title: string?,
+	info: string?,
+	initiator: string?,
+	maxUnits: number?,
 }
+
+-- Flavor per category: every category in use. title is the call type, initiator who reported it, info what the
+-- attached unit reads. A category not listed here gets a generic "Call for Service".
+type Flavor = { title: string, initiator: string?, info: string }
+local FLAVOR: { [string]: Flavor } = {
+	["911"] = { title = "911 Call", info = "A caller reported an emergency. Check the details and respond." },
+	alarm = { title = "Alarm Triggered", initiator = "Alarm Company", info = "An automatic alarm has been triggered. Investigate the cause and approach with caution!" },
+	robbery = { title = "Robbery Alarm", initiator = "Alarm Company", info = "A silent alarm was tripped during a possible robbery. Approach with caution and look for anyone leaving the scene." },
+	room_breach = { title = "Room Breach Detected", initiator = "Alarm Company", info = "Sensors show someone got into a secured room. Approach with caution!" },
+	assault = { title = "Assault", info = "Someone reported a fight or an attack. Check on the people involved and keep the scene safe." },
+	panic = { title = "Officer Needs Assistance", initiator = "Officer", info = "An officer pressed their panic button. Get there fast. Every unit is welcome on this call." },
+	collision = { title = "Traffic Collision", initiator = "Passing motorist", info = "Vehicles have collided. Check for injuries, block traffic and clear the road." },
+	fire = { title = "Fire", initiator = "Passerby", info = "Smoke and flames reported. Keep clear of the fire and look for anyone trapped." },
+	medical = { title = "Medical Emergency", initiator = "Bystander", info = "Someone needs medical help. Assess and treat the patient, then transport if needed." },
+	person_down = { title = "Person Down", initiator = "Bystander", info = "Someone has collapsed or been hurt. Check on them and call for medical help." },
+	repair = { title = "Vehicle Repair", info = "A driver needs their vehicle repaired." },
+	tow = { title = "Tow Request", info = "A vehicle needs a tow." },
+	pursuit = { title = "Pursuit", initiator = "Officer", info = "A unit is in pursuit. Listen to the radio and set up to help." },
+	traffic_stop = { title = "Traffic Stop", initiator = "Officer", info = "A unit has stopped a vehicle." },
+	power_outage = { title = "Power Outage", initiator = "Grid monitor", info = "A district lost power. Find the faults and repair them." },
+	pothole = { title = "Pothole", initiator = "Road inspection", info = "A pothole is damaging the road. Patch it." },
+	streetlight = { title = "Streetlight Out", initiator = "Streetlight monitor", info = "A streetlight has gone dark. Replace the lamp." },
+	road_debris = { title = "Road Debris", initiator = "Road monitor", info = "Debris is blocking the road. Clear it before someone crashes." },
+	road_snow = { title = "Snow on Road", initiator = "Road monitor", info = "Snow is piling up on the road. Plow it." },
+	routine_noise = { title = "Noise Complaint", initiator = "Neighbor", info = "Neighbors report loud noise. Ask them to keep it down." },
+	routine_suspicious = { title = "Suspicious Person", initiator = "Passerby", info = "Someone is acting oddly. Check it out, but standing around isn't a crime." },
+	routine_welfare = { title = "Welfare Check", initiator = "Family member", info = "A family member is worried about someone. Make sure they are alright." },
+	routine_parking = { title = "Parking Complaint", initiator = "Resident", info = "A car is parked where it shouldn't be. Check it and ticket it if needed." },
+	routine_collision = { title = "Minor Collision", initiator = "Driver", info = "A fender bender with no injuries reported. Help them exchange information." },
+	routine_alarm = { title = "Alarm Triggered", initiator = "Alarm company", info = "An automatic alarm has gone off. Investigate the cause and approach with caution!" },
+	linked = { title = "Units Requested", initiator = "Responding unit", info = "A responding unit asked for help at this scene. Check in with them on arrival." },
+}
+local GENERIC: Flavor = { title = "Call for Service", info = "Check the call, respond and report back." }
+
+local DEFAULT_MAX_UNITS = 6
 
 local OFFICER_CATEGORIES: { [string]: boolean } = { traffic_stop = true, pursuit = true }
 
@@ -128,10 +173,20 @@ function IncidentService.create(args: CreateArgs): Incident
 		generatorId = args.generatorId,
 		origin = args.origin or deriveOrigin(args),
 		sceneId = args.sceneId,
+		title = "",
+		info = "",
+		initiator = "",
+		maxUnits = math.max(1, math.floor(args.maxUnits or DEFAULT_MAX_UNITS)),
+		requested = {},
 		suspects = {},
 		evidenceBy = {},
 		linkSeen = {},
 	}
+	local flavor = FLAVOR[args.category] or GENERIC
+	incident.title = args.title or flavor.title
+	-- A player's 911 text is already filtered by DispatchService; it is the information for that call
+	incident.info = args.info or (if args.category == "911" then args.text else flavor.info)
+	incident.initiator = args.initiator or flavor.initiator or incident.caller
 	nextId += 1
 	table.insert(incidents, 1, incident)
 	byId[incident.id] = incident
@@ -166,9 +221,25 @@ function IncidentService.assignedTo(player: Player): Incident?
 	return nil
 end
 
+function IncidentService.unitCount(incident: Incident): number
+	local count = 0
+	for _ in incident.units do
+		count += 1
+	end
+	return count
+end
+
+-- Full calls can't be joined. Panic calls are never full: every unit may answer an officer in trouble.
+function IncidentService.isFull(incident: Incident): boolean
+	return incident.category ~= "panic" and IncidentService.unitCount(incident) >= incident.maxUnits
+end
+
 function IncidentService.assign(player: Player, id: number): boolean
 	local incident = byId[id]
 	if not incident or incident.status == "resolved" or incident.status == "cancelled" then
+		return false
+	end
+	if incident.units[player] == nil and IncidentService.isFull(incident) then
 		return false
 	end
 	-- One incident at a time

@@ -39,8 +39,8 @@ local common: { Question } = {
 
 local law: { Question } = {
 	{ text = "Which key opens the MDT for plate and name lookups?", choices = { "J", "C", "R", "H" }, answer = 1 },
-	{ text = "A suspect must be ___ before you can book them.", choices = { "Tased", "Cuffed", "Wanted", "In a car" }, answer = 2 },
-	{ text = "Where do you book a suspect?", choices = { "Anywhere", "A booking area", "The bank", "The hospital" }, answer = 2 },
+	{ text = "A suspect must be ___ before you can arrest them.", choices = { "Tased", "Cuffed", "Wanted", "In a car" }, answer = 2 },
+	{ text = "What do you need before you can arrest a cuffed suspect?", choices = { "Nothing", "Real grounds and charges", "A supervisor's signature", "A second officer" }, answer = 2 },
 	{ text = "Can you cuff another officer?", choices = { "Yes", "Only sergeants can", "No", "Only at night" }, answer = 3 },
 	{ text = "Which key writes a ticket for the person next to you?", choices = { "T", "F", "L", "M" }, answer = 1 },
 	{ text = "The panic button (P) is for...", choices = { "Officer needs help now", "Ending your shift", "Calling a tow", "Opening the MDT" }, answer = 1 },

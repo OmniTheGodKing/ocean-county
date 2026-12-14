@@ -1,6 +1,8 @@
 --!strict
--- 911 (N) for everyone. For police / fire / EMS: the calls board (C) with a waypoint
--- to the call you're responding to. For police: MDT (J) and the panic button (P).
+-- 911 (;) for everyone. For fire / EMS and the jobs that get calls: the calls board (C) with a waypoint
+-- to the call you're on. Police use the MDT (MDTController, J or C) instead; here they keep the panic button (P).
+-- Also owns the ActionBar other scripts dock their buttons into (keep the name and path: PlayerGui.Dispatch.ActionBar),
+-- and shows the instant "NEW 911 CALL" toast.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +16,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local call911 = remotes:WaitForChild("Call911") :: RemoteEvent
 local dispatchAction = remotes:WaitForChild("DispatchAction") :: RemoteEvent
 local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
-local mdtLookup = remotes:WaitForChild("MDTLookup") :: RemoteFunction
+local callToast = remotes:WaitForChild("CallToast") :: RemoteEvent
 local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 
@@ -93,11 +95,18 @@ type CallInfo = {
 	units: { { name: string, status: string } }?,
 	origin: string?,
 	fromPlayer: boolean?,
+	title: string?,
+	attached: boolean?,
+	full: boolean?,
+	unlimited: boolean?,
+	unitCount: number?,
+	maxUnits: number?,
+	approximate: boolean?,
 }
 
 local board, boardList = UI.panel(gui, "Active Calls", 420)
 local calls: { CallInfo } = {}
-local respondingTo: number? = nil
+local respondingTo: number? = nil -- the call this player is attached to (the server says which)
 
 -- Waypoint marker for the call you're on
 local marker = Instance.new("Part")
@@ -174,20 +183,23 @@ local function refreshBoard()
 		local level = if typeof(c.level) == "number" then `P{c.level} ` else (if c.priority then "[PRIORITY] " else "")
 		local chip = ORIGIN_CHIPS[c.origin or ""]
 		local chipText = if chip then `<font color="{chip.color}"><b>[{chip.text}]</b></font> ` else ""
-		local header = UI.label(boardList, `{chipText}{level}{c.ref or ("#" .. tostring(c.id))} {string.upper(c.kind)}  ·  {age}m ago  ·  from {c.caller}`, 12)
+		local count = if c.unlimited then `{c.unitCount or 0} units` else `{c.unitCount or 0}/{c.maxUnits or 6} units`
+		local header = UI.label(boardList, `{chipText}{level}{c.ref or ("#" .. tostring(c.id))} {string.upper(c.kind)}  ·  {age}m ago  ·  {count}  ·  from {c.caller}`, 12)
 		header.RichText = true
 		UI.label(boardList, c.text, 15, UI.TEXT)
 		UI.label(boardList, `Responding: {who}`, 12)
 		local mine = respondingTo == c.id
-		UI.button(boardList, if mine then "Stop responding" else "Respond (set waypoint)", function()
+		local isFull = c.full == true and not mine
+		UI.button(boardList, if mine then "Detach" elseif isFull then "Call full" else "Respond (set waypoint)", function()
 			if mine then
 				respondingTo = nil
 				dispatchAction:FireServer("unrespond", c.id)
-			else
-				respondingTo = c.id
+			elseif not isFull then
 				dispatchAction:FireServer("respond", c.id)
+			else
+				Toast.show("That call is full.")
 			end
-		end, if mine then UI.DARK else UI.ACCENT)
+		end, if mine then UI.BAD elseif isFull then UI.DARK else UI.ACCENT)
 		if mine then
 			UI.button(boardList, "On scene", function()
 				dispatchAction:FireServer("status", "onscene")
@@ -205,174 +217,14 @@ dispatchUpdate.OnClientEvent:Connect(function(list: unknown)
 		return
 	end
 	calls = list :: { CallInfo }
-	local stillThere = false
+	respondingTo = nil
 	for _, c in calls do
-		if c.id == respondingTo then
-			stillThere = true
+		if c.attached == true then
+			respondingTo = c.id
 		end
-	end
-	if not stillThere then
-		respondingTo = nil
 	end
 	if board.Visible then
 		refreshBoard()
-	end
-end)
-
--- MDT -----------------------------------------------------------------------------
-
-local mdt, mdtList = UI.panel(gui, "MDT", 460)
-local query = UI.textbox(mdtList, "Name or plate (ABC-1234)")
-local results = Instance.new("Frame")
-results.LayoutOrder = 99999
-results.Size = UDim2.new(1, 0, 0, 0)
-results.AutomaticSize = Enum.AutomaticSize.Y
-results.BackgroundTransparency = 1
-results.Parent = mdtList
-local resultsLayout = Instance.new("UIListLayout")
-resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-resultsLayout.Parent = results
-
-local mdtAction = remotes:WaitForChild("MDTAction") :: RemoteFunction
-local drawBolos: ({ [string]: any }?) -> ()
-
-local function callAction(...: any): { [string]: any }?
-	local ok, result = pcall(function(...)
-		return mdtAction:InvokeServer(...)
-	end, ...)
-	if ok and typeof(result) == "table" then
-		return result :: { [string]: any }
-	end
-	return nil
-end
-
-local function runLookup()
-	UI.clear(results)
-	local ok, lines = pcall(function()
-		return mdtLookup:InvokeServer(query.Text)
-	end)
-	if not ok or typeof(lines) ~= "table" then
-		UI.label(results, "MDT offline. Try again.", 14)
-		return
-	end
-	for _, line in lines :: { string } do
-		local color = if string.find(line, "WARRANT") then Color3.fromRGB(255, 110, 100) else UI.TEXT
-		UI.label(results, line, 14, color).Font = Enum.Font.Code
-	end
-	-- A plate result can lead to an impound order (the server checks the grounds and refuses without them)
-	local plateLine = (lines :: { string })[1] or ""
-	if string.sub(plateLine, 1, 6) == "PLATE:" then
-		local plate = string.match(plateLine, "^PLATE:%s*(%S+)")
-		if plate then
-			UI.button(results, "Order impound", function()
-				towRequest:FireServer("impound", plate)
-			end, UI.DARK)
-		end
-	end
-	-- Warrant requests only appear after a granted person lookup (first line is NAME:)
-	local personLines = lines :: { string }
-	if string.sub(personLines[1] or "", 1, 5) == "NAME:" then
-		local lookedUp = query.Text
-		local refBox = UI.textbox(results, "Incident ref (blank = your current call)")
-		UI.button(results, "Request warrant", function()
-			local reply = callAction("requestWarrant", lookedUp, refBox.Text)
-			Toast.show(if reply and typeof(reply.text) == "string" then reply.text else "MDT offline. Try again.")
-		end, UI.BAD)
-	end
-end
-UI.button(mdtList, "Search", runLookup, UI.ACCENT)
--- BOLOs and warrant requests (all validated by the server) --------------------------
-
-
-type BoloView = { id: number, kind: string, text: string, reason: string, issuer: string, minutesLeft: number, canCancel: boolean }
-
-local boloKind = "plate"
-local boloKindButtons: { [string]: TextButton } = {}
-local boloValue = UI.textbox(mdtList, "BOLO: plate (ABC-1234) or description")
-local boloReason = UI.textbox(mdtList, "BOLO reason")
-local showBolos: () -> ()
-
-local function pickBoloKind(kind: string)
-	boloKind = kind
-	for k, b in boloKindButtons do
-		b.BackgroundColor3 = if k == kind then UI.ACCENT else UI.DARK
-	end
-end
-
-function drawBolos(reply: { [string]: any }?)
-	UI.clear(results)
-	if not reply then
-		UI.label(results, "MDT offline. Try again.", 14)
-		return
-	end
-	if typeof(reply.text) == "string" and reply.text ~= "" then
-		UI.label(results, reply.text, 14, UI.TEXT)
-	end
-	local list = reply.bolos
-	if typeof(list) ~= "table" or #(list :: { any }) == 0 then
-		UI.label(results, "No active BOLOs.", 14)
-		return
-	end
-	for _, b in list :: { BoloView } do
-		UI.label(results, `BOLO #{b.id}: {b.text}`, 14, Color3.fromRGB(255, 200, 90)).Font = Enum.Font.Code
-		UI.label(results, `  {b.reason} ({b.issuer}, {b.minutesLeft}m left)`, 13)
-		if b.canCancel then
-			UI.button(results, `Cancel BOLO #{b.id}`, function()
-				drawBolos(callAction("cancelBolo", b.id))
-			end, UI.DARK)
-		end
-	end
-end
-
-function showBolos()
-	drawBolos(callAction("list"))
-end
-
-local function newBolo()
-	drawBolos(callAction("createBolo", boloKind, boloValue.Text, boloReason.Text))
-	boloValue.Text = ""
-	boloReason.Text = ""
-end
-
--- Incident evidence (collected items only) with a BOLO button for any getaway plate
-local evidenceRef = UI.textbox(mdtList, "Incident ref for evidence (blank = your call)")
-
-local function drawEvidence(reply: { [string]: any }?)
-	UI.clear(results)
-	if not reply or typeof(reply.evidence) ~= "table" then
-		UI.label(results, "MDT offline. Try again.", 14)
-		return
-	end
-	for _, line in reply.evidence :: { string } do
-		UI.label(results, line, 14, UI.TEXT).Font = Enum.Font.Code
-	end
-	local ref = reply.ref
-	if typeof(reply.plates) == "table" and typeof(ref) == "string" then
-		for _, plate in reply.plates :: { string } do
-			UI.button(results, `BOLO this plate ({plate})`, function()
-				local result = callAction("boloEvidencePlate", ref)
-				Toast.show(if result and typeof(result.text) == "string" then result.text else "MDT offline. Try again.")
-			end, UI.BAD)
-		end
-	end
-end
-
-UI.button(mdtList, "Incident evidence", function()
-	drawEvidence(callAction("incidentEvidence", evidenceRef.Text))
-end, UI.PANEL)
-UI.button(mdtList, "BOLOs (list)", showBolos, UI.PANEL)
-boloKindButtons.plate = UI.button(mdtList, "New BOLO: vehicle plate", function()
-	pickBoloKind("plate")
-end)
-boloKindButtons.description = UI.button(mdtList, "New BOLO: description", function()
-	pickBoloKind("description")
-end)
-UI.button(mdtList, "Issue BOLO", newBolo, UI.ACCENT)
-pickBoloKind("plate")
-
-query.FocusLost:Connect(function(enter)
-	if enter then
-		runLookup()
 	end
 end)
 
@@ -533,14 +385,11 @@ local function toggle(frame: Frame, onOpen: (() -> ())?)
 	end
 end
 
-local b911 = barButton("911 (N)", UI.BAD, 1, function()
+local b911 = barButton("911 (;)", UI.BAD, 1, function()
 	toggle(callMenu)
 end)
 local bCalls = barButton("Calls (C)", UI.PANEL, 2, function()
 	toggle(board, refreshBoard)
-end)
-local bMdt = barButton("MDT (J)", UI.PANEL, 3, function()
-	toggle(mdt)
 end)
 local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), 4, function()
 	dispatchAction:FireServer("panic")
@@ -553,17 +402,24 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	local key = input.KeyCode
-	if key == Enum.KeyCode.N then
+	if key == Enum.KeyCode.Semicolon then
 		toggle(callMenu)
-	elseif key == Enum.KeyCode.C and isResponder() then
-		toggle(board, refreshBoard)
-	elseif key == Enum.KeyCode.J and isLaw() then
-		toggle(mdt)
+	elseif key == Enum.KeyCode.C and isResponder() and not isLaw() then
+		toggle(board, refreshBoard) -- police: MDTController opens the MDT on C
 	elseif key == Enum.KeyCode.P and isLaw() then
 		dispatchAction:FireServer("panic")
 		Toast.show("Panic button pressed. Units notified.")
 	end
 end)
+
+-- Instant toast when a call comes in for your team (the server words it; police are pointed at the MDT)
+callToast.OnClientEvent:Connect(function(text: unknown)
+	if typeof(text) == "string" then
+		Toast.show(text, 7)
+	end
+end)
+
+local onSceneSent: { [number]: boolean } = {}
 
 -- Keep buttons and the waypoint current
 task.spawn(function()
@@ -571,14 +427,13 @@ task.spawn(function()
 		local alive = player.Character ~= nil
 		local jailed = player:GetAttribute("InCustody") == true
 		b911.Visible = alive and not jailed
-		bCalls.Visible = alive and isResponder()
-		bMdt.Visible = alive and isLaw()
+		bCalls.Visible = alive and isResponder() and not isLaw()
 		bPanic.Visible = alive and isLaw()
 		menuButton.Visible = alive and UI.isCompact()
 
 		local target: CallInfo? = nil
 		for _, c in calls do
-			if c.id == respondingTo then
+			if c.attached == true then
 				target = c
 			end
 		end
@@ -588,10 +443,10 @@ task.spawn(function()
 			local distance = math.floor((target.position - root.Position).Magnitude)
 			markerText.Text = `#{target.id}  {distance} studs`
 			marker.Parent = workspace
-			if distance < 30 then
+			if distance < 30 and not onSceneSent[target.id] then
+				onSceneSent[target.id] = true
 				Toast.show("You're on scene.")
 				dispatchAction:FireServer("status", "onscene")
-				respondingTo = nil
 			end
 		else
 			marker.Parent = nil

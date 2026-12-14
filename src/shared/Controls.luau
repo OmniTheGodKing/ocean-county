@@ -50,12 +50,14 @@ local list: { Control } = {
 	{ key = "J", action = "MDT (records, dispatch, map, BOLOs, units)", who = { "law" } },
 	{ key = "K", action = "Start a traffic stop", who = { "law" } },
 	{ key = "P", action = "Panic button", who = { "law" } },
+	{ key = "Click", action = "Taser and baton", who = { "law" }, note = "Taser: 18 studs, 2 shots, then 12 seconds to reload. Baton: up close, a short stun." },
 	{ key = "T", action = "Write a ticket", who = { "law" } },
 	{ key = "Y", action = "Tag a car you're chasing", who = { "law" }, note = "From the driver seat of a patrol car." },
 
 	-- Police and Fire/EMS
-	{ key = "C", action = "Calls board", who = { "law", "fireems", "job:Tow", "job:Mechanic", "job:PublicWorks" }, note = "Respond to a call to get a waypoint." },
-	{ key = "R", action = "Radio", who = { "law", "fireems" } },
+	{ key = "C", action = "Open calls", who = { "law" }, note = "Opens the MDT on its dispatch list. Attach to a call for the details and a waypoint." },
+	{ key = "C", action = "Calls board", who = { "fireems", "job:Tow", "job:Mechanic", "job:PublicWorks" }, note = "Respond to a call to get a waypoint." },
+	{ key = "R", action = "Radio panel", who = { "law", "fireems", "job:PublicWorks" }, note = "Pick a channel first. Send Location, VC Radio, Deafen and Panic live here too." },
 	{ key = "U", action = "Body cam on / off", who = { "law", "fireems" } },
 	{ key = "L", action = "Emergency lights: Off, Rear only, All", who = { "agencydriver" } },
 	{ key = "H", action = "Siren (turns all lights on)", who = { "agencydriver" } },

@@ -1,5 +1,5 @@
 --!strict
--- Taser (click with it out) and tickets (T near someone).
+-- Tickets (T near someone). The taser and baton live in LessLethal.client.
 -- No overhead WANTED tags: officers learn about suspects through dispatch, plates and the MDT (addendum 6).
 
 local Players = game:GetService("Players")
@@ -65,37 +65,6 @@ local function nearest(range: number): Player?
 		end
 	end
 	return best
-end
-
--- Taser ---------------------------------------------------------------------------
-
-local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-local function hookTool(tool: Instance)
-	if tool:IsA("Tool") and tool:GetAttribute("TaserTool") and not hooked[tool] then
-		hooked[tool] = true
-		tool.Activated:Connect(function()
-			local target = playerUnderMouse(40)
-			if target then
-				crimeAction:FireServer("tase", target)
-			else
-				Toast.show("Aim at someone.")
-			end
-		end)
-	end
-end
-local function watch(container: Instance)
-	for _, c in container:GetChildren() do
-		hookTool(c)
-	end
-	container.ChildAdded:Connect(hookTool)
-end
-player.CharacterAdded:Connect(function(character)
-	watch(character)
-	watch(player:WaitForChild("Backpack"))
-end)
-if player.Character then
-	watch(player.Character)
-	watch(player:WaitForChild("Backpack"))
 end
 
 -- Tickets -------------------------------------------------------------------------

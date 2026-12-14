@@ -1,5 +1,5 @@
 --!strict
--- Officer side: "Book" button in a booking zone, then a charge menu.
+-- Officer side: Arrest button (B) for the person you hold or the nearest cuffed one, then a charge menu.
 -- Inmate side: countdown timer while jailed.
 
 local Players = game:GetService("Players")
@@ -31,7 +31,13 @@ local myJail: { untilTime: number, reason: string }? = nil
 	end
 end)
 
-local BOOKING_RANGE = 12
+local ARREST_RANGE = 18 -- nearest cuffed person when nobody is held (server allows 20)
+
+-- Who I am holding right now (the server tells only me, via EscortUpdate)
+local heldSuspect: Player? = nil
+;(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("EscortUpdate") :: RemoteEvent).OnClientEvent:Connect(function(state: unknown, who: unknown)
+	heldSuspect = if state == true and typeof(who) == "Instance" and who:IsA("Player") then who else nil
+end)
 
 local DARK = Color3.fromRGB(18, 22, 30)
 local PANEL = Color3.fromRGB(30, 36, 48)
@@ -89,6 +95,7 @@ bookButton.TextSize = 16
 bookButton.Visible = false
 bookButton.Parent = gui
 corner(bookButton, 8)
+UI.dockInBar(bookButton, 29) -- phones: joins the Menu grid (no B key)
 
 -- Charge menu -------------------------------------------------------------
 
@@ -150,7 +157,7 @@ local function refreshTotal()
 	end
 end
 
--- The charges scroll, so a long list still leaves room for the title and the Book / Cancel row
+-- The charges scroll, so a long list still leaves room for the title and the Arrest / Cancel row
 local chargeScroll = Instance.new("ScrollingFrame")
 chargeScroll.LayoutOrder = 11
 chargeScroll.Size = UDim2.new(1, 0, 0, 200)
@@ -217,7 +224,7 @@ local function actionButton(text: string, color: Color3, x: number): TextButton
 	return b
 end
 local cancelButton = actionButton("Cancel", DARK, 0)
-local confirmButton = actionButton("Book", ACCENT, 0.5)
+local confirmButton = actionButton("Arrest", ACCENT, 0.5)
 
 -- Logic -------------------------------------------------------------------
 
@@ -236,30 +243,16 @@ local function rootOf(p: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
-local function inBookingZone(position: Vector3): boolean
-	local jail = workspace:FindFirstChild("Jail")
-	if not jail then
-		return false
+local function arrestTarget(): Player?
+	if heldSuspect and heldSuspect.Parent and heldSuspect:GetAttribute("Cuffed") then
+		return heldSuspect
 	end
-	for _, zone in jail:GetDescendants() do
-		if zone.Name == "BookingZone" and zone:IsA("BasePart") then
-			local p = zone.CFrame:PointToObjectSpace(position)
-			local half = zone.Size / 2
-			if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-local function nearestCuffedSuspect(): Player?
 	local root = rootOf(player)
-	if not root or not inBookingZone(root.Position) then
+	if not root then
 		return nil
 	end
 	local best: Player? = nil
-	local bestDistance = BOOKING_RANGE
+	local bestDistance = ARREST_RANGE
 	for _, other in Players:GetPlayers() do
 		if other ~= player and other:GetAttribute("Cuffed") then
 			local otherRoot = rootOf(other)
@@ -281,7 +274,7 @@ local function openMenu()
 	end
 	table.clear(selected)
 	refreshTotal()
-	menuTitle.Text = `Book {suspect.DisplayName}`
+	menuTitle.Text = `Arrest {suspect.DisplayName}`
 	menu.Visible = true
 	bookButton.Visible = false
 end
@@ -305,7 +298,7 @@ confirmButton.Activated:Connect(function()
 		Toast.show("Pick at least one charge.")
 		return
 	end
-	jailAction:FireServer("book", suspect, ids)
+	jailAction:FireServer("arrest", suspect, ids)
 	closeMenu()
 end)
 
@@ -324,9 +317,9 @@ task.spawn(function()
 	while true do
 		-- Book button
 		if isLaw() and not menu.Visible then
-			suspect = nearestCuffedSuspect()
+			suspect = arrestTarget()
 			if suspect then
-				bookButton.Text = `Book {suspect.DisplayName} (B)`
+				bookButton.Text = `Arrest {suspect.DisplayName} (B)`
 			end
 			bookButton.Visible = suspect ~= nil
 		elseif not menu.Visible then

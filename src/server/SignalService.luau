@@ -16,6 +16,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PowerService = require(script.Parent.PowerService)
+local Districts = require(ReplicatedStorage.Shared.Districts)
+local Places = require(ReplicatedStorage.Shared.Places)
 local Traffic = require(ReplicatedStorage.Shared.Traffic)
 
 type Head = { part: BasePart, axis: string, lit: string }
@@ -35,6 +37,7 @@ type Intersection = {
 local SignalService = {}
 
 local intersections: { [string]: Intersection } = {}
+local announced: { [string]: boolean } = {} -- district id -> a signal outage was already put on the radio
 local order: { string } = {}
 
 local ON: { [string]: Color3 } = {
@@ -90,12 +93,33 @@ local function setState(inter: Intersection, axis: string, state: string, at: nu
 	inter.redSince[axis] = if state == "red" then at else nil :: any
 end
 
+local function districtKey(inter: Intersection): (string, string)
+	local district = Districts.districtAt(inter.center)
+	return if district then district.id else "county", if district then district.name else "Ocean County"
+end
+
+-- One radio line per outage (not per intersection). RadioService is required when needed so load order can't loop.
+local function announceOutage(inter: Intersection)
+	local key, name = districtKey(inter)
+	if announced[key] then
+		return
+	end
+	announced[key] = true
+	local ok, RadioService = pcall(function()
+		return require(script.Parent.RadioService)
+	end)
+	if ok then
+		RadioService.broadcast("Primary", `Requesting Public Works units for a traffic light outage on {Places.streetLabel(inter.center)} in {name}.`, nil)
+	end
+end
+
 local function update(inter: Intersection, dt: number, at: number)
 	local out = PowerService.isOutAt(inter.center)
 	if out then
 		-- Flashing red, controller stopped
 		if not inter.out then
 			inter.out = true
+			announceOutage(inter)
 		end
 		local on = (at % Traffic.SIGNAL_FLASH_PERIOD) < Traffic.SIGNAL_FLASH_PERIOD / 2
 		inter.flashOn = on
@@ -109,6 +133,18 @@ local function update(inter: Intersection, dt: number, at: number)
 	if inter.out then
 		inter.out = false
 		inter.clock = inter.offset -- power restored: fresh cycle
+		-- The next outage in this district may be announced again once every signal there is back
+		local key = districtKey(inter)
+		local stillOut = false
+		for _, other in intersections do
+			if other.out and (districtKey(other)) == key then
+				stillOut = true
+				break
+			end
+		end
+		if not stillOut then
+			announced[key] = nil
+		end
 	end
 	inter.clock += dt
 	local ns, ew = stateAt(inter.clock)

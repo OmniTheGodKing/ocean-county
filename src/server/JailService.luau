@@ -1,8 +1,7 @@
 --!strict
--- Booking, sentences, cells and release. Jail time is saved so leaving doesn't dodge it.
+-- Arrest, sentences, cells and release. Jail time is saved so leaving doesn't dodge it. Arrest sends the cuffed suspect straight to a cell from anywhere.
 --
 -- Map setup (Workspace > Jail folder). If it's missing, a placeholder jail gets built.
---   BookingZone  - any number of see-through boxes. Officers book suspects while standing inside one.
 --   CellSpawn    - any number of parts inside the cells. Jailed players get sent to a random one.
 --   ReleasePoint - one part outside the jail where people go when their time is up.
 
@@ -26,7 +25,7 @@ local TrafficService = require(script.Parent.TrafficService)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
-local BOOKING_RANGE = 12 -- studs between officer and suspect when booking
+local BOOKING_RANGE = 20 -- studs between officer and suspect (a back seat is a bit farther)
 local BOOKING_GRANT_SECONDS = 600 -- MDT identity grounds after booking someone
 local ESCAPE_RADIUS = 50 -- farther than this from every cell = escaped, gets sent back
 local PLACEHOLDER_ORIGIN = Vector3.new(0, 0, 160)
@@ -87,14 +86,6 @@ local function buildPlaceholderJail(): Folder
 	local release = block(folder, "ReleasePoint", Vector3.new(6, 1, 6), o + Vector3.new(0, 0.5, -w / 2 - 12), Color3.fromRGB(80, 200, 120))
 	release.CanCollide = true
 
-	-- Booking zone next to the GPD placeholder spawn
-	local gpd = TeamConfig.byId.GPD
-	local booking = block(folder, "BookingZone", Vector3.new(16, 10, 16), gpd.fallbackSpawn + Vector3.new(0, 4.5, 20), Color3.fromRGB(60, 120, 255), 0.85)
-	booking.CanCollide = false
-	booking.CanQuery = false
-	booking.CanTouch = false
-	booking.Material = Enum.Material.ForceField
-
 	folder.Parent = workspace
 	return folder
 end
@@ -113,23 +104,18 @@ local function partsNamed(name: string): { BasePart }
 	return found
 end
 
-local function inBookingZone(position: Vector3): boolean
-	for _, zone in partsNamed("BookingZone") do
-		local p = zone.CFrame:PointToObjectSpace(position)
-		local half = zone.Size / 2
-		if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z then
-			return true
-		end
-	end
-	return false
-end
-
 local rootOf = Util.rootOf
 
 local function sendTo(player: Player, part: BasePart?)
 	local character = player.Character
 	if character and part then
 		character:PivotTo(part.CFrame + Vector3.new(0, 3.5, 0))
+		-- Nothing carried over from wherever they were (no fling on arrival)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
 	end
 end
 
@@ -238,12 +224,8 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	if not officerRoot or not suspectRoot then
 		return
 	end
-	if not inBookingZone(officerRoot.Position) then
-		notify:FireClient(officer, "You need to be in a booking area.")
-		return
-	end
 	if (officerRoot.Position - suspectRoot.Position).Magnitude > BOOKING_RANGE then
-		notify:FireClient(officer, "Bring them closer.")
+		notify:FireClient(officer, "They are too far away.")
 		return
 	end
 	if not h.isCuffed(suspect) then
@@ -253,10 +235,10 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	if jailUntil[suspect] then
 		return
 	end
-	-- Booking is enforcement: it needs grounds now, or grounds at cuff time. Same text whatever the reason.
+	-- Arrest is enforcement: it needs grounds now, or grounds at cuff time. One fixed text whatever the reason.
 	if not Grounds.forDetention(officer, suspect) and not h.cuffedWithGrounds(suspect) then
-		notify:FireClient(officer, "No grounds to book this person.")
-		ModerationService.logInteraction(officer, "Booking refused (no grounds)", suspect)
+		notify:FireClient(officer, "You have no grounds to arrest this person.")
+		ModerationService.logInteraction(officer, "Arrest refused (no grounds)", suspect)
 		return
 	end
 
@@ -307,8 +289,8 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	local paid = ProgressionService.creditArrest(officer, suspect)
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)
-	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.{if paid > 0 then ` +${paid}` else " No arrest pay: same person too soon, or your hourly limit."}`)
-	notify:FireClient(suspect, `Booked by {officer.DisplayName}: {reason}`, 5)
+	notify:FireClient(officer, `Arrested {suspect.DisplayName} for {minutes}.{if paid > 0 then ` +${paid}` else " No arrest pay: same person too soon, or your hourly limit."}`)
+	notify:FireClient(suspect, `Arrested by {officer.DisplayName}: {reason}`, 5)
 	print(`[Jail] {officer.Name} booked {suspect.Name} for {total}s: {reason}`)
 end
 
@@ -316,7 +298,7 @@ local function onJailAction(officer: Player, action: unknown, target: unknown, c
 	if not RateLimit.allow(officer, "JailAction", 2) then
 		return
 	end
-	if action ~= "book" then
+	if action ~= "arrest" and action ~= "book" then
 		return
 	end
 	local team = officer.Team

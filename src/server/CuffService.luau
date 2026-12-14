@@ -1,5 +1,13 @@
 --!strict
--- Handcuffs for police teams: cuff, uncuff, and escort (walk a cuffed player in front of you).
+-- Handcuffs for police teams. Hold E (server-timed) to cuff, the suspect is then held in front of the
+-- officer (escort). Tap E to let go or take hold again. G seats them in a car.
+--
+-- Movement changes (cuffed, surrendering, stunned) all go through setModifier so they can't overwrite
+-- each other's saved walk speed.
+--
+-- Exit paths for a held suspect (all end in stopEscort, which restores parts, collision group,
+-- PlatformStand and network owner): let go, uncuff, seat, jail, suspect dies/respawns/leaves/changes
+-- team, officer dies/respawns/leaves/changes team, and the 1s watchdog if the weld is ever lost.
 
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
@@ -10,46 +18,58 @@ local CustodyState = require(script.Parent.CustodyState)
 local Grounds = require(script.Parent.Grounds)
 local ModerationService = require(script.Parent.ModerationService)
 local Authorization = require(script.Parent.Authorization)
+local RateLimit = require(script.Parent.RateLimit)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local TOOL_NAME = "Handcuffs"
-local CUFF_RANGE = 10 -- studs between officer and suspect
+local CUFF_RANGE = 8 -- studs to start a cuff
+local FINISH_RANGE = 9.5 -- a little slack at the end: the suspect may have shuffled while you held
+local HOLD_SECONDS = 1.2
+local HOLD_SECONDS_SUBDUED = 0.5 -- tased, downed or hands up
+local HOLD_TOLERANCE = 0.08 -- network jitter allowed on the server timer
+local HOLD_MAX = 6 -- an unfinished hold is dropped after this long
+local HANDLING_RANGE = 10 -- let go / take hold / uncuff
 local CUFFED_WALKSPEED = 8
-local ACTION_COOLDOWN = 0.4 -- seconds between actions per officer
 local ESCORT_OFFSET = CFrame.new(0, 0, -3) -- suspect sits 3 studs in front of the officer
 local ESCORT_GROUP = "Escorted"
 
-type SavedPart = { part: BasePart, massless: boolean, group: string }
+type SavedPart = { massless: boolean, group: string }
 
 type CuffState = {
 	officer: Player, -- who cuffed them
-	walkSpeed: number,
-	jumpPower: number,
-	jumpHeight: number,
 	connections: { RBXScriptConnection },
 	tag: BillboardGui?,
 	escortWeld: WeldConstraint?,
 	escortedBy: Player?,
-	savedParts: { SavedPart }?,
-	grounded: boolean, -- server-side only: had real grounds when cuffed (gates the MDT grant and booking)
+	escortConns: { RBXScriptConnection },
+	savedParts: { [BasePart]: SavedPart }?,
+	grounded: boolean, -- server-side only: had real grounds when cuffed (gates the MDT grant and arrest)
 	cuffedAt: number,
 	warnedUngrounded: boolean,
 }
 
+type Modifier = { speed: number?, noJump: boolean }
+type BaseMove = { speed: number, jumpPower: number, jumpHeight: number }
+type Pending = { target: Player, startedAt: number }
+
 local UNCUFF_GRANT_SECONDS = 300
 local UNGROUNDED_WARN_SECONDS = 180 -- held this long without grounds: tell the officer once (no auto-release)
-local WARN_CHECK_SECONDS = 5
 
 local CuffService = {}
 
 -- Set by JailService: called when a cuffed player leaves the game
 CuffService.onLeftWhileCuffed = nil :: ((Player) -> ())?
+-- Set by LessLethalService (it requires this module, so it can't be required back)
+CuffService.subdued = nil :: ((Player) -> boolean)? -- tased or hands up
+CuffService.clearSubdue = nil :: ((Player) -> ())? -- end a tase ragdoll / surrender right now
 
 local states: { [Player]: CuffState } = {}
-local lastAction: { [Player]: number } = {}
+local pending: { [Player]: Pending } = {}
+local modifiers: { [Player]: { [string]: Modifier } } = {}
+local baseMove: { [Player]: BaseMove } = {}
 
 local remotes = ReplicatedStorage.Remotes
 local cuffAction = remotes.CuffAction :: RemoteEvent
@@ -71,6 +91,80 @@ local function getBody(player: Player): (Humanoid?, BasePart?)
 	end
 	return humanoid, root
 end
+
+-- Movement modifiers ------------------------------------------------------
+
+local function refreshMovement(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local mods = modifiers[player]
+	local speed: number? = nil
+	local noJump = false
+	if mods then
+		for _, m in mods do
+			if m.speed and (speed == nil or m.speed < speed) then
+				speed = m.speed
+			end
+			if m.noJump then
+				noJump = true
+			end
+		end
+	end
+	if speed == nil and not noJump then
+		local base = baseMove[player]
+		if base then
+			humanoid.WalkSpeed = base.speed
+			humanoid.JumpPower = base.jumpPower
+			humanoid.JumpHeight = base.jumpHeight
+			baseMove[player] = nil
+		end
+		return
+	end
+	local base = baseMove[player]
+	if not base then
+		base = { speed = humanoid.WalkSpeed, jumpPower = humanoid.JumpPower, jumpHeight = humanoid.JumpHeight }
+		baseMove[player] = base
+	end
+	humanoid.WalkSpeed = speed or base.speed
+	humanoid.JumpPower = if noJump then 0 else base.jumpPower
+	humanoid.JumpHeight = if noJump then 0 else base.jumpHeight
+end
+
+-- speed nil = keep walk speed. Lowest speed wins when several modifiers are active.
+function CuffService.setModifier(player: Player, key: string, speed: number?, noJump: boolean?)
+	local mods = modifiers[player]
+	if not mods then
+		mods = {}
+		modifiers[player] = mods
+	end
+	mods[key] = { speed = speed, noJump = noJump == true }
+	refreshMovement(player)
+end
+
+function CuffService.clearModifier(player: Player, key: string)
+	local mods = modifiers[player]
+	if not mods or not mods[key] then
+		return
+	end
+	mods[key] = nil
+	if next(mods) == nil then
+		modifiers[player] = nil
+	end
+	refreshMovement(player)
+end
+
+local function isSubdued(player: Player): boolean
+	if player:GetAttribute("Downed") == true then
+		return true
+	end
+	local fn = CuffService.subdued
+	return fn ~= nil and fn(player)
+end
+
+-- Escort -------------------------------------------------------------------
 
 local function makeTag(character: Model): BillboardGui?
 	local head = character:FindFirstChild("Head")
@@ -95,35 +189,54 @@ local function makeTag(character: Model): BillboardGui?
 	return tag
 end
 
+-- Single exit for every way a held suspect stops being held. Safe to call twice.
 local function stopEscort(target: Player)
 	local state = states[target]
-	if not state or not state.escortWeld then
+	if not state or not state.escortedBy then
 		return
 	end
-	state.escortWeld:Destroy()
-	state.escortWeld = nil
 	local officer = state.escortedBy
 	state.escortedBy = nil
-	if officer and officer.Parent == Players then
-		escortUpdate:FireClient(officer, false)
+	local weld = state.escortWeld
+	state.escortWeld = nil -- cleared first so the weld's own Destroying watcher ignores this
+	if weld then
+		weld:Destroy()
 	end
+	for _, connection in state.escortConns do
+		connection:Disconnect()
+	end
+	table.clear(state.escortConns)
 
-	if state.savedParts then
-		for _, saved in state.savedParts do
-			if saved.part.Parent then
-				saved.part.Massless = saved.massless
-				saved.part.CollisionGroup = saved.group
+	-- Restore every part. Parts that arrived mid-escort and sit in the escort group go back to Default.
+	local character = target.Character
+	if character then
+		local saved = state.savedParts
+		for _, d in character:GetDescendants() do
+			if d:IsA("BasePart") then
+				local s = if saved then saved[d] else nil
+				if s then
+					d.Massless = s.massless
+					d.CollisionGroup = s.group
+				elseif d.CollisionGroup == ESCORT_GROUP then
+					d.CollisionGroup = "Default"
+				end
 			end
 		end
-		state.savedParts = nil
 	end
+	state.savedParts = nil
 
 	local humanoid, root = getBody(target)
 	if humanoid and root then
-		humanoid.PlatformStand = false
+		-- No inherited speed from the officer: that is what flings people when a weld lets go
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		humanoid.PlatformStand = target:GetAttribute("Downed") == true -- downed people stay down
 		pcall(function()
 			root:SetNetworkOwner(target)
 		end)
+	end
+	if officer.Parent == Players then
+		escortUpdate:FireClient(officer, false, nil)
 	end
 end
 
@@ -132,23 +245,22 @@ local function startEscort(officer: Player, target: Player): string?
 	if not state then
 		return "They need to be cuffed first."
 	end
-	if state.escortWeld then
-		return "Someone is already escorting them."
+	if state.escortedBy then
+		return "Someone is already holding them."
 	end
 	for _, other in states do
 		if other.escortedBy == officer then
-			return "You're already escorting someone."
+			return "You're already holding someone."
 		end
 	end
 
-	local _, officerRoot = getBody(officer)
+	local officerHumanoid, officerRoot = getBody(officer)
 	local humanoid, root = getBody(target)
 	local character = target.Character
-	if not officerRoot or not humanoid or not root or not character then
-		return "Can't escort right now."
+	if not officerHumanoid or not officerRoot or not humanoid or not root or not character then
+		return "Can't do that right now."
 	end
 
-	-- Pull them out of a car seat first (VehicleService skips its exit teleport for escorted players)
 	state.escortedBy = officer -- set before the seat pull so VehicleService sees them as escorted
 	if humanoid.SeatPart then
 		local seatWeld = humanoid.SeatPart:FindFirstChild("SeatWeld")
@@ -158,11 +270,11 @@ local function startEscort(officer: Player, target: Player): string?
 		humanoid.Sit = false
 	end
 
-	-- Make the suspect weightless and non-colliding so they don't drag or fling the officer
-	local saved: { SavedPart } = {}
+	-- Weightless and non-colliding so they can't drag or fling the officer
+	local saved: { [BasePart]: SavedPart } = {}
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
-			table.insert(saved, { part = part, massless = part.Massless, group = part.CollisionGroup })
+			saved[part] = { massless = part.Massless, group = part.CollisionGroup }
 			part.Massless = true
 			part.CollisionGroup = ESCORT_GROUP
 		end
@@ -170,6 +282,8 @@ local function startEscort(officer: Player, target: Player): string?
 	state.savedParts = saved
 
 	humanoid.PlatformStand = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
 	root.CFrame = officerRoot.CFrame * ESCORT_OFFSET
 
 	local weld = Instance.new("WeldConstraint")
@@ -178,9 +292,36 @@ local function startEscort(officer: Player, target: Player): string?
 	weld.Part1 = root
 	weld.Parent = officerRoot
 	state.escortWeld = weld
-	escortUpdate:FireClient(officer, true) -- private: only the escorting officer's client needs it
 
-	-- The officer's client drives the physics, so movement stays smooth
+	-- Safety nets: anything that ends the hold from the officer's side lets the suspect go
+	table.insert(
+		state.escortConns,
+		weld.Destroying:Connect(function()
+			if state.escortWeld == weld then
+				task.defer(stopEscort, target)
+			end
+		end)
+	)
+	table.insert(
+		state.escortConns,
+		officerHumanoid.Died:Connect(function()
+			stopEscort(target)
+		end)
+	)
+	table.insert(
+		state.escortConns,
+		officer:GetPropertyChangedSignal("Team"):Connect(function()
+			stopEscort(target)
+		end)
+	)
+	table.insert(
+		state.escortConns,
+		officer.CharacterRemoving:Connect(function()
+			stopEscort(target)
+		end)
+	)
+
+	escortUpdate:FireClient(officer, true, target) -- private: only the officer's client needs it
 	pcall(function()
 		root:SetNetworkOwner(officer)
 	end)
@@ -200,6 +341,7 @@ local function clearState(target: Player)
 		state.tag:Destroy()
 	end
 	states[target] = nil
+	CuffService.clearModifier(target, "cuff")
 	if target.Parent then
 		-- Grounds stay open for 5 minutes after the cuffs come off (only if the cuffing was grounded)
 		if state.grounded then
@@ -217,19 +359,23 @@ local function cuff(officer: Player, target: Player): string?
 	end
 	local grounded, groundsReason = Grounds.forDetention(officer, target)
 
+	-- Hands down, ragdoll over: they go straight from tased or surrendering to cuffed
+	local clear = CuffService.clearSubdue
+	if clear then
+		clear(target)
+	end
+
 	local state: CuffState = {
 		officer = officer,
-		walkSpeed = humanoid.WalkSpeed,
-		jumpPower = humanoid.JumpPower,
-		jumpHeight = humanoid.JumpHeight,
 		connections = {},
 		tag = makeTag(character),
+		escortConns = {},
 		grounded = grounded,
 		cuffedAt = Util.now(),
 		warnedUngrounded = false,
 	}
 	states[target] = state
-	-- Cuffing itself is free RP. Only the legal side (MDT access, booking) needs grounds, and only the server knows.
+	-- Cuffing itself is free RP. Only the legal side (MDT access, arrest) needs grounds, and only the server knows.
 	if grounded then
 		Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
 	end
@@ -237,9 +383,7 @@ local function cuff(officer: Player, target: Player): string?
 	ModerationService.logInteraction(officer, `Cuffed ({label}: {groundsReason or "none"})`, target)
 
 	humanoid:UnequipTools()
-	humanoid.WalkSpeed = CUFFED_WALKSPEED
-	humanoid.JumpPower = 0
-	humanoid.JumpHeight = 0
+	CuffService.setModifier(target, "cuff", CUFFED_WALKSPEED, true)
 	target:SetAttribute("Cuffed", true)
 
 	-- No pulling out tools while cuffed
@@ -253,7 +397,7 @@ local function cuff(officer: Player, target: Player): string?
 			end
 		end)
 	)
-	-- Dying or respawning clears the cuffs (jail will handle cuff-dodging later)
+	-- Dying, respawning or changing team clears the cuffs (jail handles cuff-dodging by leaving)
 	table.insert(
 		state.connections,
 		humanoid.Died:Connect(function()
@@ -266,30 +410,20 @@ local function cuff(officer: Player, target: Player): string?
 			clearState(target)
 		end)
 	)
-	return nil
+	table.insert(
+		state.connections,
+		target:GetPropertyChangedSignal("Team"):Connect(function()
+			clearState(target)
+		end)
+	)
+
+	-- Straight into the held position
+	return startEscort(officer, target)
 end
 
 local function uncuff(target: Player)
-	local state = states[target]
-	if not state then
-		return
-	end
-	stopEscort(target)
-	local humanoid = getBody(target)
-	if humanoid then
-		humanoid.WalkSpeed = state.walkSpeed
-		humanoid.JumpPower = state.jumpPower
-		humanoid.JumpHeight = state.jumpHeight
-	end
-	clearState(target)
-end
-
--- Officer died, respawned, switched teams or left: drop anyone they were escorting
-local function releaseEscortsBy(officer: Player)
-	for target, state in states do
-		if state.escortedBy == officer then
-			stopEscort(target)
-		end
+	if states[target] then
+		clearState(target)
 	end
 end
 
@@ -299,27 +433,82 @@ local function hasCuffsEquipped(officer: Player): boolean
 	return tool ~= nil and tool.Name == TOOL_NAME
 end
 
+-- Common checks for starting or finishing a cuff. Returns a message for the officer, or nil if ok.
+local function checkCuffable(officer: Player, suspect: Player, range: number): (boolean, string?)
+	if suspect == officer or not isLaw(officer) or not hasCuffsEquipped(officer) then
+		return false, nil
+	end
+	local _, officerRoot = getBody(officer)
+	local _, suspectRoot = getBody(suspect)
+	if not officerRoot or not suspectRoot then
+		return false, nil
+	end
+	if officer:GetAttribute("Cuffed") or CustodyState.isJailed(officer) then
+		return false, nil
+	end
+	if states[suspect] or CustodyState.isJailed(suspect) then
+		return false, nil
+	end
+	if isLaw(suspect) then
+		return false, "You can't cuff other officers."
+	end
+	if (officerRoot.Position - suspectRoot.Position).Magnitude > range then
+		return false, "Get closer."
+	end
+	return true, nil
+end
+
+local function lineOfSight(officer: Player, suspect: Player): boolean
+	local officerCharacter = officer.Character
+	local suspectCharacter = suspect.Character
+	local _, a = getBody(officer)
+	local _, b = getBody(suspect)
+	if not officerCharacter or not suspectCharacter or not a or not b then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { officerCharacter }
+	local result = workspace:Raycast(a.Position, b.Position - a.Position, params)
+	return result == nil or result.Instance:IsDescendantOf(suspectCharacter)
+end
+
+local function requiredHold(target: Player): number
+	return if isSubdued(target) then HOLD_SECONDS_SUBDUED else HOLD_SECONDS
+end
+
 local function onCuffAction(officer: Player, action: unknown, target: unknown)
+	if not RateLimit.allow(officer, "CuffAction", 8) then
+		return
+	end
 	if typeof(action) ~= "string" then
 		return
 	end
-	local now = os.clock()
-	if now - (lastAction[officer] or 0) < ACTION_COOLDOWN then
+
+	if action == "cancel" then
+		pending[officer] = nil
 		return
 	end
-	lastAction[officer] = now
 
-	if not isLaw(officer) or not hasCuffsEquipped(officer) then
+	if not isLaw(officer) then
 		return
 	end
 
 	if action == "release" then
-		releaseEscortsBy(officer)
+		-- Letting go works whatever is in your hands; the suspect stays cuffed and standing
+		for suspect, state in states do
+			if state.escortedBy == officer then
+				stopEscort(suspect)
+			end
+		end
+		return
+	end
+
+	if not hasCuffsEquipped(officer) then
 		return
 	end
 
 	if action == "seat" then
-		-- Put the suspect you're escorting in the back of the nearest car
 		local _, officerRoot = getBody(officer)
 		for suspect, state in states do
 			if state.escortedBy == officer and officerRoot then
@@ -335,7 +524,7 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 				return
 			end
 		end
-		notify:FireClient(officer, "Escort someone first (E).")
+		notify:FireClient(officer, "Hold someone first (E).")
 		return
 	end
 
@@ -344,31 +533,65 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 	end
 	local suspect = target :: Player
 
+	if action == "start" then
+		local ok, problem = checkCuffable(officer, suspect, CUFF_RANGE)
+		if not ok then
+			pending[officer] = nil
+			if problem then
+				notify:FireClient(officer, problem)
+			end
+			return
+		end
+		pending[officer] = { target = suspect, startedAt = os.clock() }
+		return
+	end
+
+	if action == "finish" then
+		local hold = pending[officer]
+		pending[officer] = nil
+		if not hold or hold.target ~= suspect then
+			return
+		end
+		local elapsed = os.clock() - hold.startedAt
+		if elapsed > HOLD_MAX then
+			return
+		end
+		if elapsed < requiredHold(suspect) - HOLD_TOLERANCE then
+			notify:FireClient(officer, "Keep holding.")
+			return
+		end
+		local ok, problem = checkCuffable(officer, suspect, FINISH_RANGE)
+		if not ok then
+			if problem then
+				notify:FireClient(officer, problem)
+			end
+			return
+		end
+		if not lineOfSight(officer, suspect) then
+			notify:FireClient(officer, "Something is in the way.")
+			return
+		end
+		local failure = cuff(officer, suspect)
+		if failure then
+			notify:FireClient(officer, failure)
+			return
+		end
+		notify:FireClient(officer, `Cuffed {suspect.DisplayName}.`)
+		notify:FireClient(suspect, `You've been cuffed by {officer.DisplayName}.`)
+		return
+	end
+
 	local _, officerRoot = getBody(officer)
 	local _, suspectRoot = getBody(suspect)
 	if not officerRoot or not suspectRoot then
 		return
 	end
-	if (officerRoot.Position - suspectRoot.Position).Magnitude > CUFF_RANGE then
+	if (officerRoot.Position - suspectRoot.Position).Magnitude > HANDLING_RANGE then
 		notify:FireClient(officer, "Get closer.")
 		return
 	end
 
-	local problem: string? = nil
-	if action == "cuff" then
-		if states[suspect] or CustodyState.isJailed(suspect) then
-			return
-		end
-		if isLaw(suspect) then
-			problem = "You can't cuff other officers."
-		else
-			problem = cuff(officer, suspect)
-			if not problem then
-				notify:FireClient(officer, `Cuffed {suspect.DisplayName}.`)
-				notify:FireClient(suspect, `You've been cuffed by {officer.DisplayName}.`)
-			end
-		end
-	elseif action == "uncuff" then
+	if action == "uncuff" then
 		if states[suspect] then
 			uncuff(suspect)
 			notify:FireClient(officer, `Uncuffed {suspect.DisplayName}.`)
@@ -379,12 +602,11 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 		if state and state.escortedBy == officer then
 			stopEscort(suspect)
 		else
-			problem = startEscort(officer, suspect)
+			local problem = startEscort(officer, suspect)
+			if problem then
+				notify:FireClient(officer, problem)
+			end
 		end
-	end
-
-	if problem then
-		notify:FireClient(officer, problem)
 	end
 end
 
@@ -393,13 +615,53 @@ local function makeCuffsTool(): Tool
 	tool.Name = TOOL_NAME
 	tool.RequiresHandle = false
 	tool.CanBeDropped = false
-	tool.ToolTip = "Click a player to cuff or uncuff. E to escort."
+	tool.ToolTip = "Hold E near someone to cuff them. E on a cuffed person: let go or take hold."
 	tool:SetAttribute("CuffTool", true)
 	return tool
 end
 
+-- Watchdog: a held suspect never stays stuck if the officer or the weld disappears without an event
+local function watchdog()
+	local t = Util.now()
+	local clock = os.clock()
+	for officer, hold in pending do
+		if officer.Parent ~= Players or clock - hold.startedAt > HOLD_MAX then
+			pending[officer] = nil
+		end
+	end
+	for target, state in states do
+		local officer = state.escortedBy
+		if officer then
+			local weld = state.escortWeld
+			local humanoid, root = getBody(officer)
+			if
+				officer.Parent ~= Players
+				or not humanoid
+				or not root
+				or not isLaw(officer)
+				or not weld
+				or weld.Parent == nil
+				or (weld.Part1 :: BasePart?) == nil
+				or weld.Part1.Parent ~= target.Character
+			then
+				stopEscort(target)
+			end
+		end
+		-- Held without grounds for a while: one private heads-up to the officer, plus a staff log.
+		-- No auto-release, no penalty.
+		if not state.warnedUngrounded and t - state.cuffedAt >= UNGROUNDED_WARN_SECONDS then
+			local officerOfCuff = state.officer
+			state.warnedUngrounded = true -- one check only, whatever the answer
+			if officerOfCuff.Parent == Players and not state.grounded and not Grounds.forDetention(officerOfCuff, target) then
+				notify:FireClient(officerOfCuff, "No grounds to hold this person.")
+				ModerationService.logInteraction(officerOfCuff, "Ungrounded detention over 3 min", target)
+			end
+		end
+	end
+end
+
 function CuffService.start()
-	-- Escorted suspects don't collide with anything; the weld holds them in place
+	-- Held suspects don't collide with anything; the weld holds them in place
 	PhysicsService:RegisterCollisionGroup(ESCORT_GROUP)
 	PhysicsService:CollisionGroupSetCollidable(ESCORT_GROUP, "Default", false)
 	PhysicsService:CollisionGroupSetCollidable(ESCORT_GROUP, ESCORT_GROUP, false)
@@ -427,21 +689,12 @@ function CuffService.start()
 
 	cuffAction.OnServerEvent:Connect(onCuffAction)
 
-	-- Held without grounds for a while: one private heads-up to the officer, plus a staff log.
-	-- No auto-release, no penalty.
 	task.spawn(function()
 		while true do
-			task.wait(WARN_CHECK_SECONDS)
-			local t = Util.now()
-			for target, state in states do
-				if not state.warnedUngrounded and t - state.cuffedAt >= UNGROUNDED_WARN_SECONDS then
-					local officer = state.officer
-					state.warnedUngrounded = true -- one check only, whatever the answer
-					if officer.Parent == Players and not state.grounded and not Grounds.forDetention(officer, target) then
-						notify:FireClient(officer, "No grounds to hold this person.")
-						ModerationService.logInteraction(officer, "Ungrounded detention over 3 min", target)
-					end
-				end
+			task.wait(1)
+			local ok = pcall(watchdog)
+			if not ok then
+				warn("[CuffService] watchdog errored")
 			end
 		end
 	end)
@@ -449,7 +702,15 @@ function CuffService.start()
 
 	local function onPlayerAdded(player: Player)
 		player.CharacterRemoving:Connect(function()
-			releaseEscortsBy(player)
+			-- Anyone this officer is holding is let go; speed changes belonged to the old character
+			for target, state in states do
+				if state.escortedBy == player then
+					stopEscort(target)
+				end
+			end
+			pending[player] = nil
+			modifiers[player] = nil
+			baseMove[player] = nil
 		end)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -461,9 +722,15 @@ function CuffService.start()
 		if states[player] and CuffService.onLeftWhileCuffed then
 			CuffService.onLeftWhileCuffed(player)
 		end
-		releaseEscortsBy(player)
+		for target, state in states do
+			if state.escortedBy == player then
+				stopEscort(target)
+			end
+		end
 		clearState(player)
-		lastAction[player] = nil
+		pending[player] = nil
+		modifiers[player] = nil
+		baseMove[player] = nil
 	end)
 end
 
@@ -471,26 +738,26 @@ function CuffService.isCuffed(player: Player): boolean
 	return states[player] ~= nil
 end
 
--- True while an officer is escorting this player. Server-side only: this used to be an
+-- True while an officer is holding this player. Server-side only: this used to be an
 -- EscortedBy player attribute, which replicated to every client.
 function CuffService.isEscorted(player: Player): boolean
 	local state = states[player]
 	return state ~= nil and state.escortedBy ~= nil
 end
 
--- The officer escorting this player, if any
+-- The officer holding this player, if any
 function CuffService.escortedBy(player: Player): Player?
 	local state = states[player]
 	return if state then state.escortedBy else nil
 end
 
--- True if this person was cuffed with real grounds (server-side only; JailService booking)
+-- True if this person was cuffed with real grounds (server-side only; JailService arrest)
 function CuffService.cuffedWithGrounds(player: Player): boolean
 	local state = states[player]
 	return state ~= nil and state.grounded
 end
 
--- Take the cuffs off (used when someone gets booked)
+-- Take the cuffs off (used when someone is sent to jail)
 function CuffService.release(player: Player)
 	uncuff(player)
 end

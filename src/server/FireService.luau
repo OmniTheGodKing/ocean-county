@@ -294,6 +294,8 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 	incidentId = DispatchService.open({
 		audience = "fire",
 		category = "fire",
+		title = `{cat.name} Fire`,
+		initiator = "Passerby",
 		priority = cat.priority,
 		text = `Fire: {cat.name} near {nearText}`,
 		position = center,

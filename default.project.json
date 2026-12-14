@@ -3,6 +3,13 @@
   "tree": {
     "$className": "DataModel",
 
+    "VoiceChatService": {
+      "$properties": { "UseAudioApi": "Enabled", "EnableDefaultVoice": false }
+    },
+    "SoundService": {
+      "$properties": { "DefaultListenerLocation": "Camera" }
+    },
+
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

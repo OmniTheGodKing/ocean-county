@@ -1,17 +1,14 @@
 --!strict
--- Robberies, wanted status, citations (tickets) and the taser.
+-- Robberies, wanted status and citations (tickets).
 
 local CollectionService = game:GetService("CollectionService")
-local Debris = game:GetService("Debris")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerStorage = game:GetService("ServerStorage")
 
 local Charges = require(ReplicatedStorage.Shared.Charges)
 local Crime = require(ReplicatedStorage.Shared.Crime)
-local CuffService = require(script.Parent.CuffService)
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
@@ -19,14 +16,10 @@ local EvidenceService = require(script.Parent.EvidenceService)
 local PrivateStatus = require(script.Parent.PrivateStatus)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
-local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local CITATION_RANGE = 14
 local CITATION_TARGET_COOLDOWN = 60 -- one ticket per person per minute, from any officer
-local TASER_RANGE = 40
-local TASER_COOLDOWN = 5
-local TASER_STUN = 4
 
 local remotes = ReplicatedStorage.Remotes
 local crimeAction = remotes.CrimeAction :: RemoteEvent
@@ -34,7 +27,6 @@ local notify = remotes.Notify :: RemoteEvent
 
 local CrimeService = {}
 
-local lastTase: { [Player]: number } = {}
 local citedCallbacks: { (Player, Player, string, string) -> () } = {}
 
 local now = Util.now
@@ -161,6 +153,46 @@ end
 
 -- Robberies ---------------------------------------------------------------------
 
+-- Call type per tier: the bank's register is the vault, the jeweler (commercial) is a jewelry alarm
+local ALARM_TITLES: { [string]: string } = {
+	store = "Store Alarm",
+	commercial = "Jewelry Alarm",
+	warehouse = "Warehouse Alarm",
+	bank = "Vault Alarm",
+}
+
+-- Room breach: call this when someone gets into a robbable interior's vault or back room. The call goes out at
+-- once, no wait. The map has no vault rooms yet, so nothing calls it today except parts tagged "BreachRoom"
+-- (a part named for the room, optional DisplayName attribute) which fire it when a non-law player touches them.
+-- One call per room per 30s. `who` is kept on the server as the call's subject (the same hidden link the register alarm has).
+function CrimeService.breachRoom(roomName: string, position: Vector3, who: Player?)
+	if not RateLimit.pair(`breach:{roomName}`, 30) then
+		return
+	end
+	DispatchService.open({
+		audience = "police",
+		category = "room_breach",
+		priority = 2,
+		text = `Room breach: {roomName}`,
+		position = position,
+		subject = who,
+		origin = "automated",
+		title = "Room Breach Detected",
+		initiator = "Alarm Company",
+		info = `Sensors show someone got into {roomName}. Approach with caution!`,
+	})
+end
+
+local function setupBreachRoom(part: BasePart)
+	part.Touched:Connect(function(other)
+		local player = Players:GetPlayerFromCharacter(other.Parent)
+		if player and not isLaw(player) then
+			local name = part:GetAttribute("DisplayName")
+			CrimeService.breachRoom(if typeof(name) == "string" then name else part.Name, part.Position, player)
+		end
+	end)
+end
+
 local function setupRobbable(register: BasePart)
 	local name = (register:GetAttribute("DisplayName") :: string?) or "Store"
 	local tier = tierOf(register)
@@ -179,7 +211,19 @@ local function setupRobbable(register: BasePart)
 		-- The alarm trips as soon as someone starts the robbery
 		-- One alarm per register per 30s, however many times someone taps the prompt
 		if not isLaw(player) and prompt.Enabled and RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
-			DispatchService.createCall("police", `Silent alarm: {name} ({tier.name})`, register.Position, nil, tier.major, "robbery", player, "automated")
+			-- No delay: the call (and the toast to every officer) goes out the moment the hold starts
+			DispatchService.open({
+				audience = "police",
+				category = "robbery",
+				priority = if tier.major then 1 else 2,
+				text = `Silent alarm: {name} ({tier.name})`,
+				position = register.Position,
+				subject = player, -- server only: Grounds treats the subject of a robbery call as the suspect
+				origin = "automated",
+				title = ALARM_TITLES[tier.id] or "Robbery Alarm",
+				initiator = "Alarm Company",
+				info = `An automatic alarm has been triggered at {name}, investigate the cause and approach with caution!`,
+			})
 		end
 	end)
 
@@ -266,79 +310,6 @@ local function cite(officer: Player, target: Player, violationId: string)
 	end
 end
 
--- Taser ------------------------------------------------------------------------------
-
-local function tase(officer: Player, target: Player)
-	local a, b = rootOf(officer), rootOf(target)
-	local officerCharacter = officer.Character
-	local targetCharacter = target.Character
-	if not a or not b or not officerCharacter or not targetCharacter or isLaw(target) then
-		return
-	end
-	local tool = officerCharacter:FindFirstChildOfClass("Tool")
-	if not tool or tool.Name ~= "Taser" then
-		return
-	end
-	if (lastTase[officer] or 0) > now() - TASER_COOLDOWN then
-		return
-	end
-	if (a.Position - b.Position).Magnitude > TASER_RANGE then
-		notify:FireClient(officer, "Out of taser range.")
-		return
-	end
-	-- Line of sight
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { officerCharacter }
-	local result = workspace:Raycast(a.Position, b.Position - a.Position, params)
-	if result and not result.Instance:IsDescendantOf(targetCharacter) then
-		notify:FireClient(officer, "No clear shot.")
-		return
-	end
-	lastTase[officer] = now()
-
-	-- Yellow beam for a moment
-	local a0 = Instance.new("Attachment")
-	a0.Parent = a
-	local a1 = Instance.new("Attachment")
-	a1.Parent = b
-	local beam = Instance.new("Beam")
-	beam.Attachment0 = a0
-	beam.Attachment1 = a1
-	beam.Color = ColorSequence.new(Color3.fromRGB(255, 230, 60))
-	beam.Width0 = 0.15
-	beam.Width1 = 0.15
-	beam.FaceCamera = true
-	beam.Parent = a
-	Debris:AddItem(beam, 0.4)
-	Debris:AddItem(a0, 0.4)
-	Debris:AddItem(a1, 0.4)
-
-	local humanoid = targetCharacter:FindFirstChildOfClass("Humanoid")
-	if humanoid and not target:GetAttribute("Tased") then
-		target:SetAttribute("Tased", true)
-		humanoid.PlatformStand = true
-		notify:FireClient(target, "You've been tased!")
-		task.delay(TASER_STUN, function()
-			target:SetAttribute("Tased", nil)
-			-- Don't stand them back up if they're being escorted (escort uses PlatformStand too)
-			if humanoid.Parent and not CuffService.isEscorted(target) then
-				humanoid.PlatformStand = false
-			end
-		end)
-	end
-end
-
-local function makeTaser(): Tool
-	local tool = Instance.new("Tool")
-	tool.Name = "Taser"
-	tool.RequiresHandle = false
-	tool.CanBeDropped = false
-	tool.ToolTip = "Click a suspect to tase them (40 studs)"
-	tool:SetAttribute("TaserTool", true)
-	return tool
-end
-
 -- Wiring ---------------------------------------------------------------------------------
 
 local function onCrimeAction(player: Player, action: unknown, target: unknown, arg: unknown)
@@ -348,9 +319,7 @@ local function onCrimeAction(player: Player, action: unknown, target: unknown, a
 	if not isLaw(player) or typeof(target) ~= "Instance" or not target:IsA("Player") then
 		return
 	end
-	if action == "tase" then
-		tase(player, target :: Player)
-	elseif action == "cite" and typeof(arg) == "string" then
+	if action == "cite" and typeof(arg) == "string" then
 		cite(player, target :: Player, arg)
 	end
 end
@@ -367,18 +336,18 @@ function CrimeService.start()
 		end
 	end)
 
-	crimeAction.OnServerEvent:Connect(onCrimeAction)
-
-	-- Tasers go in every police loadout
-	local loadouts = ServerStorage:WaitForChild("Loadouts")
-	for _, config in TeamConfig.list do
-		if config.isLaw then
-			local kit = loadouts:FindFirstChild(config.id)
-			if kit and not kit:FindFirstChild("Taser") then
-				makeTaser().Parent = kit
-			end
+	for _, room in CollectionService:GetTagged("BreachRoom") do
+		if room:IsA("BasePart") then
+			setupBreachRoom(room)
 		end
 	end
+	CollectionService:GetInstanceAddedSignal("BreachRoom"):Connect(function(room)
+		if room:IsA("BasePart") then
+			setupBreachRoom(room)
+		end
+	end)
+
+	crimeAction.OnServerEvent:Connect(onCrimeAction)
 
 	DispatchService.setWantedProvider(CrimeService.getWanted)
 
@@ -428,7 +397,6 @@ function CrimeService.start()
 	end)
 
 	Players.PlayerRemoving:Connect(function(p)
-		lastTase[p] = nil
 		-- Wait for DataService's leaving snapshot to read wanted state first
 		task.delay(30, function()
 			if p.Parent == nil then

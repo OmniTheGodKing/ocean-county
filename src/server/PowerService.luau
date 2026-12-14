@@ -30,6 +30,7 @@ local PublicWorksService = require(script.Parent.PublicWorksService)
 local WeatherService = require(script.Parent.WeatherService)
 local Districts = require(ReplicatedStorage.Shared.Districts)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Places = require(ReplicatedStorage.Shared.Places)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Weather = require(ReplicatedStorage.Shared.Weather)
 
@@ -60,6 +61,16 @@ type Outage = {
 }
 
 local PowerService = {}
+
+-- Non-crime radio line, once per outage. RadioService is required when needed (not at load) so load order can't loop.
+local function announceOutage(d: Districts.District, position: Vector3)
+	local ok, RadioService = pcall(function()
+		return require(script.Parent.RadioService)
+	end)
+	if ok then
+		RadioService.broadcast("Primary", `Requesting Public Works units for a power outage on {Places.streetLabel(position)} in {d.name}.`, nil)
+	end
+end
 
 local rng = Random.new()
 local outages: { [string]: Outage } = {}
@@ -355,6 +366,7 @@ function PowerService.triggerOutage(districtId: string?): (boolean, string)
 		lifetime = INCIDENT_LIFETIME,
 	})
 	outage.incidentId = incident.id
+	announceOutage(d, outage.faults[1].part.Position)
 	notify:FireAllClients(`Power outage in {d.name}.`, 5)
 	return true, `Power out in {d.name} ({#outage.faults} faults).`
 end
