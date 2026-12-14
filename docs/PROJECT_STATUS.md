@@ -33,6 +33,9 @@ Several scripts remembered objects in weak tables, and Roblox was dropping those
 ### Needs your yes
 Uploads, all listed in `UPLOAD_QUEUE.md`: 85 clothing textures, the front desk and lobby props, the patrol SUV.
 
+### Where the night stands
+At about 3:15am ET the 5-hour usage window was at 87%, so I paused the big work until it resets at 7:20am ET. After that: the sedan and ambulance models, then phone screen checks.
+
 ### What I'd do next
 1. Team Test with a second account: cuff, tase, arrest, jail, radio voice.
 2. Say yes or no to the clothing textures. That's the biggest visual jump for the least work.
@@ -88,6 +91,8 @@ Older queue: Finish the x1.33 tests owed above, starting with the other vehicles
 **Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT.
 
 ## Tests run this session
+Quality pass (2026-12-14, about 3:15am ET): checked every remote for rate limits, every place that adds cash, every attribute set on players, and em dashes in docs and code. All follow the rules. Emergency cash is duty pay and arrests only, and no suspect state replicates. Not checked: a read-back against the vault notes line by line.
+
 Static integration audit (2026-12-09): no require cycles, every service started once, all injected hooks have safe defaults, 32 remotes match default.project.json, no stale attribute reads, migrate chain v1-v11 consistent, no keybind conflicts. Static only; not a substitute for Studio.
 Second audit (after onboarding/keys/signals/evidence): still no cycles, new services wired once, remotes match; added a distance prefilter to the red-light check.
 
