@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local CustodyState = require(script.Parent.CustodyState)
+local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
@@ -319,6 +320,10 @@ local function onVoiceMode(player: Player, action: unknown, value: unknown)
 		pushState(player)
 	elseif action == "vcradio" and typeof(value) == "boolean" then
 		s.vcRadio = value
+		local profile = DataService.get(player)
+		if profile then
+			profile.radioVoice = value
+		end
 		revalidate(player)
 		pushState(player)
 	elseif action == "location" then
@@ -387,6 +392,14 @@ function RadioService.start()
 	radioSend.OnServerEvent:Connect(onSend)
 	voiceMode.OnServerEvent:Connect(onVoiceMode)
 
+	DataService.onLoaded(function(player, profile)
+		local s = states[player]
+		if s then
+			s.vcRadio = profile.radioVoice
+			revalidate(player)
+			pushState(player)
+		end
+	end)
 	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
 		watch(player)

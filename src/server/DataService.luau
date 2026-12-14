@@ -101,9 +101,10 @@ export type Profile = {
 	outfit: { [string]: string }, -- last outfit worn, per team id
 	packages: { [string]: boolean }, -- bought vehicle packages, "vehicleId:packageId"
 	vehicleSetup: { [string]: VehicleSetup }, -- last package and light options per vehicle id
+	radioVoice: boolean, -- the VC Radio switch: false = radio is text only
 }
 
-local SCHEMA_VERSION = 14
+local SCHEMA_VERSION = 15
 
 local DataService = {}
 
@@ -139,6 +140,7 @@ local TEMPLATE: Profile = {
 	outfit = {},
 	packages = {},
 	vehicleSetup = {},
+	radioVoice = true,
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -244,6 +246,7 @@ local function migrate(data: any)
 	end
 	-- v12 -> v13: arrestCredits, new field only. Starts at 0: old bookings had no repeat limit.
 	-- v13 -> v14: gear, outfits, outfit, packages, vehicleSetup. New fields only.
+	-- v14 -> v15: radioVoice, new field only.
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end

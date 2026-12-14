@@ -41,7 +41,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Detailed sedan and ambulance models | started, paused for usage | |
 | Detailed furniture props, and a service that swaps them in | todo | |
 | GPD outside badge to the city shield | runtime + visual | this commit |
-| Save radio settings | todo | |
+| Save the VC Radio switch (save v15) | static | this commit |
 | Interiors for shops, City Hall, courthouse; upper floors | todo | |
 
 ## V1 launch

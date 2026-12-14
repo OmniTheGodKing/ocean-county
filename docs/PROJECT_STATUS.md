@@ -28,7 +28,7 @@ Several scripts remembered objects in weak tables, and Roblox was dropping those
 - Not tried: guns other than the pistol, cones and flares, radar, the cell door prompt, outfits saving after a respawn, phone screen sizes.
 - **Cars are still code-built stand-ins.** They sit better now, but they aren't the look you want. Two detailed models (Danton Striker sedan, Forge Medix ambulance) were started and paused to save usage.
 - **Furniture is stand-in quality.** The approved front desk is still the target.
-- Radio settings don't save between sessions. No upper floors. Other shops are still closed shells.
+- No upper floors. Other shops are still closed shells.
 
 ### Needs your yes
 Uploads, all listed in `UPLOAD_QUEUE.md`: 85 clothing textures, the front desk and lobby props, the patrol SUV.
