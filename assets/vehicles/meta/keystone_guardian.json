@@ -1,24 +1,24 @@
 {
  "name": "Keystone Guardian Pumper",
- "length": 29.412,
- "width": 7.647,
- "height": 9.706,
- "frontAxleZ": -7.647,
- "rearAxleZ": 7.647,
- "trackHalf": 3.088,
- "wheelRadius": 1.544,
- "wheelWidth": 1.0,
- "frontZ": -11.765,
- "rearZ": 17.647,
+ "length": 27.005,
+ "width": 7.529,
+ "height": 9.6,
+ "frontAxleZ": -6.985,
+ "rearAxleZ": 6.985,
+ "trackHalf": 3.191,
+ "wheelRadius": 1.529,
+ "wheelWidth": 0.882,
+ "frontZ": -12.99,
+ "rearZ": 14.015,
  "seatRowsZ": [
-  -8.235,
-  -5.0
+  -7.662,
+  -3.368
  ],
- "dualRear": true,
- "roofY": 9.176,
- "lightbarZ": -7.353,
+ "dualRear": false,
+ "roofY": 8.606,
+ "lightbarZ": -9.779,
  "liveries": [
   "stripe"
  ],
- "tris": 2726
+ "tris": 44264
 }

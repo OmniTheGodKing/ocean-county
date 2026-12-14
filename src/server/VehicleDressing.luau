@@ -58,6 +58,7 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 export type Style = {
 	glassColor: Color3?, -- near-black glass for models with a simple interior
 	glassTransparency: number?,
+	lampClear: boolean?, -- clear lamp covers (trucks); cars keep the smoked ones
 	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
 	rimColor: Color3?, -- default rims are light grey
 	rimMaterial: Enum.Material?,
@@ -92,6 +93,35 @@ local STYLES: { [string]: Style } = {
 		plateZ = 7.65 * K,
 		seatY = 1.08 * K, -- keeps hair and hats under the roof
 		fixed = { Amber = Color3.fromRGB(226, 120, 24) },
+	},
+	keystone_guardian = {
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.3,
+		glassMaterial = PLASTIC,
+		grillePlain = true,
+		lampClear = true,
+		rearTrack = 2.603 * K,
+		seatY = 4 * K,
+		plateY = 1.456 * K,
+		plateSize = Vector2.new(0.971, 0.485) * K,
+		plateZ = 14 * K,
+		fixed = {
+			Gold = Color3.fromRGB(206, 162, 69),
+			Chevron = Color3.fromRGB(206, 237, 48),
+			Hose = Color3.fromRGB(231, 191, 48),
+			HoseRed = Color3.fromRGB(188, 48, 48),
+			HoseGrey = Color3.fromRGB(184, 182, 175),
+			Panel = Color3.fromRGB(36, 36, 39),
+			PanelGrey = Color3.fromRGB(105, 106, 111),
+			Gauge = Color3.fromRGB(234, 235, 231),
+			TagRed = Color3.fromRGB(196, 39, 39),
+			TagBlue = Color3.fromRGB(48, 97, 188),
+			TagGreen = Color3.fromRGB(39, 144, 89),
+			TagYellow = Color3.fromRGB(231, 196, 39),
+			Amber = Color3.fromRGB(225, 129, 25),
+			Canvas = Color3.fromRGB(206, 188, 124),
+			Screen = Color3.fromRGB(39, 89, 111),
+		},
 	},
 }
 
@@ -430,9 +460,13 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		elseif string.sub(name, 1, 6) == "Fixed_" then
 			local fixed = style.fixed and style.fixed[string.sub(name, 7)]
 			setLook(part, fixed or Color3.fromRGB(60, 60, 62), PLASTIC)
-		elseif name == "LampGlass" or name == "BarGlass" then -- clear covers: the lamps inside must show through
-			setLook(part, if name == "LampGlass" then Color3.fromRGB(70, 75, 80) else Color3.fromRGB(210, 215, 220), Enum.Material.Glass)
+		elseif name == "LampGlass" or name == "BarGlass" then -- clear covers. Glass hides see-through lamps behind it, so flashing lamps get plastic covers
+			setLook(part, if name == "LampGlass" then Color3.fromRGB(70, 75, 80) else Color3.fromRGB(210, 215, 220), if name == "LampGlass" then Enum.Material.Glass else PLASTIC)
 			part.Transparency = if name == "LampGlass" then 0.7 else 0.88
+			if name == "LampGlass" and style.lampClear then
+				setLook(part, Color3.fromRGB(235, 240, 245), PLASTIC)
+				part.Transparency = 0.88
+			end
 			part.CastShadow = false
 		elseif name == "Trim" then
 			setLook(part, Color3.fromRGB(22, 22, 24), PLASTIC)

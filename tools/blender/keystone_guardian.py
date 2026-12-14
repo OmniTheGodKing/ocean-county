@@ -1,16 +1,16 @@
 """Keystone Guardian Pumper: custom-cab fire engine, original design, built by script.
 
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
-      --python tools/blender/keystone_guardian.py -- --out <folder> [--shots side,front,...] [--lift 0.25] [--w 1100] [--spp 40]
+      --python tools/blender/keystone_guardian.py -- --out <folder> [--shots side,front,...] [--lift 0] [--w 1100] [--spp 40]
 
 Metres. Origin on the ground under the REAR AXLE: front axle x 4.75, front is +x, driver's side +y, up +z.
 Every part is one mesh named by role (docs/VEHICLE_MODELS.md). Extra roles here:
   Plate        diamond plate, box-mapped at 1 UV unit = 1 m
   Fixed_<Name> fixed colors, RGB in FIXED below
-  WheelRear*   rear duals, left pair; Wheel* is the front wheel. Both have the outer face on +y and the hub at the origin.
+  WheelRear, WheelRimRear, WheelHubRear   rear duals, left pair; Wheel, WheelRim, WheelHub is the front wheel. Both have the outer face on +y and the hub at the origin.
 LightBlue_* are the alternate flash (white on fire trucks, config altLight).
 
---lift raises the roof only: 0 matches the side photo (roof 2.66, crew roof 2.91), .25 gives 2.91 / 3.16.
+--lift raises the roof only: the default .25 gives 2.91 / 3.16, 0 matches the side photo (roof 2.66, crew roof 2.91).
 """
 import bmesh
 import bpy
@@ -33,14 +33,14 @@ FIXED = {  # linear RGB, metallic, roughness
     "Fixed_HoseRed": ((.50, .03, .03), 0, .85), "Fixed_HoseGrey": ((.48, .47, .43), 0, .85), "Fixed_Panel": ((.018, .018, .02), 0, .5),
     "Fixed_PanelGrey": ((.14, .145, .16), 0, .5), "Fixed_Gauge": ((.82, .83, .80), 0, .35), "Fixed_TagRed": ((.55, .02, .02), 0, .4),
     "Fixed_TagBlue": ((.03, .12, .50), 0, .4), "Fixed_TagGreen": ((.02, .28, .10), 0, .4), "Fixed_TagYellow": ((.80, .55, .02), 0, .4),
-    "Fixed_AmberLens": ((.75, .22, .01), 0, .25), "Fixed_Canvas": ((.62, .50, .20), 0, .9), "Fixed_Screen": ((.02, .10, .16), 0, .2),
+    "Fixed_Amber": ((.75, .22, .01), 0, .25), "Fixed_Canvas": ((.62, .50, .20), 0, .9), "Fixed_Screen": ((.02, .10, .16), 0, .2),
 }
 LOOK = {  # preview only: color, metallic, roughness, alpha, glow
     "Paint": ((.46, .008, .012), 0, .18, 1, 0), "Livery_stripe": ((.84, .85, .86), 0, .22, 1, 0), "Glass": ((.012, .016, .018), 0, .05, .62, 0),
     "Trim": ((.018, .018, .019), 0, .6, 1, 0), "Gloss": ((.008, .008, .009), 0, .2, 1, 0), "Chrome": ((.80, .80, .82), 1, .07, 1, 0),
     "Silver": ((.60, .61, .62), .85, .34, 1, 0), "SilverDark": ((.20, .20, .21), .7, .42, 1, 0), "Plate": ((.66, .67, .68), .95, .30, 1, 0),
     "Interior": ((.035, .035, .038), 0, .8, 1, 0), "Grille": ((.008, .008, .009), 0, .8, 1, 0), "LampHousing": ((.010, .010, .011), 0, .45, 1, 0),
-    "TailLens": ((.30, .004, .006), 0, .18, 1, 0), "Reflector": ((.75, .75, .77), 1, .18, 1, 0), "MirrorGlass": ((.55, .60, .65), 1, .03, 1, 0),
+    "TailLens": ((.30, .004, .006), 0, .18, 1, 0), "Reflector": ((.50, .012, .014), .1, .25, 1, 0), "MirrorGlass": ((.55, .60, .65), 1, .03, 1, 0),
     "HeadLight": ((.92, .92, .88), 0, .2, 1, .55), "SignalFL": ((.85, .28, .01), 0, .25, 1, .25), "BrakeL": ((.62, .008, .01), 0, .2, 1, .25),
     "ReverseLight": ((.85, .86, .88), 0, .2, 1, 0), "LightWhite": ((.95, .95, .95), 0, .2, 1, .3), "LightAmber": ((.95, .35, .01), 0, .25, 1, .4),
     "LampGlass": ((.9, .92, .95), 0, .03, .13, 0), "BarGlass": ((.9, .92, .95), 0, .04, .16, 0),
@@ -287,8 +287,14 @@ def lerp(t, x):
         if x <= b: return p + (q - p) * (x - a) / (b - a)
     return t[-1][1]
 def lifted(z): return z + LIFT * min(max((z - 1.95) / .55, 0), 1)
+def step(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t)
+def cowl(y, z):
+    """Sculpted nose between windshield and grille: the middle swells forward to the grille top, a soft valley on each side."""
+    if not 1.56 < z < 1.885: return 0
+    up = 1 - step(1.67, 1.885, z); return (.102 * math.exp(-(y / .50) ** 4) * step(1.612, 1.632, z) - .026 * math.exp(-((abs(y) - .70) / .115) ** 2) * step(1.56, 1.66, z)) * up
 def cab_pt(p, z):
     x, y, *_ = CAB.at(p); k = min(max((x - 5.0) / (CAB.p1 - 5.0), 0), 1)
+    if x > 6.2: x += cowl(y, z)
     return V((x - lerp(RAKE, z) * k, y * (1 - lerp(TUM, z) / 1.27), lifted(z)))
 _cn = {}
 def cab_n(p, z):
@@ -310,8 +316,8 @@ def arch(cx, r, n=20, z0=SILL, cz=ARCH_Z):
     """Wheel opening, from the front foot over the top to the rear foot."""
     return [(cx + r, z0)] + [(cx + r * math.cos(pi * i / n), cz + r * math.sin(pi * i / n)) for i in range(n + 1)] + [(cx - r, z0)]
 
-DOOR_F = [(5.11, SILL - .1), (5.94, SILL - .1), (5.94, 2.545), (5.11, 2.545)]
-DOOR_R = [(3.46, .70), (4.30, .70), (4.30, 2.80), (3.46, 2.80)]
+DOOR_F = [(5.11, SILL - .1), (5.94, SILL - .1), (5.94, 2.54), (5.11, 2.54)]
+DOOR_R = [(3.46, .70), (4.30, .70), (4.30, 2.79), (3.46, 2.79)]
 WIN = {  # side windows, (p, z) outlines
     "front": rounded([(5.20, 1.93), (5.88, 1.93), (5.875, 2.47), (5.20, 2.47)], .06, 3),
     "mid": rounded([(4.40, 1.93), (4.83, 1.93), (4.83, 2.47), (4.40, 2.47)], .075, 3),
@@ -342,15 +348,17 @@ def build_cab():
            [CAB.p1 + (CAB.p2 - CAB.p1) * i / 6 for i in range(7)] + [CAB.p2 + (pc - CAB.p2) * i / 3 for i in range(1, 4)]
     A = arch(WB, ARCH_R); dom = [(q, SILL)] + A[::-1] + [(pc, SILL)] + [(p, roof_z(p) - ROUND) for p in reversed(edge)]
     doors = [rounded(DOOR_F, [0, 0, .07, .05], 4), rounded(DOOR_R, [0, 0, .05, .05], 4)]
-    gap_in = [inset(d, .0045) for d in doors]; gap_out = [inset(d, -.0045) for d in doors]
+    gap_in = [inset(d, .0105) for d in doors]; gap_out = [inset(d, -.0105) for d in doors]   # solid black strip, thin grooves break into dashes in the game
     b0, b1 = band(0, BAND[1] - BAND[0]), band(-.065, -.042)
     i0 = next(i for i in range(len(SHIELD)) if SHIELD[i][0] < pc <= SHIELD[i - 1][0]); run = []
     while SHIELD[i0 % len(SHIELD)][0] < pc: run.append(SHIELD[i0 % len(SHIELD)]); i0 += 1
     ws = [(pc, run[0][1])] + run + [(pc, run[-1][1])]
-    L = [(dom, True), (b0, True), (b1, True), (ws, True), ([(q, BELT - .007), (pc, BELT - .007)], False), ([(q, BELT + .007), (pc, BELT + .007)], False)]
+    L = [(dom, True), (b0, True), (b1, True), (ws, True), ([(q, BELT - .010), (pc, BELT - .010)], False), ([(q, BELT + .010), (pc, BELT + .010)], False)]
     L += [(g, True) for g in gap_in + gap_out] + [(w, True) for w in WIN.values()]
     for p in edge[1:5] + edge[10:]: L.append(([(p, SILL), (p, roof_z(p) - ROUND)], False))
-    for z in (1.42, 1.56, 1.70, 1.80, 2.53, 2.555): L.append(([(CAB.p1, z), (pc, z)], False))
+    for z in (1.42, 1.56, 2.53, 2.555): L.append(([(CAB.p1, z), (pc, z)], False))
+    for z in (1.612, 1.632, 1.665, 1.70, 1.735, 1.77, 1.805, 1.835): L.append(([(CAB.p1 if z in (1.70, 1.805) else CAB.p_at_y(.90), z), (pc, z)], False))
+    for y in (.10, .20, .29, .37, .44, .51, .58, .64, .70, .76, .83): L.append(([(CAB.p_at_y(y), 1.56), (CAB.p_at_y(y), 1.885)], False))
     def classify(p, z):
         c = (p, z)
         if not inside(c, dom): return None
@@ -358,9 +366,9 @@ def build_cab():
             if inside(c, w): return ("Glass", -.012, "Trim")
         if inside(c, ws): return ("Glass", -.010, "Trim")
         for a, b in zip(gap_out, gap_in):
-            if inside(c, a) and not inside(c, b): return ("Trim", -.016, None)
+            if inside(c, a) and not inside(c, b): return ("Trim", .0025, "Trim")
         if p < CAB.q2: return ("Plate", 0, None)
-        if abs(z - BELT) < .007: return ("Fixed_Gold", 0, None)
+        if abs(z - BELT) < .010: return ("Fixed_Gold", 0, None)
         if z > BELT: return ("Livery_stripe", 0, None)
         return ("Livery_stripe" if inside(c, b0) or inside(c, b1) else "Paint", 0, None)
     def shell():
@@ -375,7 +383,7 @@ def build_cab():
         for i in range(len(ps) - 1):
             for j in range(W - 1): fs.append((i * W + j, i * W + j + 1, (i + 1) * W + j + 1, (i + 1) * W + j))
         add("Livery_stripe", vs, fs)
-        for w in WIN.values(): sweep("Trim", w, [(-.020, 0), (-.014, .009), (.003, .007), (.008, -.011)], cab)
+        for w in WIN.values(): sweep("Trim", w, [(-.020, 0), (-.011, .009), (.0015, .001)], cab)
         sweep("Chrome", arch(WB, ARCH_R, 20, SILL - .02), ARCH_TRIM, cab, closed=False)
         well(WB, 1.25, ARCH_R)
     both(shell)
@@ -423,7 +431,7 @@ def screws(mp, pts, h=0.0, r=.006, part="Chrome"):
 
 def shutter(mp, x0, x1, z0, z1, stripe=None, r=.012):
     """Roll-up door: aluminium frame, real slats, bottom bar with two latches."""
-    sweep("Silver", rect(x0, x1, z0, z1, r, 2), [(-.024, 0), (-.022, .011), (-.002, .013), (.003, .009), (.003, -.036)], mp)
+    sweep("Silver", rect(x0, x1, z0, z1, r, 1), [(-.024, 0), (-.022, .011), (-.002, .013), (.003, .009), (.003, -.036)], mp)
     sweep("Trim", rect(x0, x1, z0, z1, r, 1), [(.003, -.008), (.010, -.014)], mp)
     n = round((z1 - z0 - .07) / .051); d = (z1 - z0 - .07) / n; b = z0 + .07; a0, a1 = x0 + .004, x1 - .004
     for k in range(n):
@@ -456,10 +464,10 @@ def hose(part, mp, w0, w1, v0, layers, t, back, seed, both_ends=None, caps=True)
     b = t * .30; sweep(part, pts, [(b, w0), (0, w0 + b * 1.2), (0, w1 - b * 1.2), (b, w1)], mp, True, caps, caps)
 
 
-def cap_fitting(loc, d, r, length, part="Chrome", n=12, lugs=5):
+def cap_fitting(loc, d, r, length, part="Chrome", n=16, lugs=5):
     """Threaded outlet with a lugged cap."""
-    lathe(part, [(r * .86, 0), (r * .84, length * .44), (r * 1.17, length * .56)], loc, d, n)
-    lathe("Chrome", [(r * 1.17, length * .56), (r * 1.17, length * .90), (r * 1.02, length), (r * .74, length * .95), (r * .28, length * .98), (0, length * 1.14)], loc, d, n)
+    lathe(part, [(r * .80, 0), (r * .86, length * .50)], loc, d, n)
+    lathe("Chrome", [(r * .86, length * .50), (r * 1.17, length * .56), (r * 1.17, length * .90), (r * 1.02, length), (r * .74, length * .95), (0, length * 1.06)], loc, d, n)
     with xf(axis(loc, d)):
         for i in range(lugs if r > .041 else 0):
             a = 2 * pi * i / lugs; rbox("Chrome", (r * .22, r * .26, length * .20), (r * 1.22 * math.cos(a), r * 1.22 * math.sin(a), length * .78), Matrix.Rotation(a, 3, "Z"), 0, 1, ("-x", "-z"))
@@ -488,10 +496,10 @@ def quad_lamp(p, z, kind):
     holes = [rr(.186, .139, .030, 3, (c, 0)) for c in (-.1015, .1015)]; dom = inset(ccw(o), .025)
     panel(mp, [(dom, True)] + [(q, True) for q in holes], lambda u, v: None if any(inside((u, v), q) for q in holes) or not inside((u, v), dom) else ("Chrome", .044, None))
     for k, (c, q) in enumerate(zip((-.1015, .1015), holes)):
-        sweep("Chrome", q, [(-.007, .044), (-.003, .053), (.005, .040)], mp)
-        sweep("Reflector", q, [(.005, .042), (.020, .012)], mp)
+        sweep("Chrome", q, [(-.007, .044), (-.003, .053), (.005, .030)], mp)
+        sweep("Silver", q, [(.005, .032), (.020, .012)], mp)
         if kind == "head":
-            cap("Reflector", inset(ccw(q), .019), .0115, mp); flutes("HeadLight", mp, (c, 0), .138, .088, 7, .0125, .011)
+            cap("Silver", inset(ccw(q), .019), .0115, mp); flutes("HeadLight", mp, (c, 0), .138, .088, 7, .0125, .011)
         else:
             leds("LightRed_Front" if k == 0 else "LightBlue_Front", mp, (c, 0), .146, .098, 5, 2, .016)
         pad("LampGlass", inset(ccw(q), .004), [(0, .038), (.016, .045)], mp)
@@ -505,8 +513,8 @@ def build_nose():
         us = [5.962] + [CAB.p1 + (CAB.p2 - CAB.p1) * i / 6 for i in range(7)]
         rail("Chrome", cab, us, [(0, 1.116), (.012, 1.119), (.012, 1.140), (.007, 1.146), (.007, 1.298), (.012, 1.304), (.012, 1.325), (0, 1.328)], True)
         mp = cab_plane(CAB.p1 + .115, 1.222); s = "Signal" + ("FL" if SIDE[-1] == "L" else "FR")
-        sweep("Chrome", rr(.185, .135, .03, 3), [(0, -.04), (0, .022), (.005, .030), (.012, .030), (.017, .020)], mp)
-        flutes(s, mp, (0, 0), .152, .102, 7, .014, .011)
+        sweep("Chrome", rr(.185, .135, .03, 3), [(0, -.04), (0, .022), (.005, .030), (.012, .030), (.017, .004)], mp)
+        flutes(s, mp, (0, 0), .152, .102, 7, .006, .011)
         pad("LampGlass", rr(.149, .099, .016, 3), [(0, .026), (.012, .031)], mp)
         lamp_pod(cab_plane(6.032, .765), (0, 0), .135, .105, "LightRed_Side", 3, 2, depth=.028)
         # roof edge markers
@@ -553,8 +561,8 @@ def build_nose():
             vs = [v for p in ps for v in (bump(p, z, -.03), V((bump(p, z, -.03).x, 0, z)))]
             add(part, vs, [((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) if up > 0 else (2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1)) for i in range(len(ps) - 1)])
         span("Chrome", (6.118, 6.135), (1.13, 1.294), (.588, .882), .004)
-        sweep("Chrome", hole, [(-.018, 0), (-.012, .011), (-.002, .010), (.004, -.004)], bump); sweep("Reflector", hole, [(.004, -.002), (.014, -.030), (.034, -.042)], bump)
-        cap("Reflector", circ(.022, 16, (pc - LY, .735)), -.042, bump); pad("HeadLight", circ(.020, 8, (pc - LY, .735)), [(0, -.042), (.002, -.022), (.010, -.016)], bump)
+        sweep("Chrome", hole, [(-.018, 0), (-.012, .011), (-.002, .010), (.004, -.004)], bump); sweep("Silver", hole, [(.004, -.002), (.014, -.030), (.034, -.042)], bump)
+        cap("Silver", circ(.022, 16, (pc - LY, .735)), -.042, bump); pad("HeadLight", circ(.020, 8, (pc - LY, .735)), [(0, -.042), (.002, -.022), (.010, -.016)], bump)
         pad("LampGlass", circ(.053, 16, (pc - LY, .735)), [(0, -.008), (.020, .001)], bump)
         lamp_pod(plane(bump(pc - .47, .735), bump(pc - .46, .735) - bump(pc - .48, .735), (0, 0, 1), (1, .05, 0)), (0, 0), .125, .105, "LightBlue_Front", 3, 2, depth=.030)
     both(bumper)
@@ -563,11 +571,11 @@ def build_nose():
     for s in (-1, 1): rail("Silver", plane(bump(pc, 0), (0, -1, 0), (0, 0, 1), (1, 0, 0)), [s * .066 - .006, s * .066 + .006], [(-.04, .665), (-.001, .665), (-.001, .805), (-.04, .805)])
     # air horns on the driver's side, bell on the other
     for y, l in ((.80, .40), (.93, .34)):
-        lathe("Chrome", [(0, 0), (.030, .002), (.031, .05), (.018, .062), (.022, l * .7), (.046, l * .95), (.063, l + .002), (.058, l + .003), (.030, l - .05)], (6.70 - l, y, .975), (1, 0, 0), 14)
-        lathe("Grille", [(.030, 0), (0, 0)], (6.70 - .05, y, .975), (1, 0, 0), 8)
+        lathe("Chrome", [(0, 0), (.030, .002), (.031, .05), (.018, .062), (.022, l * .7), (.046, l * .95), (.063, l + .002), (.058, l + .003), (.030, l - .05)], (6.70 - l, y, .975), (1, 0, 0), 18)
+        lathe("Grille", [(.030, 0), (0, 0)], (6.70 - .05, y, .975), (1, 0, 0), 10)
         for x in (.09, .24): rbox("Chrome", (.022, .030, .085), (6.70 - l + x, y, .925), None, 0, 1, ("-z", "+z"))
     bx, by = 6.52, -.90
-    lathe("Chrome", [(.098, 0), (.101, .006), (.097, .014), (.078, .040), (.066, .085), (.058, .125), (.038, .152), (.014, .160), (.018, .180), (0, .195)], (bx, by, .925), (0, 0, 1), 16)
+    lathe("Chrome", [(.098, 0), (.101, .006), (.097, .014), (.078, .040), (.066, .085), (.058, .125), (.038, .152), (.014, .160), (.018, .180), (0, .195)], (bx, by, .925), (0, 0, 1), 20)
     lathe("Trim", [(0, .02), (.097, .003)][::-1], (bx, by, .925), (0, 0, -1), 12)
     for s in (-1, 1): tube("Chrome", [(bx, by + s * .128, .885), (bx, by + s * .128, 1.085), (bx, by, 1.085)], .011, 6, .05, True, 3)
 
@@ -592,7 +600,7 @@ def build_cab_fittings():
         mirror(); handle(5.205, 1.60); handle(3.56, 1.60)
         grab((5.035, 1.268, 1.34), (5.035, 1.268, 2.06), (0, .07, 0)); grab((3.375, 1.268, 1.34), (3.375, 1.268, 2.06), (0, .07, 0))
         lamp_pod(side_at(1.27), (3.255, 1.08), .145, .095, "LightRed_Side", 4, 2)
-        pad("Fixed_AmberLens", rr(.045, .11, .008, 2, (5.60, .72)), soft1(.008, .003), side_at(1.27))
+        pad("Fixed_Amber", rr(.045, .11, .008, 2, (5.60, .72)), soft1(.008, .003), side_at(1.27))
         # diamond plate steps under the doors
         for x0, x1 in ((5.475, 6.05), (3.06, 4.03)):
             rail("Plate", side_at(0), [x0, x1], [(1.02, .50), (1.268, .50), (1.280, .512), (1.280, .590), (1.272, .606), (1.262, .622), (1.0, .622)], True)
@@ -661,13 +669,13 @@ def build_body():
             if x > 0: o = [(.655, 1.175), (.765, 1.175), (.765, 1.545), (.49, 1.545), (.49, 1.385)]
             else: o = [(-.765, 1.175), (-.655, 1.175), (-.49, 1.385), (-.49, 1.545), (-.765, 1.545)]
             pad("Silver", rounded(o, .018, 2), soft1(.016, .005), S); cap("Trim", circ(.016, 7, (s * .63, 1.47)), .018, S)
-        for x in (-.765, .765): pad("Fixed_AmberLens" if x > 0 else "TailLens", rr(.05, .028, .009, 2, (x, .70)), soft1(.012, .004), S)
+        for x in (-.765, .765): pad("Fixed_Amber" if x > 0 else "Reflector", rr(.05, .028, .009, 2, (x, .70)), soft1(.012, .004), S)
         if left:
             rail("Plate", side_at(0), [-2.06, 1.69], [(1.13, HIGHTOP - .004), (1.272, HIGHTOP - .004), (1.280, HIGHTOP + .006), (1.280, HIGHTOP + .046), (1.270, HIGHTOP + .056), (1.13, HIGHTOP + .060)], True)
             span("Paint", (-2.05, 1.67), (INR, 1.205), (HIGHTOP + .05, 3.0), .02, 1, ("-z", "+z")); rail("Plate", side_at(0), [-2.06, 1.69], [(INR - .02, 3.0), (1.215, 3.0), (1.225, 3.008), (1.225, 3.052), (1.215, 3.062), (INR - .02, 3.062), (INR - .02, 3.0)], True)
             U = side_at(1.205)
             for x, p in ((1.40, "LightRed_Side"), (-1.78, "LightRed_Side")): lamp_pod(U, (x, 2.76), .20, .13, p, 4, 2)
-            for x in (1.08, -1.46): lamp_pod(U, (x, 2.76), .30, .15, "ReverseLight", 7, 1, style="flute")
+            for x in (1.08, -1.46): lamp_pod(U, (x, 2.76), .30, .15, "LightWhite", 7, 1, style="flute")
         else:
             rail("Plate", side_at(0), [-2.06, 1.69], [(.86, LOW - .004), (1.272, LOW - .004), (1.280, LOW + .006), (1.280, LOW + .050), (1.270, LOW + .060), (.86, LOW + .062)], True)
             span("Paint", (-2.05, 1.67), (INR, .90), (LOW - .02, 3.0), .016, 1, ("-z", "+z")); rail("Plate", side_at(0), [-2.06, 1.69], [(INR - .02, 3.0), (.915, 3.0), (.925, 3.008), (.925, 3.052), (.915, 3.062), (INR - .02, 3.062), (INR - .02, 3.0)], True)
@@ -683,9 +691,14 @@ def build_body():
     # rear step and underside
     mp = top_at(.56); pad("Plate", rr(.53, 2.50, .05, 4, (-2.115, 0)), [(.012, 0), (0, .012), (0, .062), (.004, .074), (.014, .080)], mp, True)
     for y in (-.10, 0, .10): pad("TailLens", rr(.045, .022, .008, 2, (y, .60)), soft1(.010, .004), rear_at(-2.38))
-    for y in (-1.10, 1.10): pad("TailLens", rr(.10, .040, .010, 2, (y, .60)), soft1(.010, .004), rear_at(-2.38))
+    for y in (-1.10, 1.10): pad("Reflector", rr(.10, .040, .010, 2, (y, .60)), soft1(.010, .004), rear_at(-2.38))
     for x0, x1 in ((-2.0, -.74), (.74, 1.66)): span("Trim", (x0, x1), (-1.2, 1.2), (.585, .645), .01)
     span("Trim", (5.46, 6.24), (-1.18, 1.18), (.56, .625), .01); span("Trim", (3.08, 4.04), (-1.18, 1.18), (.56, .625), .01)
+    for x0, x1, w in ((-1.87, -.70, 1.22), (-.70, .70, .41), (.70, 1.66, 1.22), (1.66, 3.06, 1.045), (3.06, 4.05, 1.22), (4.05, 5.45, .54), (5.45, 6.05, 1.22), (6.05, 6.27, 1.0)):   # closed floor, seen from below only
+        add("Trim", [(x0, -w, .66), (x1, -w, .66), (x1, w, .66), (x0, w, .66)], [(0, 3, 2, 1)])
+    # license plate holder under the step
+    mp = rear_at(-2.375); pad("Trim", rect(-.185, .185, .400, .590, .012, 2), [(0, -.03), (0, .004), (.003, .007)], mp, True)
+    sweep("Chrome", rect(-.185, .185, .400, .590, .012, 2), [(0, .006), (.002, .013), (.010, .013), (.012, .006)], mp)
     for y in (-.43, .43): span("Trim", (-1.84, 6.1), (y - .05, y + .05), (.48, .70), .012, 1, ("+z",))
     for x in (0, WB): tube("Trim", [(x, -.95, HUB), (x, .95, HUB)], .07, 8, caps=False); lathe("Trim", [(.10, -.2), (.20, -.13), (.22, 0), (.20, .13), (.10, .2)], (x - .05, 0, HUB), (1, 0, 0), 10) if x == 0 else None
     for y in (-1, 1): rbox("Trim", (.02, .64, .50), (-.80, y * .90, .40), None, 0); rbox("Trim", (.02, .36, .42), (3.98, y * 1.05, .40), None, 0)
@@ -727,7 +740,7 @@ def build_pump():
         if left:
             # instruments: engine trio, governor, switches, two big masters
             pad("Fixed_PanelGrey", rect(2.60, 2.93, 1.915, 2.130, .012, 2), soft1(.006, .003), mp); gauge(mp, 2.765, 2.022, .052, None, 16, .55, 7)
-            for x, z in ((2.875, 2.085), (2.655, 2.085), (2.875, 1.960), (2.655, 1.960)): gauge(mp, x, z, .026, None, 8, .3 + x % .3)
+            for x, z in ((2.875, 2.085), (2.655, 2.085), (2.875, 1.960), (2.655, 1.960)): gauge(mp, x, z, .026, None, 14, .3 + x % .3)
             pad("Fixed_PanelGrey", rect(2.36, 2.575, 1.915, 2.130, .012, 2), soft1(.006, .003), mp); pad("Trim", rect(2.385, 2.55, 1.935, 2.110, .012, 2), soft1(.014, .004), mp); cap("Fixed_Screen", rect(2.40, 2.535, 2.045, 2.098, 0, 0), .0145, mp)
             for i, c in enumerate(("Fixed_TagRed", "Fixed_TagYellow", "Fixed_TagGreen", "Fixed_TagYellow")): pad(c, rr(.026, .032, .006, 2, (2.415 + i * .035, 1.998)), soft1(.019, .003, .013), mp)
             for i in range(3): pad("Chrome", circ(.008, 6, (2.43 + i * .04, 1.958)), soft1(.026, .004, .013), mp)
@@ -735,24 +748,28 @@ def build_pump():
             for i in range(5): pad("Chrome" if i % 2 else "Fixed_PanelGrey", rr(.045, .026, .006, 1, (1.825, 1.945 + i * .038)), soft1(.012, .003), mp)
         else:
             for i, x in enumerate((2.62, 2.40)): gauge(mp, x, 2.022, .075, None, 20, (.42, .31)[i], 9)
-            pad("Silver", rect(2.74, 2.92, 1.93, 2.11, .01, 2), soft1(.006, .003), mp); pad("Silver", rect(1.80, 2.26, 1.93, 2.11, .02, 2), soft1(.008, .003), mp); [cap("Trim", rect(1.825, 2.235, z, z + .011, 0, 0), .0086, mp) for z in (1.955, 1.983, 2.011, 2.039, 2.067)]
+            pad("Fixed_PanelGrey", rect(2.73, 2.93, 1.915, 2.130, .012, 2), soft1(.006, .003), mp); gauge(mp, 2.83, 2.055, .052, None, 16, .5, 7)
+            for i, c in enumerate(("Fixed_TagGreen", "Fixed_TagYellow", "Fixed_TagRed")): pad(c, rr(.030, .028, .006, 2, (2.782 + i * .048, 1.948)), soft1(.016, .003, .006), mp)
+            pad("Silver", rect(1.80, 2.26, 1.93, 2.11, .02, 2), soft1(.008, .003), mp); [cap("Trim", rect(1.825, 2.235, z, z + .011, 0, 0), .0086, mp) for z in (1.955, 1.983, 2.011, 2.039, 2.067)]
         T = ["Fixed_TagYellow", "Silver", "Fixed_TagBlue", "Fixed_TagRed", "Fixed_TagGreen", "Fixed_HoseRed"]
-        for i in range(6 if left else 4): x = gx(i); gauge(mp, x, 1.775, .038, T[i], 11, .2 + .13 * i); pull(mp, x, 1.688, T[i])
-        for i in range(4 if left else 0): x = gx(i); gauge(mp, x, 1.565, .038, T[(i + 3) % 6], 11, .7 - .11 * i); pull(mp, x, 1.478, T[(i + 3) % 6])
+        for i in range(6 if left else 4): x = gx(i); gauge(mp, x, 1.775, .038, T[i], 16, .2 + .13 * i); pull(mp, x, 1.688, T[i])
+        for i in range(4 if left else 3): x = gx(i); gauge(mp, x, 1.565, .038, T[(i + 3) % 6], 16, .7 - .11 * i); pull(mp, x, 1.478, T[(i + 3) % 6])
         # two gated valves with crank wheels, tank level
-        for z, c in ((1.765, "Fixed_TagRed"), (1.545, "Silver")):
-            q = (2.045 if left else 2.28, z); sweep("Chrome", circ(.066, 14, q), [(0, .014), (.004, .036), (.015, .024)], mp); pad(c, circ(.053, 14, q), [(0, .020), (.02, .026)], mp); pad("Chrome", circ(.016, 7, q), [(0, .022), (.004, .036)], mp)
+        for vx, z, c in ((2.045, 1.765, "Fixed_TagRed"), (2.045, 1.545, "Silver")) if left else ((2.28, 1.765, "Fixed_TagRed"), (2.28, 1.545, "Silver"), (2.465, 1.545, "Fixed_TagBlue")):
+            q = (vx, z); sweep("Chrome", circ(.066, 18, q), [(0, .014), (.004, .036), (.015, .024)], mp); pad(c, circ(.053, 18, q), [(0, .020), (.02, .026)], mp); pad("Chrome", circ(.016, 10, q), [(0, .022), (.004, .036)], mp)
             lathe("Trim", [(.011, 0), (.013, .022), (0, .034)], mp(q[0] - .046, q[1] - .020, .030), (0, 1, 0), 6)
         x = 1.885 if left else 2.06; pad("Fixed_TagBlue", rect(x - .042, x + .042, 1.63, 1.83, .010, 2), soft1(.010, .003), mp)
-        for i, c in enumerate(("Fixed_TagRed", "Fixed_AmberLens", "Fixed_AmberLens", "Fixed_AmberLens", "Fixed_TagGreen")): pad(c, circ(.0105, 5, (x, 1.658 + i * .036)), [(0, .010), (.004, .017)], mp)
+        for i, c in enumerate(("Fixed_TagRed", "Fixed_Amber", "Fixed_Amber", "Fixed_Amber", "Fixed_TagGreen")): pad(c, circ(.0105, 5, (x, 1.658 + i * .036)), [(0, .010), (.004, .017)], mp)
         for q, d in (((1.885, 1.545), 0), ((2.34 if left else 1.90, 1.478), 0)): pull(mp, *q, "Silver")
-        for q in ((2.18, 1.60), (2.36, 1.60)) if left else ((2.80, 1.56), (2.62, 1.56), (2.80, 1.48)): pad("Silver", rr(.10, .06, 0, 0, q), soft1(.005, .003), mp)
+        for q in ((2.18, 1.60), (2.36, 1.60)) if left else ((1.90, 1.80), (1.90, 1.715), (1.90, 1.63)):
+            pad("Silver", rr(.10, .06, 0, 0, q), soft1(.005, .003), mp)
+            for k, w in ((.013, .076), (0, .060), (-.013, .070)): cap("Trim", rr(w, .0055, 0, 0, (q[0], q[1] + k)), .0075, mp)
         # plumbing
         c = (2.06, 1.085); flange(mp, c, .172, .016, "Silver", 22, 8); lathe("Silver", [(.142, 0), (.134, .016), (.104, .050)], mp(*c, .014), (0, 1, 0), 20)
         cap_fitting(mp(*c, .055), (0, 1, -.10), .112, .135, "SilverDark", 20, 6)
         for x in ((2.46, 2.76) if left else (2.46, 2.74)):
-            f = (x, 1.225); flange(mp, f, .084, .012, "Silver", 14, 4); lathe("Chrome", [(.062, 0), (.056, .022), (.046, .050)], mp(*f, .010), (0, 1, -.12), 14); cap_fitting(mp(x, 1.222, .040), (0, 1, -.85), .046, .150, "Chrome", 12, 5)
-        f = (2.44, .935); flange(mp, f, .062, .012, "Silver", 12, 0); cap_fitting(mp(*f, .010), (0, 1, -.15), .040, .105, "Chrome", 12, 5)
+            f = (x, 1.225); flange(mp, f, .084, .012, "Silver", 14, 4); lathe("Chrome", [(.062, 0), (.056, .022), (.046, .050)], mp(*f, .010), (0, 1, -.12), 14); cap_fitting(mp(x, 1.222, .040), (0, 1, -.85), .046, .150, "Chrome", 16, 5)
+        f = (2.44, .935); flange(mp, f, .062, .012, "Silver", 12, 0); cap_fitting(mp(*f, .010), (0, 1, -.15), .040, .105, "Chrome", 16, 5)
         # relief lever in a slot, drain levers, access door
         pad("Silver", rr(.085, .30, .04, 4, (2.29, .955)), soft1(.008, .003), mp); cap("Trim", rr(.022, .22, .0109, 2, (2.29, .955)), .0085, mp); tube("Chrome", [mp(2.29, .99, .0), mp(2.29, .90, .085)], .009, 7); lathe("Trim", [(.013, -.012), (.018, 0), (.012, .014), (0, .018)], mp(2.29, .893, .090), (0, 1, 0), 7)
         for i in range(4):
@@ -764,7 +781,7 @@ def build_pump():
         # panel lights and the grab bar on the chest
         tube("Chrome", [(1.82, 1.175, 2.395), (2.36, 1.175, 2.395)], .015, 8)
         for x in (1.80, 2.38): rbox("Chrome", (.040, .075, .045), (x, 1.15, 2.395), None, 0, 1, ("-y",))
-        lamp_pod(plane((2.09, 1.065, 2.53), (1, 0, 0), (0, -.30, .42), (0, .42, .30)), (0, 0), .20, .075, "ReverseLight", 7, 1, style="flute", depth=.04)
+        lamp_pod(plane((2.09, 1.065, 2.53), (1, 0, 0), (0, -.30, .42), (0, .42, .30)), (0, 0), .20, .075, "LightWhite", 7, 1, style="flute", depth=.04)
         if not left:  # wheel chocks on the running board
             for x in (2.10, 2.42): pad("Fixed_TagYellow", rounded([(x, .658), (x + .25, .658), (x + .07, .80)], .012, 2), [(.006, 1.12), (0, 1.126), (0, 1.234), (.006, 1.24)], side_at(0), True)
     both(half)
@@ -789,10 +806,18 @@ def build_rear():
             for i in range(n): x = x0 + (x1 - x0) * (i + .6) / (n + .2); tube("Silver", [(x, y, lo + .03), (x, y, hi - .03)], .0155, 6, caps=False)
         for x in (-1.30, 1.00):
             rbox("Silver", (.05, .035, .78), (x, 1.195, 2.04), None, .008); rbox("Silver", (.05, .30, .035), (x, 1.05, 1.765), None, 0); rbox("Silver", (.05, .30, .035), (x, 1.05, 2.365), None, 0); rbox("Trim", (.066, .022, .10), (x, 1.215, 2.05), None, .006, 1, ("-y",))
-        rbox("Fixed_Canvas", (.15, .30, .80), (-2.215, 1.105, 2.03), None, .06, 2)
-        for z in (1.80, 2.26): rbox("Trim", (.168, .318, .055), (-2.21, 1.105, z), None, .012, 1, ("+x",)); rbox("Trim", (.18, .016, .050), (-2.06, 1.180, z), None, 0)
+        # strapped canvas cover over the ladder ends: pinched at the straps, full between them, soft ends
+        ring = [(math.copysign(abs(math.cos(a)) ** .62, math.cos(a)) * .088, math.copysign(abs(math.sin(a)) ** .62, math.sin(a)) * .158) for a in (2 * pi * (i + .5) / 16 for i in range(16))]
+        def loft(part, rows, ends=True):
+            vs = [(-2.222 + x * k, 1.105 + y * k ** .6, z) for z, k in rows for x, y in ring]; n = 16; m = len(rows)
+            add(part, vs, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)] + ([tuple(range(n))[::-1], tuple(range((m - 1) * n, m * n))] if ends else []))
+        half_rows = [(.0, 1.06), (.12, 1.03), (.19, .955), (.23, .935), (.27, .955), (.33, 1.0), (.372, .90), (.395, .70), (.402, .45)]
+        loft("Fixed_Canvas", [(2.03 - d, k) for d, k in half_rows[::-1]] + [(2.03 + d, k) for d, k in half_rows[1:]])
+        for z in (1.80, 2.26):
+            loft("Trim", [(z - .027, .95), (z - .024, 1.00), (z + .024, 1.00), (z + .027, .95)], False); rbox("Trim", (.18, .014, .046), (-2.06, 1.185, z), None, 0)
+            rbox("Chrome", (.010, .046, .062), (-2.310, 1.105, z), None, .003)
         # hard suction hose
-        r, x0, x1, c = .076, -1.72, 1.36, (1.035, 2.80); n = 13; pr = []
+        r, x0, x1, c = .076, -1.72, 1.36, (1.035, 2.80); n = 11; pr = []
         for i in range(n): a = (x1 - x0) * i / n; d = (x1 - x0) / n; pr += [(r - .008, a), (r, a + d * .5)]
         pr.append((r - .007, x1 - x0)); lathe("Trim", pr, (x0, *c), (1, 0, 0), 8)
         for x, s in ((x0, -1), (x1, 1)): lathe("Chrome", [(r * .95, -.02), (r * 1.14, -.01), (r * 1.14, .05), (r * 1.26, .055), (r * 1.26, .105), (r * .92, .11), (r * .86, .06)], (x, *c), (s, 0, 0), 11); lathe("Grille", [(r * .9, .06), (0, .06)], (x, *c), (s, 0, 0), 12)
@@ -803,22 +828,22 @@ def build_rear():
         o = rr(.205, .70, .035, 3, (y, z)); sweep("Chrome", o, [(-.004, -.01), (-.003, .026), (.008, .035), (.019, .022)], mp)
         cells = [(y, z + (1.5 - i) * .1635) for i in range(4)]; hs = [rr(.155, .145, .022, 2, c) for c in cells]; dom = inset(ccw(o), .019)
         panel(mp, [(dom, True)] + [(h, True) for h in hs], lambda u, v: None if not inside((u, v), dom) or any(inside((u, v), h) for h in hs) else ("Chrome", .022, None))
-        for c, h, part in zip(cells, hs, ("Brake" + s, "TailLens", "Fixed_AmberLens", "ReverseLight")):
+        for c, h, part in zip(cells, hs, ("Brake" + s, "TailLens", "Fixed_Amber", "ReverseLight")):
             sweep("LampHousing", h, [(0, .022), (.010, .006)], mp)
             if part.startswith("Brake"): leds(part, mp, c, .139, .129, 4, 4, .010)
             else: flutes(part, mp, c, .139, .129, 6, .006, .011, part == "ReverseLight")
         # warning lights and work lamps up top
         rbox("Trim", (.12, .17, .13), (-2.00, 1.0, 2.83), None, .014); lamp_pod(rear_at(-2.06), (1.0, 2.83), .185, .145, "LightRed_Rear" if left else "LightBlue_Rear", 4, 3)
-        lamp_pod(side_at(1.205 if left else 1.085), (-1.99, 2.60 if left else 2.83), .11, .10, "LightAmber", 3, 1)
+        lamp_pod(side_at(1.205 if left else 1.085), (-1.99, 2.60 if left else 2.83), .11, .10, "LightRed_Side", 3, 2)
         q = V((-1.97, .90, 3.06)); tube("Chrome", [q, q + V((0, 0, .07))], .014, 6, caps=False); d = V((-1, .10, -.30)).normalized(); e = q + V((.02, 0, .130))
-        lathe("Chrome", [(0, -.070), (.050, -.055), (.078, .002), (.078, .016), (.068, .014)], e, d, 12); lathe("Reflector", [(.070, .010), (0, -.022)], e, d, 12); lathe("LampGlass", [(.069, .012), (0, .024)], e, d, 12)
-        lathe("ReverseLight", [(.016, -.02), (.014, .006), (0, .010)], e, d, 8)
+        lathe("Chrome", [(0, -.070), (.050, -.055), (.078, .002), (.078, .016), (.068, .014)], e, d, 12); lathe("Silver", [(.070, .006), (0, -.022)], e, d, 12); lathe("LampGlass", [(.069, .012), (0, .024)], e, d, 12)
+        lathe("LightWhite", [(.016, -.02), (.014, .006), (0, .010)], e, d, 8)
         # grab rails and a step light
-        grab((-2.06, .845, .86), (-2.06, .845, 1.80 if left else 1.56), (-.075, 0, 0)); pad("ReverseLight", rr(.07, .035, .012, 2, (.64, .80)), soft1(.014, .005), rear_at(-1.88))
+        grab((-2.06, .845, .86), (-2.06, .845, 1.80 if left else 1.56), (-.075, 0, 0)); pad("LightWhite", rr(.07, .035, .012, 2, (.64, .80)), soft1(.014, .005), rear_at(-1.88))
         if left: pad("Plate", rect(INR + .035, 1.19, 1.60, 2.40, .01, 1), [(0, .0), (.002, .005)], mp)
         if left: span("Paint", (-2.052, -1.95), (INR, 1.20), (2.40, 3.0), .004, 1, ("+x",))
         # rear outlets
-        c = (.655, 1.36) if left else (.655, 1.20); flange(rear_at(-1.88), c, .072, .012, "Silver", 12, 0); cap_fitting(rear_at(-1.88)(*c, .01), (-1, 0, -.45), .046, .140, "Chrome", 12, 5)
+        c = (.655, 1.36) if left else (.655, 1.20); flange(rear_at(-1.88), c, .072, .012, "Silver", 12, 0); cap_fitting(rear_at(-1.88)(*c, .01), (-1, 0, -.45), .046, .140, "Chrome", 16, 5)
     both(half)
     grab((-1.90, -.70, BED - .07), (-1.90, .70, BED - .07), (-.085, 0, 0))
     # folded hose
@@ -838,11 +863,11 @@ def build_lightbar():
     def half():
         names = ("LightWhite", "LightBlue_BarInner", "LightRed_BarInner", "LightBlue_BarOuter", "LightRed_BarOuter")
         for i, nm in enumerate(names):
-            y = .103 + i * .2005
+            y = (.096, .316, .508, .728, .920)[i]
             for s in (1, -1):
-                mp = plane((x + s * .080, y, z + .098), (0, 1, 0), (0, 0, 1), (s, 0, 0)); part = nm if s > 0 or i else "LightAmber"
-                o = rr(.182, .070, 0, 0); sweep("Reflector", o, [(0, .030), (.011, .004)], mp); sweep("Trim", o, [(0, -.034), (0, .030)], mp); flutes(part, mp, (0, 0), .162, .050, 3, .005, .016)
-        span("Trim", (x - .045, x + .045), (.01, 1.0), (z + .056, z + .125), 0); mp = side_at(1.004); flutes("LightRed_Side", mp, (x, z + .095), .14, .045, 4, 0, .012)
+                mp = plane((x + s * .080, y, z + .098), (0, 1, 0), (0, 0, 1), (s, 0, 0)); part = nm if s > 0 or i else "LightRed_BarInner"
+                o = rr(.176, .070, 0, 0); sweep("Silver", o, [(0, .030), (.011, .004)], mp); sweep("Trim", o, [(0, -.034), (0, .030)], mp); flutes(part, mp, (0, 0), .154, .050, 3, .005, .016)
+        span("Trim", (x - .045, x + .045), (.01, 1.0), (z + .056, z + .125), 0); mp = side_at(1.004); flutes("LightRed_BarOuter", mp, (x, z + .095), .14, .045, 4, 0, .012)
     both(half)
 
 
@@ -877,26 +902,26 @@ def build_interior():
 
 # ---------------------------------------------------------------- wheels
 def build_wheels():
-    R = .52; tread = [(R, -.102), (R, -.046), (R - .014, -.039), (R, -.032), (R, .032), (R - .014, .039), (R, .046), (R, .102)]
+    R = .52; tread = [(R, -.102), (R, -.010), (R - .016, 0), (R, .010), (R, .102)]
     side = [(.288, .126), (.325, .146), (.445, .150), (.507, .122)]
-    full = [(.34, -.145)] + [(r, -h) for r, h in side[3:]] + tread + side[::-1]; plain = [(.30, -.14), (.42, -.152), (.505, -.12), (R, -.10), (R, .10), (.505, .12), (.42, .152)]
+    full = [(0, -.125), (.34, -.150)] + [(r, -h) for r, h in side[3:]] + tread + side[::-1]; plain = [(0, -.125), (.30, -.14), (.42, -.150), (.505, -.12), (R, -.10), (R, .10), (.505, .12)]
     def tire(name, off, prof, n):
         lathe(name, prof, (0, off, 0), (0, 1, 0), n); vs = PARTS[name][0]; k = len(prof); b = len(vs) - k * n
         for j, (r, h) in enumerate(prof):  # shoulder lugs
-            if abs(r - .507) < 1e-4 and n == 32:
+            if abs(r - .507) < 1e-4 and n == 40:
                 for i in range(0, n, 2): q = vs[b + j * n + i]; s = (r - .020) / r; q.x *= s; q.z *= s
-    def rim(pre, off, disc, hub, hubr, n=28):
+    def rim(end, off, disc, hub, hubr, n=28):
         Y = lambda r, h: (r, h + off); A = ((0, 0, 0), (0, 1, 0), n)
-        lathe(pre + "Rim", [Y(.293, .128), Y(.287, .142), Y(.275, .140), Y(.266, .110), Y(.252, disc + .004)], *A)
+        lathe("WheelRim" + end, [Y(.293, .128), Y(.287, .142), Y(.275, .140), Y(.266, .110), Y(.252, disc + .004)], *A)
         prof = [(0, disc + .030), (.150, disc + .030), (.172, disc + .024), (.205, disc + .008), (.253, disc + .004)]; mp = plane((0, off, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0)); f = lambda u, v, h=0.0: mp(u, v, lerp(prof, math.hypot(u, v)) + h); f.flip = mp.flip
         holes = [circ(.0240, 6, (.213 * math.cos(2 * pi * i / 10), .213 * math.sin(2 * pi * i / 10))) for i in range(10)]; out, inn = circ(.252, n), circ(.160, 20)
-        panel(f, [(out, True), (inn, True)] + [(h, True) for h in holes], lambda u, v: None if math.hypot(u, v) < .1585 or math.hypot(u, v) > .252 else (pre, 0, None) if any(inside((u, v), h) for h in holes) else (pre + "Rim", 0, None))
-        lathe(pre + "Rim", [Y(.161, disc + .0275), Y(.158, disc + .034), Y(.100, disc + .034)], *A[:2], 20)
+        panel(f, [(out, True), (inn, True)] + [(h, True) for h in holes], lambda u, v: None if math.hypot(u, v) < .1585 or math.hypot(u, v) > .252 else ("Wheel" + end, 0, None) if any(inside((u, v), h) for h in holes) else ("WheelRim" + end, 0, None))
+        lathe("WheelRim" + end, [Y(.161, disc + .0275), Y(.158, disc + .034), Y(.100, disc + .034)], *A[:2], 20)
         for i in range(10):
-            a = 2 * pi * (i + .5) / 10; lathe(pre + "Hub", [(.0165, 0), (.0145, .024), (0, .034)], (.132 * math.cos(a), off + disc + .034, .132 * math.sin(a)), (0, 1, 0), 5)
-        lathe(pre + "Hub", [Y(hubr + .010, disc + .034), Y(hubr, disc + .046), Y(hubr * .97, hub - .022), Y(hubr * .80, hub - .004), Y(hubr * .40, hub), Y(hubr * .34, hub - .006), Y(0, hub - .005)], (0, 0, 0), (0, 1, 0), 15)
-    tire("Wheel", 0, full, 32); rim("Wheel", 0, .062, .170, .098)
-    tire("WheelRear", .168, full, 32); tire("WheelRear", -.168, plain, 16); rim("WheelRear", .168, -.055, .105, .088)
+            a = 2 * pi * (i + .5) / 10; lathe("WheelHub" + end, [(.0165, 0), (.0145, .024), (0, .034)], (.132 * math.cos(a), off + disc + .034, .132 * math.sin(a)), (0, 1, 0), 5)
+        lathe("WheelHub" + end, [Y(hubr + .010, disc + .034), Y(hubr, disc + .046), Y(hubr * .97, hub - .022), Y(hubr * .80, hub - .004), Y(hubr * .40, hub), Y(hubr * .34, hub - .006), Y(0, hub - .005)], (0, 0, 0), (0, 1, 0), 20)
+    tire("Wheel", 0, full, 40); rim("", 0, .062, .170, .098)
+    tire("WheelRear", .168, full[2:], 40); tire("WheelRear", -.168, plain, 16); rim("Rear", .168, -.055, .105, .088)
 
 
 def place_wheels(obs):
@@ -973,6 +998,7 @@ SHOTS = {  # eye, target, lens (or minus the ortho width)
     "f34R": ((11.6, -5.6, 1.75), (4.0, -.15, 1.30), 34), "f34L": ((12.2, 5.6, 1.9), (3.8, 0, 1.35), 36),
     "r34R": ((-7.2, -5.2, 1.9), (.3, -.2, 1.45), 32), "r34L": ((-7.2, 5.2, 1.9), (.3, .2, 1.45), 32),
     "lamps": ((8.1, 2.0, 1.45), (6.25, .72, 1.22), 46), "nose": ((8.9, -1.5, 1.6), (6.2, -.1, 1.25), 40),
+    "under": ((-3.6, 3.4, .12), (2.0, 0, .75), 22), "cowl": ((8.6, 1.5, 2.25), (6.2, .1, 1.62), 46),
     "pumpL": ((2.9, 4.4, 1.6), (2.36, 1.1, 1.62), 44), "pumpR": ((1.9, -4.4, 1.6), (2.36, -1.1, 1.62), 44),
     "dbg": ((1.9, -3.2, 1.45), (1.62, -1.2, 1.42), 120),
     "tail": ((-4.6, -1.9, 1.6), (-2.0, -.45, 1.45), 34), "tailL": ((-4.6, 2.0, 1.7), (-2.0, .5, 1.5), 34),
