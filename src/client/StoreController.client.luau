@@ -414,6 +414,9 @@ task.spawn(function()
 		task.wait(1.5)
 		if backdrop.Visible then
 			refresh()
+			if not near then
+				setOpen(false) -- walked away from the counter
+			end
 		end
 	end
 end)

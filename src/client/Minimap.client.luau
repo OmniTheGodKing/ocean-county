@@ -1,6 +1,6 @@
 --!strict
--- Round minimap, bottom left. North is up. Drawn once from MapData into one container with Frames; every frame we only
--- move that container (and a handful of markers), never rebuild it.
+-- Round minimap, bottom left. North is up. Roblox can't clip turned frames to a circle, so the circle is done with math:
+-- each frame, the streets and buildings near you are trimmed to the edge before they're placed. Frames are made once and reused.
 --
 -- Shows: you (arrow), the call you're attached to (marker, clamped to the edge when it is off the map circle), and
 -- your own agency's units (positions come from MDTQuery "units": rounded unless the unit is on a call).
@@ -39,8 +39,7 @@ local ROAD = Color3.fromRGB(96, 100, 108)
 local WATER = Color3.fromRGB(52, 96, 150)
 local BUILDING = Color3.fromRGB(150, 140, 126)
 
--- A CanvasGroup, because a plain frame with round corners still shows its children outside the circle
-local clip = Instance.new("CanvasGroup")
+local clip = Instance.new("Frame")
 clip.Name = "Minimap"
 clip.AnchorPoint = Vector2.new(0, 1)
 clip.BackgroundColor3 = ground
@@ -55,11 +54,6 @@ ring.Transparency = 0.4
 ring.Thickness = 2
 ring.Parent = clip
 
-local container = Instance.new("Frame")
-container.Name = "Map"
-container.BackgroundTransparency = 1
-container.Parent = clip
-
 local size = 160 -- pixels across, set by layout()
 local scale = size / 2 / VIEW_RADIUS -- pixels per stud
 
@@ -73,37 +67,70 @@ local function frame(parent: Instance, color: Color3, order: number): Frame
 	return f
 end
 
--- Static layer: river, streets, buildings. Built once per size (the size only changes with the layout mode).
-local function drawStatic()
-	for _, child in container:GetChildren() do
-		child:Destroy()
-	end
-	container.Size = UDim2.fromOffset((bounds.maxX - bounds.minX) * scale, (bounds.maxZ - bounds.minZ) * scale)
-	local function px(x: number, z: number): Vector2
-		return Vector2.new((x - bounds.minX) * scale, (z - bounds.minZ) * scale)
-	end
-	local river = frame(container, WATER, 1)
-	local mid = px(0, (MapData.river.z0 + MapData.river.z1) / 2)
-	river.Position = UDim2.fromOffset(mid.X, mid.Y)
-	river.Size = UDim2.fromOffset((bounds.maxX - bounds.minX) * scale, (MapData.river.z1 - MapData.river.z0) * scale)
-	for _, street in MapData.streets do
-		local pts = street.pts
-		for i = 1, #pts / 2 - 1 do
-			local ax, az, bx, bz = pts[i * 2 - 1], pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2]
-			local center = px((ax + bx) / 2, (az + bz) / 2)
-			local length = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-			local seg = frame(container, ROAD, 2)
-			seg.Position = UDim2.fromOffset(center.X, center.Y)
-			seg.Size = UDim2.fromOffset(length * scale + 1, math.max(street.w * scale, 2))
-			seg.Rotation = math.deg(math.atan2(bz - az, bx - ax))
+-- Streets, buildings and the river in world studs, each with the one frame that draws it
+type Street = { ax: number, az: number, dx: number, dz: number, length: number, w: number, frame: Frame }
+type Block = { x0: number, x1: number, z0: number, z1: number, frame: Frame }
+local streets: { Street } = {}
+local blocks: { Block } = {}
+
+local function addBlock(x0: number, x1: number, z0: number, z1: number, color: Color3, order: number)
+	table.insert(blocks, { x0 = x0, x1 = x1, z0 = z0, z1 = z1, frame = frame(clip, color, order) })
+end
+-- The river in thin strips, so its ends follow the circle
+for z = MapData.river.z0, MapData.river.z1 - 1, 12 do
+	addBlock(bounds.minX, bounds.maxX, z, math.min(z + 12, MapData.river.z1), WATER, 1)
+end
+for _, street in MapData.streets do
+	local pts = street.pts
+	for i = 1, #pts / 2 - 1 do
+		local ax, az, bx, bz = pts[i * 2 - 1], pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2]
+		local length = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+		if length > 0.1 then
+			local f = frame(clip, ROAD, 2)
+			f.Rotation = math.deg(math.atan2(bz - az, bx - ax))
+			table.insert(streets, { ax = ax, az = az, dx = (bx - ax) / length, dz = (bz - az) / length, length = length, w = street.w, frame = f })
 		end
 	end
-	for _, b in MapData.buildings do
-		if b.floors > 0 then
-			local center = px(b.x, b.z)
-			local f = frame(container, BUILDING, 3)
-			f.Position = UDim2.fromOffset(center.X, center.Y)
-			f.Size = UDim2.fromOffset(math.max(b.w * scale, 2), math.max(b.d * scale, 2))
+end
+for _, b in MapData.buildings do
+	if b.floors > 0 then
+		addBlock(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2, BUILDING, 3)
+	end
+end
+
+-- Places everything for a player at px, pz
+local function drawMap(px: number, pz: number)
+	local half = size / 2
+	for _, s in streets do
+		-- Along the street: how far its closest point to you is, and how much of it is inside the circle there
+		local along = (px - s.ax) * s.dx + (pz - s.az) * s.dz
+		local off = math.abs((px - s.ax) * -s.dz + (pz - s.az) * s.dx) + s.w / 2
+		local reach = VIEW_RADIUS * VIEW_RADIUS - off * off
+		local from, to = 0, 0
+		if reach > 0 then
+			local r = math.sqrt(reach)
+			from, to = math.max(0, along - r), math.min(s.length, along + r)
+		end
+		local f = s.frame
+		f.Visible = to > from
+		if to > from then
+			local mid = (from + to) / 2
+			f.Position = UDim2.fromOffset(half + (s.ax + s.dx * mid - px) * scale, half + (s.az + s.dz * mid - pz) * scale)
+			f.Size = UDim2.fromOffset((to - from) * scale + 1, math.max(s.w * scale, 2))
+		end
+	end
+	for _, b in blocks do
+		local x0, x1, z0, z1 = b.x0 - px, b.x1 - px, b.z0 - pz, b.z1 - pz
+		-- Trim each way to the circle's width at the block's far edge (or near edge, when that would hide all of it)
+		local farZ = math.min(math.max(math.abs(z0), math.abs(z1)), VIEW_RADIUS * 0.98)
+		local wide = math.sqrt(VIEW_RADIUS * VIEW_RADIUS - farZ * farZ)
+		x0, x1 = math.max(x0, -wide), math.min(x1, wide)
+		z0, z1 = math.max(z0, -farZ), math.min(z1, farZ)
+		local f = b.frame
+		f.Visible = x1 > x0 and z1 > z0
+		if f.Visible then
+			f.Position = UDim2.fromOffset(half + (x0 + x1) / 2 * scale, half + (z0 + z1) / 2 * scale)
+			f.Size = UDim2.fromOffset((x1 - x0) * scale, (z1 - z0) * scale)
 		end
 	end
 end
@@ -197,16 +224,15 @@ local function layout()
 	local newSize = if compact then 96 else 168
 	clip.Size = UDim2.fromOffset(newSize, newSize)
 	clip.Position = if compact then UDim2.new(0, 10, 1, -250) else UDim2.new(0, 14, 1, -66) -- above the button bar
-	if newSize ~= size or #container:GetChildren() == 0 then
-		size = newSize
-		scale = size / 2 / VIEW_RADIUS
-		drawStatic()
-	end
+	size = newSize
+	scale = size / 2 / VIEW_RADIUS
 end
 UI.onCompactChanged(layout)
 layout()
 
 local EDGE = 10
+local drawnAt = Vector3.new(1e6, 0, 0)
+local drawnSize = 0
 
 RunService.RenderStepped:Connect(function()
 	local character = player.Character
@@ -218,7 +244,10 @@ RunService.RenderStepped:Connect(function()
 	clip.Visible = true
 	local pos = root.Position
 	local half = size / 2
-	container.Position = UDim2.fromOffset(half - (pos.X - bounds.minX) * scale, half - (pos.Z - bounds.minZ) * scale)
+	if (pos - drawnAt).Magnitude > 0.5 or drawnSize ~= size then
+		drawnAt, drawnSize = pos, size
+		drawMap(pos.X, pos.Z)
+	end
 	local look = root.CFrame.LookVector
 	selfArrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
 

@@ -51,7 +51,7 @@ function interior(spec) {
 		for (const h of cuts) {
 			if (h.a < from - 0.01) throw Error(`${spec.name}: openings overlap near ${h.a} on ${axis} line`);
 			put(from, h.a, y[0], y[1]);
-			put(h.a, h.b, y[0], Math.min(y[1], h.lo));
+			if (h.lo > 0) put(h.a, h.b, y[0], Math.min(y[1], h.lo)); // doorways get a threshold, not wall
 			put(h.a, h.b, Math.max(y[0], h.hi), y[1]);
 			from = h.b;
 		}

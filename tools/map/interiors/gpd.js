@@ -35,7 +35,7 @@ function build(at, dir) {
 	it.opening({ kind: "open", axis: "x", t: -Z, at: 0, w: FRONT * 2, h: 36.4 });
 	for (const m of WINDOWS.front) it.opening({ kind: "window", axis: "x", t: -Z, at: m, ...WIN });
 	for (const m of WINDOWS.left) it.opening({ kind: "window", axis: "z", t: -X, at: m, ...WIN });
-	for (const m of WINDOWS.right) it.opening({ kind: "window", axis: "z", t: X, at: m, ...WIN, w: 7.5 });
+	for (const m of WINDOWS.right) it.opening({ kind: "window", axis: "z", t: X, at: m, ...WIN });
 	for (const [m, label] of ROLL) it.opening({ axis: "z", t: X, at: m, w: ROLL_W, h: ROLL_H, style: "roll", access: LAW, free: -1, vision: label !== "SALLY PORT", color: label === "SALLY PORT" ? [86, 92, 100] : undefined });
 	// staff side. Anyone can walk out, only police can walk in
 	it.opening({ axis: "x", t: -31.5, at: 0, w: 6, access: LAW, free: 1, label: "STAFF ONLY" });

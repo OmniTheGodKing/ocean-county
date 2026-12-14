@@ -112,6 +112,24 @@ local function assemble(spec: MeshBlockData.Building, found: { [string]: MeshPar
 		part.Position = Vector3.new(box[1], (top + bottom) / 2, box[3])
 		part.Parent = model
 	end
+	local sets: { MeshBlockData.Boxes } = spec.boxes or {}
+	for _, set in sets do
+		for _, box in set.list do
+			local part = Instance.new("Part")
+			part.Name = set.name
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
+			part.Size = Vector3.new(box[4], box[5], box[6])
+			part.Position = Vector3.new(box[1], box[2], box[3])
+			part.Color = Color3.fromRGB(set.color[1], set.color[2], set.color[3])
+			part.Material = (Enum.Material :: any)[set.material]
+			part.Reflectance = set.shine
+			part.Parent = model
+		end
+	end
 	for _, spec2 in spec.signs do
 		sign(spec2, model)
 	end
