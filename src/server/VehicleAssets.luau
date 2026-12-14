@@ -12,6 +12,7 @@ local VehicleAssets = {}
 local ASSETS: { [string]: number } = {
 	danton_striker = 124691886667035,
 	keystone_guardian = 82564576375231,
+	forge_medix = 111602825867933,
 }
 
 local NEEDED = { "MarkFront", "MarkRear", "Paint", "Wheel" }
