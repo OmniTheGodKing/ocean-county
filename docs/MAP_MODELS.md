@@ -82,3 +82,14 @@ Checked in Studio on 2026-12-13: triangle count matches Blender, no building ove
 - Players see the old Part buildings for a moment at server start while the meshes download.
 
 Licenses are listed in `docs/DEPENDENCIES.md`.
+
+## Furniture and the GPD lobby
+
+Stand-ins are made by `tools/map/furniture.js` and tagged with a `PropId`. `PropMeshes.luau` covers them with uploaded models.
+
+1. Model and bake: `blender -b --factory-startup --python tools/blender/props/police_set2.py -- <bake folder> render bake`. Front faces -y in Blender, origin on the floor in the middle, and anything off center has to sit where the stand-in has it.
+2. Write a `scene.json` in the bake folder listing the pieces (`{ "groups": { "sofa": { "tex": "Rest", "at": [[0,0,0,0]] } } }`).
+3. `node tools/studio/export_props.js assets/map/blocks/<set>.glb <bake folder>`. 20 MB at most per file.
+4. Add the PropId to `RULES` in `PropMeshes.luau`.
+5. Look before uploading: `node tools/studio/preview_swap.js <temp folder> <bake folder> <set>`, build that folder with rojo, run the swap in Edit mode (line at the top of the file).
+6. Ask Kendrick, upload once, put the id in `gpd_assets.json`, run `node tools/map/build_props.js`.

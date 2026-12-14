@@ -2,20 +2,31 @@
 
 Updated: 2026-12-14
 
-## GPD rooms rebuild (2026-12-14, started 5am ET)
-Kendrick said the police station rooms are low poly. They're right: the rooms still use Part stand-ins, because nothing modeled has been uploaded (the approved lobby included).
-- Done: 14 detailed props in `tools/blender/props/police_set.py`, baked to the lobby standard, plus carpet and ceiling tile. Patrol office looked at in Studio beside a player. The other rooms have the same props placed but have not been looked at.
-- To see it: bake, then `tools/studio/stage_rooms.js` (steps are at the top of both files). It shows from memory in Edit mode, nothing uploaded.
-- **Kendrick said yes to uploading the GPD furniture and the lobby (2026-12-14, about 5:10am ET).** Upload files: `assets/map/blocks/gpd_furniture.glb` and the four `gpd_lobby_*.glb`, made by `tools/studio/export_props.js`. Upload each ONCE the way MAP_MODELS.md says, from a Studio window with Prototype V1 open, and write the ids in `assets/map/blocks/assets.json` right away. If an id is already there, it's done.
-- **Uploaded 5:10am ET, ids in `assets/map/blocks/gpd_assets.json`. Do not upload again.** Four approved. `gpd_lobby_props` was still processing: read its operation (id in that file) and save the asset id. Furniture and lobby walls were loaded in Studio: sizes match and all four texture maps are on, only Glow and CeilingBack need their color set. The other three files have not been loaded yet. The .json files next to the .glb have sizes and places (furniture in world studs, lobby in lobby.py's frame).
-- NEXT: the PropService below, then play test. `bin` and `plant` are not in the furniture file (plant is in gpd_lobby_props). My Studio window with Prototype V1 open is process 10432, nothing in it was changed.
-- After the upload: a PropService that loads the two models, checks sizes against the .json files, turns meshes 180 degrees, places them at `at`, and makes the stand-ins see-through but still solid. Lobby frame: local x = -x, local z = y - 37.8 in lobby.py terms.
-- **The game itself has not changed yet.** It needs Kendrick's yes to upload, then a service that swaps the stand-ins by PropId and keeps their invisible boxes for collision and seats.
-- Still stand-ins: table, podium, gun rack, evidence table, radio charger, kitchen, sofa, interview table, booking desk, height chart, cell bunk and toilet, workbench, tool chest, extinguisher, wall screens. Walls are still plain plaster, doors and window frames still plain parts.
-- Trim later: the vending machine is 17,820 triangles.
+## GPD rooms rebuild (2026-12-14)
+Kendrick said the police station rooms were low poly. The lobby they approved and detailed furniture are now in the game, in all six interiors.
+
+**In the game, uploaded with Kendrick's yes** (ids in `assets/map/blocks/gpd_assets.json`, never upload these again):
+- The approved GPD lobby, refit around the station's working doors.
+- Desks, chairs, filing cabinets, lockers, shelves, benches, vending machines, boards, carpet and tiled ceilings (`tools/blender/props/police_set.py`).
+- Two of those went up twice. The first furniture file had smudged shading, and the first lobby had solid walls where the side doors are. The old ones are unused but still on the account.
+
+**How it works:** `PropMeshes.luau` loads the models at server start and puts each one over its plain stand-in. The stand-in turns see-through and keeps the collision and seats. If a model doesn't load, the plain piece stays. Steps to add a set: MAP_MODELS.md, "Furniture and the GPD lobby".
+
+**Play tested solo in Studio:** lobby, lockers, briefing, patrol office, sergeant, break room, hall and evidence looked at beside a player. Walked through all four lobby doors. Sat in lobby, briefing, office and break room seats.
+
+**Waiting for a yes to upload:** 15 more pieces in `assets/map/blocks/gpd_custody.glb` (gun rack, evidence table, radio charger, booking desk, height chart, interview table, cell bunk and toilet, tables, podium, sofa, kitchen, workbench, tool chest, extinguisher). Seen in the real rooms from memory with `tools/studio/preview_swap.js`, in Edit mode only. With them 371 of 492 pieces have a model. Without them it's 279.
+
+**After the yes:** upload once, add `"gpd_custody": "<id>"` to gpd_assets.json, run `node tools/map/build_props.js`, play test armory, booking, cells, interview, break room and garage.
+
+**Not done:**
+- The new furniture in the other five buildings hasn't been looked at in play.
+- Walls are plain plaster, doors, window frames and cell bars are plain parts.
+- Still plain: hospital gear, beds, dayroom tables, sinks and showers, gym, turnout racks, wall screens, the other buildings' front desks.
+- The vending machine is 17,820 triangles, trim it.
+- The console says "asset 203785492 type does not match". Source not found, nothing looks broken.
 
 ## Wake-up briefing, overnight build (2026-12-14)
-All 8 systems from `Feature Spec v1.txt` are in the game, and six buildings have real rooms with working doors. Everything is committed locally. Nothing was pushed, uploaded or published, and no live data was touched.
+All 8 systems from `Feature Spec v1.txt` are in the game, and six buildings have real rooms with working doors. Everything is committed locally. Nothing was pushed or published, and no live data was touched. The only uploads are the GPD ones above.
 
 ### What got built
 - **Dispatch, MDT, radio (systems 2 to 4):** new MDT with Queries, Map, Bolos and Active Units. A 911 call reached an officer's screen in 66 ms in my test. Four radio channels, mic on N, so 911 moved to the ; key. Round minimap bottom left.
@@ -39,11 +50,11 @@ Several scripts remembered objects in weak tables, and Roblox was dropping those
 - **Two-player things, none tested:** voice, cuffing, tasing, arrest, jail cells, slowing someone with a taser, sharing a call. Voice has to pass a Team Test before any publish.
 - Not tried: guns other than the pistol, cones and flares, radar, the cell door prompt, outfits saving after a respawn, phone screen sizes.
 - **Cars are still code-built stand-ins.** They sit better now, but they aren't the look you want. Two detailed models (Danton Striker sedan, Forge Medix ambulance) were started and paused to save usage.
-- **Furniture is stand-in quality.** The approved front desk is still the target.
+- **Furniture:** see the GPD section above.
 - No upper floors. Other shops are still closed shells.
 
 ### Needs your yes
-Uploads, all listed in `UPLOAD_QUEUE.md`: 85 clothing textures, the front desk and lobby props, the patrol SUV.
+Uploads, all listed in `UPLOAD_QUEUE.md`: the second GPD furniture set, 85 clothing textures, the patrol SUV.
 
 ### Where the night stands
 At about 3:15am ET the 5-hour usage window was at 87%, so I paused the big work until it resets at 7:20am ET. After that: the sedan and ambulance models, then phone screen checks.

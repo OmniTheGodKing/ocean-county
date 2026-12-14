@@ -16,7 +16,7 @@ export type Asset = { asset: number, meshes: { Mesh } }
 
 local assets: { Asset } = {
 	{
-		asset = 79935685430795,
+		asset = 72745532029516,
 		meshes = {
 			{ name = "office_chair", kind = "piece", size = { 2.7, 4.4869, 2.55 }, mid = { 0, 2.2465, -0.2 } },
 			{ name = "cork_board", kind = "piece", size = { 9.11, 4.71, 0.148 }, mid = { 0, 0, 0.074 } },

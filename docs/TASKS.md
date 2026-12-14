@@ -40,6 +40,8 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Interiors: GPD, OCSO, jail, hospital, CSHP, Fire Station 1 | runtime + visual part (R81, R82) | c682def |
 | Detailed sedan and ambulance models | started, paused for usage | |
 | Detailed furniture props, and a service that swaps them in | todo | |
+| GPD lobby and detailed furniture (`PropMeshes.luau`, `police_set.py`) | runtime + visual in GPD HQ, other buildings owed | this commit |
+| Second furniture set: armory, custody, break room, garage (`police_set2.py`) | visual in Edit mode, needs upload yes | this commit |
 | GPD outside badge to the city shield | runtime + visual | this commit |
 | Save the VC Radio switch (save v15) | static | this commit |
 | Interiors for shops, City Hall, courthouse; upper floors | todo | |

@@ -93,7 +93,7 @@ function build(at, dir) {
 	it.sign(16.5, 4.4, 23.9, [0, -1], [6, 1.4], "UPPER FLOORS CLOSED", { back: COL.yellow, color: [20, 20, 20] });
 	// ---- sergeant and break room
 	P.desk(-50, 21, [0, -1], { w: 7.5, top: COL.walnut }); for (const x of [-52.5, -47.5]) P.sideChair(x, 16, [0, 1]);
-	P.cabinets(-38, 26.2, [0, -1], 3); P.plant(-57, 26); P.board(-58.2, 7, 14, [1, 0], 6, 3.6);
+	P.cabinets(-38, 26.2, [0, -1], 3); P.plant(-57, 26); P.board(-50, 7.4, 27.4, [0, -1], 6, 3.6);
 	P.kitchen(-22, 34.8, [0, -1], 11); P.table(-26, 20, [0, 1], 6, 3.4); for (const x of [-28, -24]) { P.sideChair(x, 16.9, [0, 1]); P.sideChair(x, 23.1, [0, -1]); }
 	P.sofa(-12.5, 10.6, [0, 1]); P.vending(-32, 12, [1, 0]); P.vending(-32, 16, [1, 0], [36, 70, 130]);
 	// ---- evidence

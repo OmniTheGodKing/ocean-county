@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 src = open(os.path.join(HERE, "police_set.py")).read()
 exec(src[:src.index("# ================================================================== Desk")])  # materials and helpers
 metal("Gunmetal", (.06, .062, .068), .42); coat("Poly", (.018, .018, .019), .6, 110, .2); coat("Stainless", (.46, .47, .48), .3, 6, 0, .05)
-metal("Brushed", (.5, .51, .53), .34, "x", 70); coat("Quilt", (.1, .14, .2), .9, 50, .3, .2); coat("MattBlue", (.05, .075, .12), .62, 30, .15, .15); coat("Cabinet", (.42, .4, .36), .42, 60, .04, .05)
+metal("Brushed", (.3, .31, .33), .42, "x", 70); coat("Quilt", (.1, .14, .2), .9, 50, .3, .2); coat("MattBlue", (.05, .075, .12), .62, 30, .15, .15); coat("Cabinet", (.42, .4, .36), .42, 60, .04, .05)
 coat("Counter", (.07, .07, .072), .22, 8, .02, .3); coat("LedGreen", (.05, .8, .15), .4, 10); fabric("SofaCloth", (.04, .045, .055), (.1, .112, .135))
 def posts(g, M, w, d, h, mat="SteelDark", r=.07):
     for x in (-1, 1):
@@ -102,7 +102,7 @@ B(g, M, "Board", (-2.5, 2.5), (-.06, .04), (.3, 7.3), "White", .02, 1)
 for i in range(29):  # a long mark every foot. A player is 5.2 studs, about 5'9", so a foot is .9 studs
     z = .9 + i * .225; big = i % 4 == 0; B(g, M, "Mark", (-2.35, 2.35) if big else (-2.35, -1.5), (-.066, -.058), (z - (.018 if big else .01), z + (.018 if big else .01)), "Dark" if big else "Ink", 0)
     if not big: B(g, M, "Mark", (1.5, 2.35), (-.066, -.058), (z - .01, z + .01), "Ink", 0)
-    if big:
+    if big and i < 28:  # the top label would stick out over the board
         for x in (-1.95, 1.95): B(g, M, "NumBack", (x - .3, x + .3), (-.067, -.06), (z + .04, z + .4), "White", 0); text(g, "Num", str(1 + i // 4) + "'0\"", .3, .004, "Dark", M @ T(x, -.07, z + .16) @ FACE, 1, 2)
 for x in (-2.42, 2.42): B(g, M, "Edge", (x - .06, x + .06), (-.09, .04), (.25, 7.35), "Brushed", .015, 1)
 
@@ -154,7 +154,7 @@ for i in (-1, 0, 1):
 add(g, "BackFrame", soft((6.3, .45, 2.5), .12, 2), "SofaCloth", M @ T(0, 1.22, 1.75))
 for s in (-1, 1): add(g, "Arm", soft((.58, 2.65, 1.75), .16, 2), "SofaCloth", M @ T(s * 2.92, .08, 1.35))
 add(g, "Throw", soft((.95, .4, .95), .16, 2, lambda v: Vector((v.x * (1 - .12 * abs(v.z)), v.y * (1.2 - .5 * v.x ** 2 - .5 * v.z ** 2), v.z))), "SeatCloth", M @ T(-2.0, .15, 2.1) @ Rx(-18) @ Ry(8))
-g, M = prop("Rest", "kitchen_run"); W = 5.5  # 11 wide of cabinets, fridge on the +x end, back at y 1.1
+g, M = prop("Rest", "kitchen_run"); W = 5.5  # 11 wide of cabinets, fridge on the -x end (matches the stand-in), back at y 1.1
 B(g, M, "Toe", (-W, W), (-.85, 1.1), (0, .32), "Dark", .01, 1); B(g, M, "Carcass", (-W, W), (-1.02, 1.1), (.32, 3.08), "Cabinet", .01, 1); B(g, M, "Top", (-W - .04, W + .04), (-1.2, 1.1), (3.08, 3.28), "Counter", .03, 3); B(g, M, "Upstand", (-W, W), (1.02, 1.1), (3.28, 3.7), "Counter", .015, 1)
 for i in range(6):
     x = -W + .917 + i * 1.833; B(g, M, "Door", (x - .88, x + .88), (-1.1, -1.01), (.4, 2.32 if i in (0, 1, 4, 5) else 3.0), "Cabinet", .02, 2)
@@ -162,12 +162,12 @@ for i in range(6):
     B(g, M, "PullV", (x + (.65 if i % 2 == 0 else -.65) - .03, x + (.65 if i % 2 == 0 else -.65) + .03), (-1.2, -1.14), (1.6, 2.2), "Steel", .02, 2)
     B(g, M, "Upper", (x - .9, x + .9), (-.05, 1.1), (5.9, 8.1), "Cabinet", .01, 1); B(g, M, "UpperDoor", (x - .88, x + .88), (-.13, -.04), (5.93, 8.07), "Cabinet", .02, 2); B(g, M, "PullV", (x + (.65 if i % 2 == 0 else -.65) - .03, x + (.65 if i % 2 == 0 else -.65) + .03), (-.23, -.17), (6.1, 6.7), "Steel", .02, 2)
 B(g, M, "SinkRim", (-.95, .95), (-.75, .6), (3.27, 3.31), "Steel", .012, 1); B(g, M, "SinkBowl", (-.82, .82), (-.62, .42), (3.29, 3.318), "Dark", .004, 1); add(g, "Tap", tube([(0, .75, 3.28), (0, .75, 4.1), (0, .62, 4.35), (0, .3, 4.38), (0, .12, 4.2)], .055, 10), "Steel", M); add(g, "TapLever", tube([(.0, .75, 3.6), (.3, .7, 3.72)], .035, 8), "Steel", M)
-Q = M @ T(-4.4, .25, 3.28); add(g, "CoffeeBase", cube((.95, 1.1, .16), .04, 2), "Plastic", Q @ T(0, 0, .08)); add(g, "CoffeeBack", cube((.95, .4, 1.35), .05, 2), "Plastic", Q @ T(0, .34, .75)); add(g, "CoffeeHead", cube((.97, 1.05, .36), .06, 2), "Plastic", Q @ T(0, 0, 1.36)); add(g, "Pot", lathe([(0, 0), (.3, 0), (.36, .1), (.34, .42), (.24, .58), (.26, .62), (0, .62)], 22), "Glass", Q @ T(0, -.12, .17)); add(g, "PotHandle", tube([(0, -.4, .55), (0, -.62, .5), (0, -.62, .25), (0, -.44, .2)], .035, 7), "Plastic", Q @ T(0, 0, .17)); add(g, "Led", cube((.08, .02, .05), 0), "Red", Q @ T(.3, -.53, 1.36))
-Q = M @ T(-2.5, .25, 3.28); add(g, "Micro", cube((1.8, 1.25, 1.05), .05, 2), "Brushed", Q @ T(0, 0, .56)); add(g, "MicroDoor", cube((1.25, .05, .85), .02, 2), "Glass", Q @ T(-.22, -.63, .56)); add(g, "MicroPanel", cube((.36, .05, .85), .015, 1), "Plastic", Q @ T(.65, -.63, .56)); [add(g, "MicroKey", cube((.08, .02, .06), 0), "PlasticLight", Q @ T(.55 + a * .1, -.66, .3 + b * .11)) for a in range(3) for b in range(4)]
-for i, c in enumerate(("Ceramic", "Navy", "Red", "Ceramic")): add(g, "Mug", lathe([(0, 0), (.15, 0), (.175, .03), (.175, .38), (.155, .39), (.15, .3), (0, .3)], 18), c, M @ T(1.7 + i * .46, .55 - .12 * (i % 2), 3.28)); add(g, "MugHandle", tube([(.16 + .12 * math.sin(a), 0, .2 - .11 * math.cos(a)) for a in [k * math.pi / 5 for k in range(6)]], .024, 5), c, M @ T(1.7 + i * .46, .55 - .12 * (i % 2), 3.28) @ Rz(-60))
-add(g, "Towels", lathe([(.06, 0), (.3, 0), (.3, 1.0), (.06, 1.0)], 22), "Paper", M @ T(4.2, .4, 3.32)); add(g, "TowelPost", lathe([(.35, 0), (.35, .04), (.04, .05), (.04, 1.15), (0, 1.17)], 18), "Steel", M @ T(4.2, .4, 3.28)); add(g, "Fruit", lathe([(0, 0), (.3, 0), (.5, .28), (.52, .3), (.46, .28), (.28, .06), (0, .05)], 24), "Walnut", M @ T(5.0, -.3, 3.28))
-for a in range(4): add(g, "Apple", lathe([(0, 0), (.1, .01), (.17, .12), (.14, .26), (.05, .29), (0, .26)], 14), ("Red", "Green", "Amber", "Red")[a], M @ T(5.0 + .18 * math.cos(a * 1.6), -.3 + .18 * math.sin(a * 1.6), 3.36))
-Q = M @ T(7.0, 0, 0); B(g, Q, "Fridge", (-1.3, 1.3), (-.95, 1.1), (.15, 6.6), "Stainless", .05, 3); B(g, Q, "FridgeFoot", (-1.2, 1.2), (-.85, 1.0), (0, .18), "Dark", .01, 1)
+Q = M @ T(4.5, .25, 3.28); add(g, "CoffeeBase", cube((.95, 1.1, .16), .04, 2), "Plastic", Q @ T(0, 0, .08)); add(g, "CoffeeBack", cube((.95, .4, 1.35), .05, 2), "Plastic", Q @ T(0, .34, .75)); add(g, "CoffeeHead", cube((.97, 1.05, .36), .06, 2), "Plastic", Q @ T(0, 0, 1.36)); add(g, "Pot", lathe([(0, 0), (.3, 0), (.36, .1), (.34, .42), (.24, .58), (.26, .62), (0, .62)], 22), "Glass", Q @ T(0, -.12, .17)); add(g, "PotHandle", tube([(0, -.4, .55), (0, -.62, .5), (0, -.62, .25), (0, -.44, .2)], .035, 7), "Plastic", Q @ T(0, 0, .17)); add(g, "Led", cube((.08, .02, .05), 0), "Red", Q @ T(.3, -.53, 1.36))
+Q = M @ T(2.7, .25, 3.28); add(g, "Micro", cube((1.8, 1.25, 1.05), .05, 2), "Brushed", Q @ T(0, 0, .56)); add(g, "MicroDoor", cube((1.25, .05, .85), .02, 2), "Glass", Q @ T(-.22, -.63, .56)); add(g, "MicroPanel", cube((.36, .05, .85), .015, 1), "Plastic", Q @ T(.65, -.63, .56)); [add(g, "MicroKey", cube((.08, .02, .06), 0), "PlasticLight", Q @ T(.55 + a * .1, -.66, .3 + b * .11)) for a in range(3) for b in range(4)]
+for i, c in enumerate(("Ceramic", "Navy", "Red", "Ceramic")): add(g, "Mug", lathe([(0, 0), (.15, 0), (.175, .03), (.175, .38), (.155, .39), (.15, .3), (0, .3)], 18), c, M @ T(-3.2 + i * .46, .55 - .12 * (i % 2), 3.28)); add(g, "MugHandle", tube([(.16 + .12 * math.sin(a), 0, .2 - .11 * math.cos(a)) for a in [k * math.pi / 5 for k in range(6)]], .024, 5), c, M @ T(-3.2 + i * .46, .55 - .12 * (i % 2), 3.28) @ Rz(-60))
+add(g, "Towels", lathe([(.06, 0), (.3, 0), (.3, 1.0), (.06, 1.0)], 22), "Paper", M @ T(-3.9, .4, 3.32)); add(g, "TowelPost", lathe([(.35, 0), (.35, .04), (.04, .05), (.04, 1.15), (0, 1.17)], 18), "Steel", M @ T(-3.9, .4, 3.28)); add(g, "Fruit", lathe([(0, 0), (.3, 0), (.5, .28), (.52, .3), (.46, .28), (.28, .06), (0, .05)], 24), "Walnut", M @ T(-4.8, -.3, 3.28))
+for a in range(4): add(g, "Apple", lathe([(0, 0), (.1, .01), (.17, .12), (.14, .26), (.05, .29), (0, .26)], 14), ("Red", "Green", "Amber", "Red")[a], M @ T(-4.8 + .18 * math.cos(a * 1.6), -.3 + .18 * math.sin(a * 1.6), 3.36))
+Q = M @ T(-7.0, 0, 0); B(g, Q, "Fridge", (-1.3, 1.3), (-.95, 1.1), (.15, 6.6), "Stainless", .05, 3); B(g, Q, "FridgeFoot", (-1.2, 1.2), (-.85, 1.0), (0, .18), "Dark", .01, 1)
 for a, b in ((.22, 4.35), (4.42, 6.55)): B(g, Q, "FridgeDoor", (-1.3, 1.3), (-1.12, -.98), (a, b), "Stainless", .045, 3)
 for a, b in ((2.6, 4.1), (4.65, 5.7)): add(g, "FridgeBar", tube([(-1.02, -1.12, a), (-1.02, -1.3, a + .04), (-1.02, -1.3, b - .04), (-1.02, -1.12, b)], .045, 8), "Steel", Q)
 paper(g, Q @ T(.3, -1.125, 5.3) @ Rx(90), .8, 1.0, "Yellow", True, 3); add(g, "Magnet", lathe([(.07, 0), (.07, .03), (0, .03)], 10), "Red", Q @ T(.3, -1.14, 5.72) @ Rx(90))
