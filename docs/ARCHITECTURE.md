@@ -17,11 +17,14 @@ MapBuilder, DataService, CuffService, JailService, DispatchService, CrimeService
 ## Sources of truth
 | Data | Owner | Saved |
 | --- | --- | --- |
-| Cash, record, citations, owned cars, jail, wanted, progression | `DataService` profile (ProfileStore, `PlayerData_v1`, schema v2) | yes |
+| Cash, record, citations, owned cars, jail, wanted, progression | `DataService` profile (ProfileStore, `PlayerData_v1`, version in `SCHEMA_VERSION`) | yes |
 | Bans | `AdminService` DataStore `Bans_v1` (moving to `Players:BanAsync`) | yes |
 | Old jail time | `JailTime_v1` DataStore, read once per player then ignored | legacy |
 | Wanted / jailed / cuffed / downed right now | Player attributes set by the server | via hooks |
 | Dispatch calls, spawned cars, job targets | Service tables | no |
+
+## Jobs menu
+`JobList` (shared) merges `TeamConfig` (agencies and units) with `Jobs` (civilian jobs). `TeamService` checks and assigns, `CallsignService` owns callsigns, `ProgressionService` owns requirements and arrest credit. A unit's Team carries its agency's `TeamId` plus a `UnitId`, so anything keyed by team id treats SWAT as GPD.
 
 ## Incidents
 `IncidentService` owns every emergency (in memory only). `DispatchService` is the view: it shows incidents to the right teams and handles 911, respond, status, clear and panic. Systems open incidents with `DispatchService.open({...})` and close them with `IncidentService.resolve(id, text, cancelled?)`. Rewards should check `IncidentService.claimReward(id, player)` so each player is paid once per incident.

@@ -89,6 +89,17 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Investigations: scene evidence (footage, casings, witness), suspect links, BOLO from evidence, warrants from evidence links (static)
 - [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
 
+## Berkeley County feature set (Kendrick's spec, 2026-12-13)
+One at a time, each checked in Studio before the next.
+- [x] 1. Jobs menu, callsigns, unit unlocks, arrest pay and count (save v13) (runtime + visual solo; multi owed, R71-R72)
+- [ ] 2. **next** MDT: Queries (Records + Dispatch), Map, Bolos, Active Units
+- [ ] 3. Crime-to-call pipeline: instant toast + MDT entry, Public Works radio announcements
+- [ ] 4. Radio and proximity voice on one key (N, which is 911 today)
+- [ ] 5. Arrest flow: cuff on the move or tased, locked escort, Arrest straight to jail (drops the booking zone rule)
+- [ ] 6. Clothing locker
+- [ ] 7. Vehicle dealer: Browse, Purchase, Spawn, packages, light options
+- [ ] 8. Weapon and equipment store (monetization tiers are Kendrick's call)
+
 ## Post-launch
 - [ ] Specialties, K9, drone/RTCC, SBI cases
 - [ ] Expanded housing, businesses, coastline

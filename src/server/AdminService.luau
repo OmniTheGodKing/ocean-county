@@ -9,6 +9,7 @@
 --   :unwant name (or :clear name)           :fire (start a fire)     :announce message
 --   :rank name Rank Name      :cert name academy
 --   :hours name minutes       (adjust their duty minutes in their current agency, can be negative; logged)
+--   :arrests name count       (set their arrest count for team unlocks)
 --   :stats name               (per-agency duty hours, rank, certs and service stats)
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
@@ -31,7 +32,6 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Teams = game:GetService("Teams")
 
 local BodyCamService = require(script.Parent.BodyCamService)
 local CollisionService = require(script.Parent.CollisionService)
@@ -48,10 +48,12 @@ local RoadService = require(script.Parent.RoadService)
 local Districts = require(game:GetService("ReplicatedStorage").Shared.Districts)
 local ProgressionService = require(script.Parent.ProgressionService)
 local SignalService = require(script.Parent.SignalService)
+local TeamService = require(script.Parent.TeamService)
 local TrafficService = require(script.Parent.TrafficService)
 local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
 local WeatherService = require(script.Parent.WeatherService)
+local JobList = require(ReplicatedStorage.Shared.JobList)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local ADMINS: { number } = {
@@ -230,14 +232,21 @@ local function run(admin: Player, message: string)
 			character:PivotTo(a.CFrame * CFrame.new(0, 0, -5))
 		end
 	elseif command == "team" and need() then
-		for _, team in Teams:GetTeams() do
-			if string.lower(tostring(team:GetAttribute("TeamId"))) == string.lower(args[2] or "") then
-				(target :: Player).Team = team;
-				(target :: Player):LoadCharacter()
+		-- Any id from the Jobs menu (GPD, SWAT, Trucker...). Skips requirements and agency slot limits.
+		for _, entry in JobList.list do
+			if string.lower(entry.id) == string.lower(args[2] or "") then
+				TeamService.assign(target :: Player, entry, nil)
 				return
 			end
 		end
 		notify:FireClient(admin, "Unknown or closed team.")
+	elseif command == "arrests" and need() then
+		local count = tonumber(args[2])
+		if count and ProgressionService.setArrestCredits(target :: Player, count) then
+			notify:FireClient(admin, `Set {(target :: Player).DisplayName}'s unlock arrests to {math.max(0, math.floor(count))}.`)
+		else
+			notify:FireClient(admin, "Usage: :arrests name count")
+		end
 	elseif command == "jail" and need() then
 		local seconds = math.clamp(tonumber(args[2]) or 120, 10, 3600)
 		JailService.sentence(target :: Player, seconds, "Admin jail")

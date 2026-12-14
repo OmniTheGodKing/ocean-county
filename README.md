@@ -30,7 +30,7 @@ Don't run `rojo build` again after you start building the map: it overwrites the
 ## Controls
 | Key | What it does |
 | --- | --- |
-| M | Team menu |
+| M | Jobs menu (teams, units, civilian jobs, callsign) |
 | F | Use prompts: get in a car, take a job, work, revive, put out a fire |
 | E | Rob a store (hold). Police: escort a cuffed player |
 | V | Vehicle menu (spawn, flip, despawn) at a pad |
@@ -46,9 +46,9 @@ Don't run `rojo build` again after you start building the map: it overwrites the
 | P | Police: panic button |
 
 ## What's built
-- **Teams:** GPD, Civilian, OCSO, CSHP, SBI (whitelisted), OCFD, OCEMS. Config in `src/shared/TeamConfig.luau`.
+- **Teams:** GPD, Civilian, OCSO, CSHP, SBI, OCFD, OCEMS, plus SWAT, SERT and ERT as units (SBI and the units unlock through play). Config in `src/shared/TeamConfig.luau`.
 - **Money and saving:** cash, arrest record, tickets and owned cars save with ProfileStore. Paychecks every 5 minutes.
-- **Police:** handcuffs, escort, seat in car, taser, tickets, booking and jail with charges, MDT, calls board, panic button, WANTED tags.
+- **Police:** handcuffs, escort, seat in car, taser, tickets, booking and jail with charges, MDT, calls board, panic button. Valid arrests pay and count toward unlocking units.
 - **Jail:** timed sentences from `src/shared/Charges.luau`. Time saves if you leave. Leaving while cuffed gets 5 minutes.
 - **Vehicles:** code-built cars with working seats, steering and brakes. Free cars per team, civilian cars to buy at Greenville Motors. Config in `src/shared/Vehicles.luau`.
 - **Crime:** rob stores and the bank (silent alarm calls police), wanted status, buy a pistol at Carolina Arms.
@@ -60,7 +60,7 @@ Don't run `rojo build` again after you start building the map: it overwrites the
 ## Admin commands
 Type in chat: `/money name 500`. (`:` works too, but the chat box can eat it as an emoji shortcut.) Admins are the game owner, anyone in `ADMINS` in `AdminService.luau`, and everyone in Studio.
 
-`kick name [reason]`, `ban name [reason]`, `unban userId`, `tp name`, `bring name`, `team name teamId`, `jail name seconds`, `release name`, `money name amount`, `unwant name`, `fire`, `announce message`
+`kick name [reason]`, `ban name [reason]`, `unban userId`, `tp name`, `bring name`, `team name teamId`, `jail name seconds`, `release name`, `money name amount`, `unwant name`, `arrests name count`, `fire`, `announce message`
 
 ## Saving
 - Player data uses ProfileStore (store `PlayerData_v1`). It autosaves, saves when you leave, and locks each profile to one server so cash can't be duped.

@@ -67,8 +67,13 @@ return {
 	-- operator tops out near 34 tows/h = ~$8,500/h. Player requests are paid by the requester, impounds this much.
 	TOW_PAY = 250,
 
-	-- Emergency services (GPD, OCSO, CSHP, SBI, OCFD, OCEMS) are paid for eligible duty time only:
-	-- no cash for arrests, calls, citations, revives, treatments or fires (owner decision, Addendum v1 s5).
+	-- Emergency services (GPD, OCSO, CSHP, SBI, OCFD, OCEMS) are paid for eligible duty time, plus cash for a
+	-- valid completed arrest (owner decision 2026-12-13, Addendum v1 s5 amendment). Still nothing for calls,
+	-- citations, revives, treatments or fires. The pay is flat: a bigger number for a wanted suspect would
+	-- give away hidden state. At the cap that's $1,200/h on top of $4,800/h duty pay.
+	ARREST_PAY = 100,
+	ARREST_PAIR_COOLDOWN = 1200, -- seconds before the same officer and suspect count again
+	ARREST_HOURLY_CAP = 12, -- arrests per officer per rolling hour that pay and count toward unlocks
 
 	ACTIVE_WINDOW = 300, -- Civilian duty time only counts if the player moved or did something in this many seconds
 	DUTY_ACTIVE_WINDOW = 600, -- same for emergency teams (stationary duty like a traffic post is fine)

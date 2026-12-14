@@ -1,7 +1,7 @@
 --!strict
 -- Rank ladders and progression rules per agency (blueprint 6.1, 6.2, 10.4; owner decision: no incident XP).
 -- Progression comes from active duty time, training (certs) and appointment. Arrests, citations,
--- treatments and the like are recorded as service statistics only; they never earn money or progress.
+-- treatments and the like never move rank (arrests pay cash and help unlock special teams, see ProgressionService).
 --
 -- Unit: duty MINUTES per agency (stored). The HUD shows hours.
 -- auto = promoted automatically once the minutes (and cert, if any) are met.
@@ -16,7 +16,7 @@ export type Rank = {
 
 -- Eligible-minute bar per rung, same for every agency (rung 1 is on join)
 local STEPS = { 0, 60, 300, 900, 1800, 3000, 4800, 7200, 9600, 12000 }
--- SBI is whitelisted: rung 1 on join, then all appointed (no academy gate on rung 2)
+-- SBI unlocks with arrests, hours and an academy (TeamConfig): rung 1 on join, then all appointed (no academy gate on rung 2)
 local SBI_STEPS = { 0, 900, 1800, 3000, 4800 }
 
 local function ladder(names: { string }, steps: { number }, autoCount: number, certs: { [number]: string }): { Rank }

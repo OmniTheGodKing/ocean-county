@@ -235,7 +235,7 @@ local function choosePath(id: string)
 	tutorialRemote:FireServer("path", id)
 end
 
-UI.label(welcomeList, "Pick a path to get started. Nothing is locked, you can switch any time.", 15, UI.TEXT)
+UI.label(welcomeList, "Pick a path to get started. You can switch any time.", 15, UI.TEXT)
 for _, option in {
 	{ "police", "Police", "GPD, OCSO or CSHP" },
 	{ "fire", "Fire & EMS", "OCFD or OCEMS" },

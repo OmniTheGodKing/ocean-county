@@ -92,9 +92,11 @@ export type Profile = {
 	mailWelcomed: boolean,
 	-- v12: first-join onboarding (TutorialService). path = the path the player picked ("" until they do).
 	tutorial: { done: boolean, path: string },
+	-- v13: valid arrests that passed the farming guards (ProgressionService.creditArrest). Unlocks SWAT, SERT, ERT and SBI.
+	arrestCredits: number,
 }
 
-local SCHEMA_VERSION = 12
+local SCHEMA_VERSION = 13
 
 local DataService = {}
 
@@ -124,6 +126,7 @@ local TEMPLATE: Profile = {
 	mail = {},
 	mailWelcomed = false,
 	tutorial = { done = false, path = "" },
+	arrestCredits = 0,
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -227,6 +230,7 @@ local function migrate(data: any)
 	if from < 12 then
 		data.tutorial = { done = true, path = "" }
 	end
+	-- v12 -> v13: arrestCredits, new field only. Starts at 0: old bookings had no repeat limit.
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -594,7 +598,7 @@ function DataService.start()
 		end
 	end)
 
-	-- Duty payroll. Pay is for eligible duty TIME only (never for arrests, calls, fires etc.).
+	-- Duty payroll. This part is for eligible duty TIME only. Arrest pay is separate (ProgressionService.creditArrest).
 	-- Eligible = on a team with a PAYCHECKS entry, has a character, not jailed, and active.
 	-- Active = moved (>4 studs between 10s samples), did something through a rate-limited remote,
 	-- or sent a client input heartbeat (DutyPing) within the activity window.

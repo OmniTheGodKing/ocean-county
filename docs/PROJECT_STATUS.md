@@ -3,6 +3,8 @@
 Updated: 2026-12-13
 
 ## State
+- Berkeley County feature set (Kendrick's Dec 13 spec, 8 systems, order and status in `TASKS.md`). **System 1 is in:** Jobs menu (M) with live slot counts, 4-digit callsigns unique across the server, SWAT/SERT/ERT as units of GPD/OCSO/CSHP, locks that show which requirements are met, and arrest pay ($100, same pair once per 20 min, 12 an hour) that also counts toward unlocks. Save schema v13 (`arrestCredits`). Play tested solo in Studio on PC and phone sizes. Owed: two real players booking, callsign clash, full slots (R71, R72).
+- Admin chat used to drop most commands typed in chat (only 12 were forwarded). All of them go through now.
 - All systems from before the blueprint still in place (teams, cuffs, jail, tickets, jobs, robbery, guns/downed/revive, dispatch, fire, vehicles, admin, placeholder map).
 - Foundation security pass done: rate limits on every remote, reward-farming fixes, AFK paychecks, 20s spawn cooldown.
 - Save data v2 done: jail time and wanted status save in the profile and survive rejoining.
@@ -23,7 +25,7 @@ Updated: 2026-12-13
 - Fire categories and rescue: brush, vehicle, structure, dumpster. One at a time every 8 min while OCFD is on. Fires spread if ignored. Big structure fires need the engine within 60 studs. Trapped victim rescue (no cash). Admin `:fire [category]`.
 - Tow job: Tow Operator job and Tow Truck. Wreck calls every 4 min, abandoned civilian cars become calls. Hook with F, drop at the impound lot for $250 (civilian job pay). Agency cars never towed.
 - Moderation: Report button (player, category, note). Reports go to admins with a damage snapshot, plus damage and money logs and flags for unprovoked downs and money spikes. Never auto-punishes. Admin `:reports`, `:dmg`, `:flags`, `:money`.
-- Pay (addendum 5): emergency services paid $400 per 5 min of active duty only. No arrest, call, revive, medical or fire money. Activity = movement, any action, or input heartbeat (10 min window).
+- Pay (addendum 5): emergency services paid $400 per 5 min of active duty only. Arrests pay again since 2026-12-13; still no call, revive, medical or fire money. Activity = movement, any action, or input heartbeat (10 min window).
 - Event director: one scheduler for generated work (medical, fire, tow wrecks, police routine calls). Player calls go first; `:director` shows state. Board tags each call 911 / AUTO / OFFICER / SERVICE.
 - Hidden suspect state (addendum 6-7): wanted, jail reason, crime title and progress live server-side and go only to their owner (PrivateStatus). MDT person lookups need grounds (stop, cuff, booking). Vehicle ownership, pursuit tags and escorts are no longer replicated. No overhead WANTED tags.
 - Money sinks: personal cars use fuel ($50 refill at gas pumps), hard crashes damage the car (limp mode, wrecked), repairs $100/$300 at the Repair Bay, stuck car recovery $150 (free for agency cars). Agency and job vehicles skip fuel.
@@ -42,7 +44,9 @@ Updated: 2026-12-13
 3. **Save to Roblox** (Kendrick OK'd creating the game on his account), then Security > Enable Studio Access to API Services for real DataStore tests.
 
 ## Next task
-Finish the x1.33 tests owed above, starting with the other vehicles. Studio runtime testing (R1-R70) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
+System 2 of the Berkeley County set: the MDT (Queries with Records and Dispatch panes, Map, Bolos, Active Units). Extend `DispatchService` and `BoloService`, don't rebuild them. Needs a key decision before system 4: N is the 911 key today and the spec wants N for the radio mic.
+
+Older queue: Finish the x1.33 tests owed above, starting with the other vehicles. Studio runtime testing (R1-R70) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
 
 **Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
 

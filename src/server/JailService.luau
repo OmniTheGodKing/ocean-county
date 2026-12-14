@@ -302,11 +302,12 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 		IncidentService.resolve(robbery.id, `Suspect booked by {officer.DisplayName}`)
 	end
 	DataService.addBooking(officer)
-	-- Service stat only: no cash, no XP (emergency pay is duty time only)
 	ProgressionService.recordStat(officer, nil, "arrests")
+	-- Cash plus the unlock count (Addendum s5 amendment). 0 = a farming guard stopped it.
+	local paid = ProgressionService.creditArrest(officer, suspect)
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)
-	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.`)
+	notify:FireClient(officer, `Booked {suspect.DisplayName} for {minutes}.{if paid > 0 then ` +${paid}` else " No arrest pay: same person too soon, or your hourly limit."}`)
 	notify:FireClient(suspect, `Booked by {officer.DisplayName}: {reason}`, 5)
 	print(`[Jail] {officer.Name} booked {suspect.Name} for {total}s: {reason}`)
 end

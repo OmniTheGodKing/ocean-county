@@ -29,7 +29,7 @@ export type Tab = "basics" | "police" | "fire" | "jobs"
 local list: { Control } = {
 	-- Everyone
 	{ key = "F1 or ?", action = "Open Help", who = { "all" } },
-	{ key = "M", action = "Change team", who = { "all" } },
+	{ key = "M", action = "Jobs: switch team or job", who = { "all" } },
 	{ key = "O", action = "Phone", who = { "all" }, note = "Bank, mail, your cars, jobs, 911 and your status." },
 	{ key = "N", action = "Call 911", who = { "all" } },
 	{ key = "V", action = "Vehicles (spawn your car)", who = { "all" } },

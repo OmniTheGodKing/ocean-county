@@ -7,9 +7,13 @@ local TextChatService = game:GetService("TextChatService")
 
 local adminCommand = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("AdminCommand") :: RemoteEvent
 
+-- Every command AdminService knows. Add new ones here too, or typing them in chat does nothing.
 local COMMANDS = {
-	kick = true, ban = true, unban = true, tp = true, bring = true, team = true,
-	jail = true, release = true, money = true, unwant = true, fire = true, announce = true,
+	kick = true, ban = true, unban = true, log = true, bodycam = true, tp = true, bring = true, team = true,
+	arrests = true, jail = true, release = true, money = true, dmg = true, reports = true, flags = true, unwant = true,
+	clear = true, rank = true, hours = true, stats = true, cert = true, weather = true, outage = true, debris = true,
+	snow = true, clearweather = true, time = true, medical = true, fire = true, collision = true, director = true, camfine = true,
+	speed = true, signals = true, evidence = true, announce = true,
 }
 
 TextChatService.SendingMessage:Connect(function(message: TextChatMessage)

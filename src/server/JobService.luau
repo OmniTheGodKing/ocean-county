@@ -9,6 +9,7 @@ local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local JobList = require(ReplicatedStorage.Shared.JobList)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -93,10 +94,20 @@ local function clearJob(player: Player)
 	routeDwell[player] = nil
 end
 
-local function takeJob(player: Player, jobId: string)
+-- Takes a civilian job for someone already on the Civilian team. Returns false and why if they can't.
+function JobService.take(player: Player, jobId: string): (boolean, string?)
 	local job = Jobs.byId[jobId]
-	if not job or teamIdOf(player) ~= "Civilian" or CustodyState.isJailed(player) then
-		return
+	if not job or teamIdOf(player) ~= "Civilian" then
+		return false, "Jobs are for civilians."
+	end
+	if CustodyState.isJailed(player) then
+		return false, "You can't work while you're in jail."
+	end
+	if player:GetAttribute("Job") == job.id then
+		return false, "You already have that job."
+	end
+	if JobList.isFull(JobList.byId[job.id]) then
+		return false, `{job.name} is full right now.`
 	end
 	clearJob(player)
 	player:SetAttribute("Job", job.id)
@@ -116,7 +127,10 @@ local function takeJob(player: Player, jobId: string)
 	else
 		notify:FireClient(player, `You're a {job.name}. Find the work spots and hold F.`, 5)
 	end
+	return true, nil
 end
+
+JobService.quit = clearJob
 
 local function setupSpot(spot: BasePart)
 	local jobId = spot:GetAttribute("Job")
@@ -135,7 +149,7 @@ local function setupSpot(spot: BasePart)
 	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player)
 		if player:GetAttribute("Job") ~= job.id then
-			notify:FireClient(player, `Take the {job.name} job at the Job Center first.`)
+			notify:FireClient(player, `Take the {job.name} job first (M or the Job Center).`)
 			return
 		end
 		local times = lastWork[player]
@@ -194,7 +208,10 @@ function JobService.start()
 			return
 		end
 		if action == "take" and typeof(arg) == "string" then
-			takeJob(player, arg)
+			local ok, problem = JobService.take(player, arg)
+			if not ok and problem then
+				notify:FireClient(player, problem)
+			end
 		elseif action == "quit" then
 			clearJob(player)
 			notify:FireClient(player, "You quit your job.")
@@ -203,7 +220,19 @@ function JobService.start()
 
 	local function onPlayerAdded(player: Player)
 		player:GetPropertyChangedSignal("Team"):Connect(function()
-			clearJob(player)
+			-- Not on the way into Civilian: the Jobs menu sets the job right after the team
+			if teamIdOf(player) ~= "Civilian" then
+				clearJob(player)
+			end
+		end)
+		player.CharacterAdded:Connect(function(character)
+			-- Job picked from the menu before they had a body: the first leg starts where they spawn
+			if routeTarget[player] and not routeFrom[player] then
+				local root = character:WaitForChild("HumanoidRootPart", 10)
+				if root and root:IsA("BasePart") and routeTarget[player] and not routeFrom[player] then
+					routeFrom[player] = root.Position
+				end
+			end
 		end)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

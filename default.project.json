@@ -10,6 +10,7 @@
       "Remotes": {
         "$className": "Folder",
         "ChooseTeam": { "$className": "RemoteFunction" },
+        "JobMenu": { "$className": "RemoteFunction" },
         "MDTLookup": { "$className": "RemoteFunction" },
         "MDTAction": { "$className": "RemoteFunction" },
         "CuffAction": { "$className": "RemoteEvent" },

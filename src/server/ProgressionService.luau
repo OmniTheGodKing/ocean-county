@@ -2,8 +2,11 @@
 -- Agency progression: duty time, certifications, ranks and service statistics.
 -- Saved per agency in the profile (profile.agencies[teamId]). Owner decision: NO incident XP.
 -- Rank comes from active duty minutes, training (academy, field training) and staff appointment.
--- Arrests, citations, treatments and other activity are recorded as service stats only; they never
--- earn money or progress (the one exception: calls_on_scene counts toward field training once).
+-- Citations, treatments and other activity are recorded as service stats only; they never earn money or
+-- progress (the one exception: calls_on_scene counts toward field training once).
+-- Arrests (owner decision 2026-12-13): a valid one pays cash and adds to profile.arrestCredits, which helps
+-- unlock SWAT, SERT, ERT and SBI. It never moves rank. The count stays here: clients only learn whether
+-- each of their own requirements is met.
 --
 --   ProgressionService.recordStat(player, teamId?, stat, amount?)   -- service statistic, no reward
 --   ProgressionService.grantCert(player, teamId, cert)
@@ -11,6 +14,8 @@
 --   ProgressionService.appoint(player, teamId, rankName) -> ok, message   (staff only, via AdminService)
 --   ProgressionService.adjustMinutes(player, teamId, delta) -> new minutes  (staff only)
 --   ProgressionService.describe(player) -> { string }                      (staff :stats)
+--   ProgressionService.creditArrest(officer, suspect) -> cash paid       (JailService, after a valid booking)
+--   ProgressionService.requirements(player, requires) -> met, { { text, met } }
 --   ProgressionService.noteRadioStatus(player)                             (field training hook)
 --
 -- Duty minutes: DataService's payroll tick (every 5s, eligible active duty) calls our hook. Seconds are
@@ -25,11 +30,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 local IncidentService = require(script.Parent.IncidentService)
 local PrivateStatus = require(script.Parent.PrivateStatus)
 local RateLimit = require(script.Parent.RateLimit)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
+local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
@@ -184,6 +191,83 @@ function ProgressionService.recordStat(player: Player, teamId: string?, stat: st
 		p.stats.ft_calls = (p.stats.ft_calls or 0) + n
 		checkFieldTraining(player, id, p)
 	end
+end
+
+-- Arrests and unlocks -----------------------------------------------------------------
+
+local paidArrests: { [number]: { number } } = {} -- user id -> times this hour; keyed by id so rejoining doesn't reset it
+
+-- Pays and counts one valid arrest. The caller has already checked grounds, cuffs and charges.
+-- Returns the cash paid, 0 when a farming guard stopped it (then it doesn't count either).
+function ProgressionService.creditArrest(officer: Player, suspect: Player): number
+	local profile = DataService.get(officer)
+	if not profile then
+		return 0
+	end
+	local t = os.clock()
+	local recent: { number } = {}
+	local past: { number } = paidArrests[officer.UserId] or {}
+	for _, at in past do
+		if t - at < 3600 then
+			table.insert(recent, at)
+		end
+	end
+	paidArrests[officer.UserId] = recent
+	if #recent >= Economy.ARREST_HOURLY_CAP
+		or not RateLimit.pair(`arrest:{officer.UserId}:{suspect.UserId}`, Economy.ARREST_PAIR_COOLDOWN) then
+		return 0
+	end
+	table.insert(recent, t)
+	profile.arrestCredits += 1
+	DataService.addCash(officer, Economy.ARREST_PAY, "arrest")
+	return Economy.ARREST_PAY
+end
+
+-- Staff only (admin :arrests): sets the unlock count
+function ProgressionService.setArrestCredits(player: Player, count: number): boolean
+	local profile = DataService.get(player)
+	if not profile or count ~= count then
+		return false
+	end
+	profile.arrestCredits = math.max(0, math.floor(count))
+	return true
+end
+
+export type Requirement = { text: string, met: boolean }
+
+-- Whether a player qualifies for a team, and each requirement with a met flag. Never the arrest count itself.
+function ProgressionService.requirements(player: Player, requires: TeamConfig.Requirements?): (boolean, { Requirement })
+	if not requires then
+		return true, {}
+	end
+	local profile = DataService.get(player)
+	local agency = requires.agency
+	local academy = false
+	local minutes = 0
+	if profile then
+		for id, p in profile.agencies do
+			local config = TeamConfig.byId[id]
+			if config and config.isLaw and (agency == nil or agency == id) then
+				academy = academy or p.certs.academy == true
+				minutes += p.minutes
+			end
+		end
+		if agency then
+			minutes = eligibleMinutes(player, agency) -- includes the usual credit from other law agencies
+		end
+	end
+	local where = if agency then TeamConfig.byId[agency].shortName else "police"
+	local list: { Requirement } = {
+		{ text = `Pass the {where} academy`, met = academy },
+		{ text = `{requires.hours} {where} duty hours`, met = minutes >= requires.hours * 60 },
+		{ text = `{requires.arrests} valid arrests`, met = profile ~= nil and profile.arrestCredits >= requires.arrests },
+	}
+	for _, item in list do
+		if not item.met then
+			return false, list
+		end
+	end
+	return true, list
 end
 
 -- A radio status preset was used (counts for field training)
