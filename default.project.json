@@ -43,7 +43,16 @@
         "Phone": { "$className": "RemoteFunction" },
         "IDRequest": { "$className": "RemoteEvent" },
         "CarKeys": { "$className": "RemoteEvent" },
-        "Tutorial": { "$className": "RemoteEvent" }
+        "Tutorial": { "$className": "RemoteEvent" },
+        "MDTQuery": { "$className": "RemoteFunction" },
+        "CallToast": { "$className": "RemoteEvent" },
+        "VoiceMode": { "$className": "RemoteEvent" },
+        "LessLethal": { "$className": "RemoteEvent" },
+        "Surrender": { "$className": "RemoteEvent" },
+        "Locker": { "$className": "RemoteFunction" },
+        "Store": { "$className": "RemoteFunction" },
+        "EquipmentAction": { "$className": "RemoteEvent" },
+        "Dealer": { "$className": "RemoteFunction" }
       }
     },
 

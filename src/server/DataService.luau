@@ -56,6 +56,7 @@ export type VehicleRecord = {
 }
 -- v11: an inbox message (MailService). from = sender label, read = opened in the phone.
 export type Mail = { id: string, t: number, from: string, subject: string, body: string, read: boolean }
+export type VehicleSetup = { package: string?, lights: { [string]: boolean }? }
 export type Profile = {
 	version: number, -- schema version, see migrate()
 	cash: number,
@@ -94,9 +95,15 @@ export type Profile = {
 	tutorial: { done: boolean, path: string },
 	-- v13: valid arrests that passed the farming guards (ProgressionService.creditArrest). Unlocks SWAT, SERT, ERT and SBI.
 	arrestCredits: number,
+	-- v14: the Berkeley County set (docs/BC_SYSTEMS_DESIGN.md)
+	gear: { [string]: boolean }, -- StoreItems ids bought once and kept
+	outfits: { [string]: boolean }, -- bought outfits
+	outfit: { [string]: string }, -- last outfit worn, per team id
+	packages: { [string]: boolean }, -- bought vehicle packages, "vehicleId:packageId"
+	vehicleSetup: { [string]: VehicleSetup }, -- last package and light options per vehicle id
 }
 
-local SCHEMA_VERSION = 13
+local SCHEMA_VERSION = 14
 
 local DataService = {}
 
@@ -127,6 +134,11 @@ local TEMPLATE: Profile = {
 	mailWelcomed = false,
 	tutorial = { done = false, path = "" },
 	arrestCredits = 0,
+	gear = {},
+	outfits = {},
+	outfit = {},
+	packages = {},
+	vehicleSetup = {},
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)
@@ -231,6 +243,7 @@ local function migrate(data: any)
 		data.tutorial = { done = true, path = "" }
 	end
 	-- v12 -> v13: arrestCredits, new field only. Starts at 0: old bookings had no repeat limit.
+	-- v13 -> v14: gear, outfits, outfit, packages, vehicleSetup. New fields only.
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
