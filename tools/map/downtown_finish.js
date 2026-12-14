@@ -29,7 +29,9 @@ for(const p of pads){const ew=Math.abs(p.d[0])>.5,hx=ew?17.5:11,hz=ew?11:17.5;fo
 for(const d of driveways){if(!d.reach)fail("driveway on "+d.r.name+" at "+on(d.r,d.s).p.map(Math.round)+" misses its lot");const q=off(on(d.r,d.s),d.side*(d.r.w/2+6));for(const k of K.parts){if(k.o.ghost||/Ramp|Driveway|Sidewalk|Curb|Boundary|Block|Lot|Ground/.test(k.name))continue;const c=corners(k);const ys=c.map(v=>v[1]);if(Math.max(...ys)<.8||Math.min(...ys)>11)continue;const xs=c.map(v=>v[0]),zs=c.map(v=>v[2]);const h=d.w/2-3;if(Math.min(...xs)<q[0]+h&&Math.max(...xs)>q[0]-h&&Math.min(...zs)<q[1]+h&&Math.max(...zs)>q[1]-h&&Math.hypot(k.f.p[0]-q[0],k.f.p[2]-q[1])<h)fail("driveway on "+d.r.name+" at "+q.map(Math.round)+" blocked by "+k.name);}}
 // 5. every hook the game needs
 const tags={};for(const q of K.parts)for(const t of q.o.tags||[])tags[t]=(tags[t]||0)+1;for(const t of["VehicleSpawn","Robbable","JobBoard","WorkSpot","DropPoint","BusStop","Dealership","ModShop","FuelPump","RepairBay","RepairStation","RepairDesk","Realty","FireSpot","Streetlight","RoadSegment","EssentialFacility","TrafficSignal","SignalStopLine","PoliceCallSpot","PatrolCheckpoint","Impound","Hospital","GunStore","TrafficCamera","SpeedZone","BuildingLight"])if(!tags[t])fail("no "+t);
-// 6. lights in walls
+// 6. interiors: furniture clear of walls and doorways
+const IT=require("./interior.js").totals();IT.problems.forEach(fail);console.log("interiors",IT.interiors,"rooms",IT.rooms,"doors",IT.doors);
+// 7. lights in walls
 const out=path.join(__dirname,"../../assets/map/downtown.model.json");fs.writeFileSync(out,JSON.stringify(K.root));
 console.log("parts",K.parts.length,"lights",tags.Streetlight,"signal heads",tags.TrafficSignal,"road parts",tags.RoadSegment,"pads",pads.length,"driveways",driveways.length,"MB",(fs.statSync(out).size/1e6).toFixed(2),"problems",bad);
 const by={};for(const g of K.root.Children)by[g.Name]=(function c(n){return(n.Children||[]).reduce((s,k)=>s+(/Part/.test(k.ClassName)?1:0)+c(k),0);})(g);console.log(JSON.stringify(by));

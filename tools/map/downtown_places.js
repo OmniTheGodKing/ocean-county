@@ -1,28 +1,36 @@
-// GPD HQ exterior, the town square, riverfront, bridges, stand-in places and gameplay spots.
-const B=require("./build_downtown.js");const{C,K,X0,X1,RIVER,roads,road,on,off,right,run,strip,lot,drive,pad,hook,spot,kiosk,building,solid,DIR}=B;const{look,at,rot,part,face,billboard,I}=K;
+// GPD HQ facade (rooms are in interiors/gpd.js), the town square, riverfront, bridges, stand-in places and gameplay spots.
+const B=require("./build_downtown.js"),GPD=require("./interiors/gpd.js"),IN=require("./interiors/county.js");const{C,K,X0,X1,RIVER,roads,road,on,off,right,run,strip,lot,drive,pad,hook,spot,kiosk,building,solid,DIR}=B;const{look,at,rot,part,face,billboard,I}=K;
 // Coordinates here are layout ones (see W in build_downtown.js), except inside B.inWorld.
 K.state.xf=B.layout;const put=(x,z,...o)=>[...B.P(x,z),...o];
 // ================================================================ GPD HQ. Front faces Main St (east).
 {const g=K.group("GPD HQ",K.G("Buildings"));const x=-112,z=-390,w=104,d=90,FH=13,H=FH*3+2,by=.44;const BR=[128,66,52],LS=[214,206,190],NAVY=[24,38,72],FR=[36,40,46];
   {const q=B.P(x,z);solid.push({name:"GPD HQ",x:q[0],z:q[1],w:w*B.S,d:d*B.S});}const f0={p:[x,by,z],r:I};
-  part(g,"Greenville Police Department",[w,H,d],at(f0,[0,H/2,0]),BR,"Brick",{tags:["EssentialFacility"]});
-  part(g,"Plinth",[w+1.6,3,d+1.6],at(f0,[0,1.5,0]),LS,"Limestone");part(g,"Belt",[w+1.2,1,d+1.2],at(f0,[0,FH+1,0]),LS,"Limestone");part(g,"Cornice",[w+2.4,1.6,d+2.4],at(f0,[0,H-.4,0]),LS,"Limestone");part(g,"CornicePipe",[w+1.4,.8,d+1.4],at(f0,[0,H-2,0]),LS,"Limestone");
+  // Interior axes: its x is this z, its z is minus this x
+  const HQ={ROLL:GPD.ROLL.map(([m,t])=>[-m,t]),ROLL_H:GPD.ROLL_H,WINDOWS:{E:GPD.WINDOWS.front,N:GPD.WINDOWS.left.map(m=>-m),S:GPD.WINDOWS.right.map(m=>-m)}};
+  // walls, upper floors and rooms. The plinth and belt are rings, so the inside stays clear
+  {const[wx,wz]=B.P(x,z);GPD.build([wx,wz],[1,0]);
+    // the upper floors are solid until they get built. The lobby is open up to 36.6, the rest of the ground floor to 17
+    B.inWorld(()=>{const up=(a,b,y,e,f,o)=>part(g,"UpperFloors",[b-a,54.5-y,f-e],{p:[wx+(a+b)/2,(54.5+y)/2+.62,wz+(e+f)/2],r:I},BR,"Brick",o);const X=w*B.S/2,Z=d*B.S/2;
+      up(-X,31.5,17,-Z,Z,{tags:["EssentialFacility"]});for(const s of[-1,1]){up(31.5,X,17,Math.min(s*20.5,s*Z),Math.max(s*20.5,s*Z));up(X-1.2,X,17,Math.min(s*20.5,s*GPD.FRONT),Math.max(s*20.5,s*GPD.FRONT));}up(31.5,X,37.1,-20.5,20.5);});}
+  const ring=(n,v,h,out,gapE,gapS)=>{const X=w/2+out,Z=d/2+out,seg=(x0,x1,z0,z1)=>part(g,n,[x1-x0,h,z1-z0],at(f0,[(x0+x1)/2,v,(z0+z1)/2]),LS,"Limestone");seg(-X,X,-Z,-d/2);seg(-X,-w/2,-d/2,d/2);seg(w/2,X,-d/2,-gapE);seg(w/2,X,gapE,d/2);if(gapS){seg(-X,gapS[0],d/2,Z);seg(gapS[1],X,d/2,Z);}else seg(-X,X,d/2,Z);};
+  ring("Plinth",1.5,3,.95,17,[-25,41]);ring("Belt",FH+1,1,.6,17);part(g,"Cornice",[w+2.4,1.6,d+2.4],at(f0,[0,H-.4,0]),LS,"Limestone");part(g,"CornicePipe",[w+1.4,.8,d+1.4],at(f0,[0,H-2,0]),LS,"Limestone");
   part(g,"Roof",[w-2,.4,d-2],at(f0,[0,H+.3,0]),[66,67,70],"Concrete",{flat:true});for(const s of[-1,1]){part(g,"Parapet",[w,3.4,1.2],at(f0,[0,H+1.9,s*(d/2-.6)]),BR,"Brick");part(g,"Parapet",[1.2,3.4,d],at(f0,[s*(w/2-.6),H+1.9,0]),BR,"Brick");part(g,"Coping",[w+1,.5,2],at(f0,[0,H+3.8,s*(d/2-.6)]),LS,"Limestone");part(g,"Coping",[2,.5,d+1],at(f0,[s*(w/2-.6),H+3.8,0]),LS,"Limestone");}
-  const win=(fr,u,v,ww=6.4,hh=7.4)=>{part(g,"WindowFrame",[ww+1,hh+1,.5],at(fr,[u,v,-.2]),FR,"Metal");part(g,"Window",[ww,hh,.3],at(fr,[u,v,-.42]),C.glass,"Glass",{refl:.14});part(g,"Mullion",[.3,hh,.3],at(fr,[u,v,-.55]),FR,"Metal");part(g,"Transom",[ww,.3,.3],at(fr,[u,v+hh*.2,-.55]),FR,"Metal");part(g,"Sill",[ww+2,.7,1.2],at(fr,[u,v-hh/2-.8,-.4]),LS,"Limestone");part(g,"Lintel",[ww+2,1.1,.8],at(fr,[u,v+hh/2+1,-.3]),LS,"Limestone");};
+  const win=(fr,u,v,open,ww=6.4,hh=7.4)=>{if(open){for(const s of[-1,1]){part(g,"WindowFrame",[.5,hh+1,.5],at(fr,[u+s*(ww/2+.25),v,-.2]),FR,"Metal");part(g,"WindowFrame",[ww,.5,.5],at(fr,[u,v+s*(hh/2+.25),-.2]),FR,"Metal");}}else part(g,"WindowFrame",[ww+1,hh+1,.5],at(fr,[u,v,-.2]),FR,"Metal");part(g,"Window",[ww,hh,.3],at(fr,[u,v,-.42]),C.glass,"Glass",{refl:.14,...(open?{clear:.45}:{})});part(g,"Mullion",[.3,hh,.3],at(fr,[u,v,-.55]),FR,"Metal");part(g,"Transom",[ww,.3,.3],at(fr,[u,v+hh*.2,-.55]),FR,"Metal");part(g,"Sill",[ww+2,.7,1.2],at(fr,[u,v-hh/2-.8,-.4]),LS,"Limestone");part(g,"Lintel",[ww+2,1.1,.8],at(fr,[u,v+hh/2+1,-.3]),LS,"Limestone");};
   const side=(k)=>look([x+DIR[k][0]*w/2,by,z+DIR[k][1]*d/2],DIR[k]);
   const E=side("E"),W=side("W"),N=side("N"),S=side("S");
-  const bays=(fr,l,n,skip)=>{const bw=l/n;for(let i=0;i<=n;i++)if(!skip||!skip(-l/2+i*bw,true,0))part(g,"Pilaster",[2.2,H-3,1],at(fr,[Math.max(-l/2+1.1,Math.min(l/2-1.1,-l/2+i*bw)),(H-3)/2+1,-.3]),[118,60,48],"Brick");for(let f=0;f<3;f++)for(let i=0;i<n;i++){const u=-l/2+(i+.5)*bw;if(!skip||!skip(u,false,f))win(fr,u,f*FH+8.2+(f?0:.3));}};
-  bays(E,d,8,(u)=>Math.abs(u)<16);bays(N,w,9);bays(W,d,8);bays(S,w,9,(u,p,f)=>f===0&&!p&&u>-30&&u<46);
+  // skip(u) leaves out ground floor windows (and pilasters start above them there), glass = middles of the real windows, in studs along u
+  const bays=(fr,l,n,skip,glass=[])=>{const bw=l/n;for(let i=0;i<=n;i++){const u=-l/2+i*bw;if(skip&&skip(u)==="all")continue;const b=skip&&skip(u)?13.6:1;part(g,"Pilaster",[2.2,H-2-b,1],at(fr,[Math.max(-l/2+1.1,Math.min(l/2-1.1,u)),(H-2+b)/2,-.3]),[118,60,48],"Brick");}for(let f=0;f<3;f++)for(let i=0;i<n;i++){const u=-l/2+(i+.5)*bw,k=skip&&skip(u);if(k==="all"||(k&&!f))continue;win(fr,u,f?f*FH+8.2:6.9,!f&&glass.some(m=>Math.abs(m-u*B.S)<.5));}};
+  bays(E,d,8,(u)=>Math.abs(u)<16?"all":Math.abs(u)<18,HQ.WINDOWS.E);bays(N,w,9,null,HQ.WINDOWS.N);bays(W,d,8);bays(S,w,9,(u)=>u>-41&&u<30,HQ.WINDOWS.S.map(m=>-m));
   // entrance: limestone portal with a two storey glass front
-  part(g,"Portal",[34,H+3,7],at(E,[0,(H+3)/2,-2.6]),LS,"Limestone");part(g,"PortalCap",[37,1.6,9],at(E,[0,H+3.6,-2.8]),LS,"Limestone");
-  part(g,"CurtainFrame",[25,26,.6],at(E,[0,14.6,-6.2]),FR,"Metal");part(g,"CurtainGlass",[24,25,.4],at(E,[0,14.6,-6.5]),[52,74,100],"Glass",{refl:.2});for(let i=-2;i<=2;i++)part(g,"Mullion",[.4,25,.5],at(E,[i*4.8,14.6,-6.8]),FR,"Metal");for(const v of[11,16,21])part(g,"Transom",[24,.4,.5],at(E,[0,v,-6.8]),FR,"Metal");
-  for(const u of[-4.8,0,4.8].slice(0,3))part(g,"EntryDoor",[4.4,8.6,.4],at(E,[u,5.3,-7]),[40,56,74],"Glass",{refl:.25});for(const u of[-2.6,2.6])part(g,"Handle",[.25,2.4,.3],at(E,[u,4.8,-7.3]),C.steel,"Metal");
+  for(const s of[-1,1])part(g,"Portal",[4.5,H+3,7],at(E,[s*14.75,(H+3)/2,-2.6]),LS,"Limestone");part(g,"Portal",[25,H+3-27.6,7],at(E,[0,(H+3+27.6)/2,-2.6]),LS,"Limestone");part(g,"PortalCap",[37,1.6,9],at(E,[0,H+3.6,-2.8]),LS,"Limestone");
+  // glass front: the middle 9.6 is the walk-through doors (interiors/gpd.js), real glass around them
+  const GL=[120,160,184],pane=(u,v,ww,hh)=>part(g,"CurtainGlass",[ww,hh,.3],at(E,[u,v,-6.3]),GL,"Glass",{clear:.5,refl:.1});for(const s of[-1,1]){part(g,"CurtainFrame",[.6,27.6,.8],at(E,[s*12.2,13.8,-6.3]),FR,"Metal");pane(s*8.5,13.8,7.2,27.4);for(const[u,a]of[[4.9,0],[9.6,0]])part(g,"Mullion",[.4,27.4-a,.6],at(E,[s*u,(27.4+a)/2,-6.3]),FR,"Metal");}pane(0,18.2,9.6,18.2);part(g,"CurtainFrame",[24.6,.6,.8],at(E,[0,27.2,-6.3]),FR,"Metal");part(g,"DoorHeader",[9.8,.6,1],at(E,[0,9,-6.3]),FR,"Metal");part(g,"Mullion",[.4,18.2,.6],at(E,[0,18.2,-6.3]),FR,"Metal");for(const v of[11,16,21])part(g,"Transom",[24,.4,.5],at(E,[0,v,-6.3]),FR,"Metal");
   part(g,"Canopy",[28,1.2,8],at(E,[0,11,-10]),NAVY,"Metal");part(g,"CanopyTrim",[28.4,.4,8.4],at(E,[0,11.7,-10]),C.steel,"Metal");for(const s of[-1,1])part(g,"CanopyPost",[10.6,.9,.9],at(E,[s*12.6,5.4,-13],rot("z",90)),C.steel,"Metal",{shape:"Cylinder"});
   face(part(g,"CanopySign",[24,1.2,.2],at(E,[0,11,-14.1]),NAVY,"SmoothPlastic"),"POLICE",[255,255,255],{glow:true});
   face(part(g,"MainSign",[30,4.6,.5],at(E,[0,31.4,-6.3]),NAVY,"SmoothPlastic"),"GREENVILLE POLICE",[255,255,255],{glow:true,max:900});
   // badge: star on a disc
   part(g,"BadgeRing",[.5,7.6,7.6],at(E,[0,38.4,-6.3],rot("y",90)),[196,160,70],"Metal",{shape:"Cylinder"});part(g,"BadgeDisc",[.5,6.6,6.6],at(E,[0,38.4,-6.5],rot("y",90)),NAVY,"SmoothPlastic",{shape:"Cylinder"});face(part(g,"BadgeStar",[5.4,5.4,.1],at(E,[0,38.4,-6.85]),NAVY,"SmoothPlastic",{clear:1}),"★",[232,196,96],{glow:true});
-  part(g,"Step",[34,.5,12],at(E,[0,.5,-11.2]),[200,194,180],"Concrete");
+  part(g,"Step",[34,.34,11],at(E,[0,-.04,-12.1]),[200,194,180],"Concrete");
   for(const s of[-1,1]){part(g,"WallLight",[1.2,2.4,1],at(E,[s*14.6,8,-6.6]),[255,240,200],"Neon",{ghost:true});const l=part(g,"BlueLamp",[1.8,1.8,1.8],at(E,[s*19.5,9.2,-2]),[60,120,255],"Neon",{shape:"Ball",ghost:true,tags:["BuildingLight"]});K.child(l,{Name:"Glow",ClassName:"PointLight",Properties:{Range:18,Brightness:1.4,Color:[.35,.55,1]}});part(g,"LampArm",[.4,.4,2],at(E,[s*19.5,8.2,-1]),FR,"Metal");}
   // front yard on Main: planters, flags, monument sign (sidewalk ends at x = -48)
   for(const s of[-1,1]){part(g,"PlanterWall",[9.5,2,22],{p:[-54.25,1.4,z+s*31],r:I},BR,"Brick");part(g,"PlanterCap",[10.5,.5,23],{p:[-54.25,2.5,z+s*31],r:I},LS,"Limestone");part(g,"Hedge",[8,2.2,20],{p:[-54.25,3.6,z+s*31],r:I},[62,96,50],"Grass");}
@@ -30,7 +38,8 @@ K.state.xf=B.layout;const put=(x,z,...o)=>[...B.P(x,z),...o];
   [[-18,[40,66,140]],[-22,[176,44,48]],[-26,NAVY]].forEach(([u,c],i)=>{const px=-49.5,pz=z+u,h=i?30:34;part(g,"FlagPole",[h,.5,.5],{p:[px,h/2+.4,pz],r:rot("z",90)},C.steel,"Metal",{shape:"Cylinder"});part(g,"PoleBall",[1,1,1],{p:[px,h+.8,pz],r:I},[210,180,90],"Metal",{shape:"Ball"});part(g,"Flag",[.2,4.4,0.2+3.4],{p:[px,h-3,pz-2],r:I},c,"Fabric",{ghost:true});});
   for(let i=-3;i<=3;i++)part(g,"Bollard",[3,.9,.9],{p:[-48.8,1.9,z+i*4.6],r:rot("z",90)},C.metal,"Metal",{shape:"Cylinder"});
   // south side: sally port and garage doors onto the lot
-  part(g,"GarageSurround",[66,13.6,1.4],at(S,[-8,6.8,-.4]),LS,"Limestone");[-30,-8,14].forEach((u,i)=>{part(g,"RollDoor",[18,11,.5],at(S,[u,5.7,-1.2]),i===2?[70,76,84]:[182,186,190],"Metal");for(let k=1;k<5;k++)part(g,"DoorRib",[18,.2,.2],at(S,[u,k*2.2,-1.5]),[120,124,128],"Metal");face(part(g,"DoorSign",[14,1.6,.2],at(S,[u,12.4,-1.2]),NAVY,"SmoothPlastic"),i===2?"SALLY PORT":"GARAGE "+(i+1),[255,255,255]);});
+  {const[lo,hi]=[-41,25],o=HQ.ROLL.map(([m])=>[-m/B.S-9,-m/B.S+9]).sort((a,b)=>a[0]-b[0]),top=HQ.ROLL_H/B.S+.14;let a=lo;for(const[p,q]of[...o,[hi,hi]]){if(p-a>.05)part(g,"GarageSurround",[p-a,13.6,1.2],at(S,[(a+p)/2,6.8,-.6]),LS,"Limestone");a=q;}for(const[p,q]of o)part(g,"GarageSurround",[q-p,13.6-top,1.2],at(S,[(p+q)/2,(13.6+top)/2,-.6]),LS,"Limestone");}
+  for(const[m,t]of HQ.ROLL)face(part(g,"DoorSign",[14,1.6,.2],at(S,[-m/B.S,12.4,-1.3]),NAVY,"SmoothPlastic"),t,[255,255,255]);
   // roof: stair house, AC units, radio mast
   part(g,"StairHouse",[18,9,14],at(f0,[-22,H+4.8,10]),BR,"Brick");part(g,"StairRoof",[20,.8,16],at(f0,[-22,H+9.6,10]),LS,"Limestone");for(const[a,b]of[[14,-20],[26,-20],[14,16]]){part(g,"ACUnit",[9,4.4,8],at(f0,[a,H+2.7,b]),C.steel,"Metal");part(g,"ACFan",[.4,5,5],at(f0,[a,H+5,b],rot("z",90)),C.dark,"Metal",{shape:"Cylinder"});}
   part(g,"Mast",[34,.8,.8],at(f0,[-38,H+17,-30],rot("z",90)),[200,60,50],"Metal",{shape:"Cylinder"});for(const v of[10,18,26])part(g,"MastArm",[6,.3,.3],at(f0,[-38,H+v,-30]),C.steel,"Metal");part(g,"Beacon",[1.2,1.2,1.2],at(f0,[-38,H+34.4,-30]),[255,60,50],"Neon",{shape:"Ball"});part(g,"Dish",[.6,5,5],at(f0,[-30,H+4,-34],rot("y",40)),[220,222,224],"SmoothPlastic",{shape:"Cylinder"});
@@ -40,7 +49,7 @@ K.state.xf=B.layout;const put=(x,z,...o)=>[...B.P(x,z),...o];
   fence(-50,-336,-50,-248);fence(-50,-247.5,-109,-247.5);fence(-137,-247.5,-202,-247.5);fence(-202.5,-248,-202.5,-286);fence(-202.5,-314,-202.5,-338);
   face(part(g,"LotSign",[10,3,.3],look([-104,5,-247],[0,1]),NAVY,"SmoothPlastic"),"POLICE VEHICLES ONLY",[255,255,255],{max:150});
   pad(-95.5,-261,[0,-1],"GPD");pad(-73.5,-261,[0,-1],"GPD");hook("TeamSpawn",-50,z,{Team:"GPD"},1.2);
-  const J=K.G("Jail");billboard(part(J,"BookingZone",[20,10,12],{p:[-98,5.6,-331],r:I},[60,120,255],"ForceField",{ghost:true,flat:true,clear:.5}),"Booking",6,150);}
+  }
 // ================================================================ town square
 {const g=K.group("Town Square",K.G("Buildings")),cx=103,cz=-82,T=.44;part(g,"Lawn",[114,.5,173],{p:[cx+3,.45,cz-3.5],r:I},[92,132,68],"Grass",{flat:true});
   part(g,"Path",[10,.5,173],{p:[cx,.5,cz-3.5],r:I},[190,178,158],"Brick",{flat:true});part(g,"Path",[114,.5,10],{p:[cx+3,.51,cz],r:I},[190,178,158],"Brick",{flat:true});part(g,"Plaza",[.6,50,50],{p:[cx,.5,cz],r:rot("z",90)},[200,188,168],"Brick",{shape:"Cylinder",flat:true});
@@ -58,12 +67,14 @@ lot(268,438,352,520,{stalls:[["x",364,276,430,22],["x",436,276,430,40],["x",508,
 kiosk("DropPoint","DropPoint",420,470,[6,.4,6],[255,140,0],"Delivery",{DisplayName:"Harbor St lot"});
 // fire station apron
 lot(-410,-264,186,262);for(const x of[-393,-371,-307,-285])drive("Water St",[x,274],20,18);pad(-371,214,[0,1],"OCFD");pad(-307,214,[0,1],"OCFD");hook("TeamSpawn",-339,212,{Team:"OCFD"},1.4);
+IN.fire([-431.333,180.667],[0,1]); // world studs: lines up with the uploaded mesh in MeshBlockData
 // SBI lot off Main
 lot(50,112,-357,-305);drive("Main St",[42,-331],26);pad(88,-331,[-1,0],"SBI");hook("TeamSpawn",64,-350,{Team:"SBI"},1.2);
 // ================================================================ stand-ins around the edge (move out when their districts are built)
 const SI=K.G("Buildings");const stand=(n,...a)=>building(K.group(n,SI),n,...a);
+const open=18.82; // world height of the hollow ground floors below
 B.anchored(-620,-180,()=>{ // the hospital sits across the line of College Ave
-stand("Ocean County Medical Center",-620,-250,84,100,3,"E","stone","MEDICAL CENTER",{essential:true});lot(-574,-508,-310,-190);drive("Foundry St",[-508,-250],28,6);pad(-560,-216,[0,-1],"OCEMS");hook("TeamSpawn",-566,-250,{Team:"OCEMS"},1.2);
+stand("Ocean County Medical Center",-620,-250,84,100,3,"E","stone","MEDICAL CENTER",{essential:true,hollow:open});IN.hospital(B.P(-620,-250),[1,0]);lot(-574,-508,-310,-190);drive("Foundry St",[-508,-250],28,6);pad(-560,-216,[0,-1],"OCEMS");hook("TeamSpawn",-566,-250,{Team:"OCEMS"},1.2);
 billboard(part("Pads","Hospital",[30,.3,22],{p:[-548,.8,-292],r:I},[200,40,40],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["Hospital"]}),"Ambulance Bay",4,160);});
 stand("Greenville Auto Repair",-610,210,80,60,1,"E","concrete","GREENVILLE AUTO REPAIR");lot(-568,-476,160,290);drive("Foundry St",[-476,220],28,2);
 billboard(part("Pads","RepairBay",[20,.3,28],{p:[-520,.8,268],r:I},[60,160,200],"SmoothPlastic",{ghost:true,flat:true,clear:.5,tags:["RepairBay"]}),"Repair Bay",4,160);
@@ -75,13 +86,13 @@ part("Props","PumpCanopy",[34,1.4,64],{p:[546,16,236],r:I},[235,235,232],"Metal"
 part("Lots","Dirt",[150,.6,130],{p:[600,.1,440],r:I},[140,110,80],"Ground",{flat:true});for(const a of[-36,0,36])for(const b of[-26,26])part("Props","Frame",[2,40,2],{p:[610+a,20,440+b],r:I},[190,110,50],"Metal");for(const y of[13,26,39]){part("Props","FrameDeck",[76,1,56],{p:[610,y,440],r:I},[150,150,146],"Concrete");}
 for(let i=0;i<4;i++)kiosk("WorkSpot","WorkSpot",545,405+i*18,[4,2,4],[200,160,60],null,{Job:"Construction"});for(let i=0;i<3;i++)kiosk("WorkSpot","WorkSpot",58+i*12,-251.4,[3,5,1],[220,220,220],null,{Job:"Stocker"});
 // ================================================================ south of the river: sheriff, jail, impound, depot
-stand("Ocean County Sheriff's Office",206,1056,100,64,2,"W","tan","OCEAN COUNTY SHERIFF",{essential:true});lot(84,150,1010,1200);drive("Main St",[84,1110],28,14);pad(104,1040,[0,1],"OCSO");pad(126,1040,[0,1],"OCSO");hook("TeamSpawn",142,1072,{Team:"OCSO"},1.2);
-{const J=K.G("Jail"),jx=230,jz=1176,G=[125,125,130];billboard(part(J,"BookingZone",[20,10,14],{p:[138,5.6,1180],r:I},[60,120,255],"ForceField",{ghost:true,flat:true,clear:.5}),"Booking",6,150);
-  part(J,"JailFloor",[70,1,60],{p:[jx,.5,jz],r:I},G,"Concrete",{tags:["EssentialFacility"]});part(J,"JailRoof",[70,1,60],{p:[jx,17,jz],r:I},G,"Glass",{clear:.7});for(const s of[-1,1]){part(J,"JailWall",[70,16,2],{p:[jx,9,jz+s*30],r:I},G,"Concrete");part(J,"JailWall",[2,16,60],{p:[jx+s*35,9,jz],r:I},G,"Concrete");}
-  billboard(part(J,"JailSign",[1,1,1],{p:[jx,18,jz],r:I},G),"Ocean County Detention Center",3,400);for(let i=-1;i<2;i++)part(J,"CellSpawn",[6,.2,6],{p:[jx+i*20,1.1,jz],r:I},[255,170,0],"SmoothPlastic",{ghost:true});part(J,"ReleasePoint",[8,.4,8],{p:[172,.8,1130],r:I},[80,200,120],"SmoothPlastic");{const q=B.P(jx,jz);solid.push({name:"Jail",x:q[0],z:q[1],w:72*B.S,d:62*B.S});}}
+stand("Ocean County Sheriff's Office",206,1056,100,64,2,"W","tan","OCEAN COUNTY SHERIFF",{essential:true,hollow:open});IN.sheriff(B.P(206,1056),[-1,0]);lot(84,150,1010,1236);drive("Main St",[84,1110],28,14);pad(104,1040,[0,1],"OCSO");pad(126,1040,[0,1],"OCSO");hook("TeamSpawn",142,1072,{Team:"OCSO"},1.2);
+// The detention center. Its transport bay opens south onto the side drive. JailService finds CellSpawn and ReleasePoint by name
+{const J=K.G("Jail"),jx=211,jz=1176;stand("Ocean County Detention Center",jx,jz,110,72,2,"W","concrete","DETENTION CENTER",{essential:true,hollow:open});IN.jail(B.P(jx,jz),[-1,0],J);lot(150,206,1212,1236);
+  part(J,"ReleasePoint",[8,.2,8],{p:[143,.66,1150],r:I},[80,200,120],"SmoothPlastic",{ghost:true,flat:true,clear:.6});}
 lot(-116,-30,1000,1084);drive("Main St",[-30,1042],28,18);billboard(part("Pads","Impound",[44,.3,28],{p:[-86,.8,1022],r:I},[240,140,20],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["Impound"]}),"Impound Lot",6,200);pad(-60,1068,[1,0],"Civilian");
 stand("Public Works Depot",-200,1186,96,44,1,"S","concrete","PUBLIC WORKS");lot(-286,-152,1212,1290);drive("Cedar St",[-290,1250],28,20);pad(-200,1262,[-1,0],"Civilian");
-stand("CSHP Troop B Post",-120,1308,70,30,1,"S","slate","HIGHWAY PATROL",{essential:true});lot(-170,-70,1326,1378);drive("Old Farm Rd",[-120,1380],28,14);pad(-142,1352,[0,1],"CSHP");hook("TeamSpawn",-96,1346,{Team:"CSHP"},1.2);
+stand("CSHP Troop B Post",-120,1308,70,30,1,"S","slate","HIGHWAY PATROL",{essential:true,hollow:open});IN.highway(B.P(-120,1308),[0,1]);lot(-170,-70,1326,1378);drive("Old Farm Rd",[-120,1380],28,14);pad(-142,1352,[0,1],"CSHP");hook("TeamSpawn",-96,1346,{Team:"CSHP"},1.2);
 stand("Ocean County Freight",260,1330,90,40,1,"S","concrete","OCEAN COUNTY FREIGHT");lot(205,315,1346,1388);drive("Old Farm Rd",[260,1420],30,24);pad(234,1370,[0,1],"Civilian");kiosk("DropPoint","DropPoint",296,1378,[6,.4,6],[255,140,0],"Delivery",{DisplayName:"Ocean County Freight"});
 for(let i=0;i<6;i++)part("Props","Crops",[90,1,4],{p:[-520,.3,1080+i*12],r:I},[110,150,50],"Grass",i%2?{}:{tags:["WorkSpot"],attrs:{Job:"Farmer"}});
 for(let i=0;i<10;i++){const x=470+(i%5)*22,z=1060+Math.floor(i/5)*24;B.trees.push(put(x,z,1.5));if(i%2===0)kiosk("WorkSpot","WorkSpot",x+3,z,[2,2,2],[100,70,45],null,{Job:"Logger"});}
