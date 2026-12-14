@@ -19,10 +19,11 @@ local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local INTERVAL = 300 -- seconds between generated calls (event director cooldown)
 local UNATTENDED_LIMIT = 480 -- patient leaves (call cancelled) if nobody treats them
-local LOAD_RANGE = 30 -- ambulance must be this close to load
+local LOAD_RANGE = 30 * Vehicles.SCALE -- ambulance middle must be this close to load (the ambulance is bigger)
 local HANDOFF_RANGE = 40
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
@@ -188,7 +189,7 @@ local function offerTransport(case: Case, root: BasePart)
 	addPrompt(case, root, "Load into ambulance", 2, function(loader)
 		local ambulance = nearbyAmbulance(root.Position)
 		if not ambulance then
-			notify:FireClient(loader, "No free ambulance within 30 studs. Pull one up closer.")
+			notify:FireClient(loader, `No free ambulance within {math.floor(LOAD_RANGE)} studs. Pull one up closer.`)
 			offerTransport(case, root)
 			return
 		end
@@ -259,7 +260,7 @@ function MedicalService.spawnAt(position: Vector3, text: string?, opts: SpawnOpt
 				finish(case, "Patient treated on scene", false)
 				return
 			end
-			notify:FireClient(treater, "Stable. Pull an ambulance within 30 studs and load them, or release on scene.", 6)
+			notify:FireClient(treater, `Stable. Pull an ambulance within {math.floor(LOAD_RANGE)} studs and load them, or release on scene.`, 6)
 			offerTransport(case, root)
 			addPrompt(case, root, "Release on scene", 3, function()
 				finish(case, "Patient treated and released on scene", false)

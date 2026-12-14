@@ -29,7 +29,7 @@ The pipeline below is the old one, from the first 21.
 5. Until a model is imported the game uses the old code-built boxes, so nothing breaks.
 6. Pilot first: import `calder_sentinel.fbx` alone, spawn GPD_SUV and OCSO_SUV, check the list in "Studio test" below, then import the rest (per file, or the combined FBX: the server ignores the `.001` name suffixes Blender adds there).
 
-Scale is 0.34 m per stud. Origin is the wheelbase midpoint, ground at 0, front toward -Z in Roblox.
+Models are built at 0.34 m per stud. The game shows them 4/3 bigger (`SCALE` in `src/shared/Vehicles.luau`, applied in `VehicleDressing.lookup`), so don't scale the files and don't re-import. Mass, top speed and turn radius stay the same. Origin is the wheelbase midpoint, ground at 0, front toward -Z in Roblox.
 
 ## Parts (one mesh per role, the name is what the server reads)
 | Part | What the server does |

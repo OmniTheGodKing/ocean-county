@@ -85,6 +85,11 @@ local function usesCare(v: VehicleConfig): boolean
 end
 
 return {
+	-- Every vehicle is built this much bigger than its real-world size. The player's body is much wider than
+	-- a real person's, so true scale reads small. Players are NOT scaled. VehicleDressing scales the Blender
+	-- metadata, VehicleService scales the code-built shapes, and densities / torques follow so mass and
+	-- acceleration (studs/s^2) stay the same. Speeds in studs/s are never scaled.
+	SCALE = 4 / 3,
 	list = list,
 	customizable = customizable,
 	usesCare = usesCare,

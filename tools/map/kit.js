@@ -11,7 +11,10 @@ const R=n=>{const q=Math.round(n*1e4)/1e4;return Object.is(q,-0)?0:q;};
 function group(name,parent=root){const g={Name:name,ClassName:"Folder",Children:[]};parent.Children.push(g);return g;}
 const G=n=>groups[n]||(groups[n]=group(n));
 // o: {shape, cls, ghost (no collide), clear (transparency), refl, tags, attrs, flat (no shadow)}
+// state.xf: turns layout coordinates into world ones, {s, c:[x,z]} for a part at p (set by build_downtown.js). null = already world.
+const state={xf:null},BASE=.44;
 function part(g,name,size,f,color,mat="SmoothPlastic",o={}){
+  if(state.xf){const{s,c}=state.xf(f.p[0],f.p[2]);size=size.map(v=>v*s);f={p:[f.p[0]*s+c[0],BASE+(f.p[1]-BASE)*s,f.p[2]*s+c[1]],r:f.r};}
   const P={Size:size.map(R),CFrame:[...f.p.map(R),...f.r.flat().map(R)],Color:color.map(c=>R(c/255)),Material:mat,Anchored:true,TopSurface:"Smooth",BottomSurface:"Smooth"};
   if(o.shape)P.Shape=o.shape;if(o.ghost){P.CanCollide=false;P.CanTouch=false;if(o.noquery)P.CanQuery=false;}if(o.flat)P.CastShadow=false;if(o.clear)P.Transparency=o.clear;if(o.refl)P.Reflectance=o.refl;
   if(o.tags)P.Tags=o.tags;
@@ -29,4 +32,4 @@ function tri(g,name,a,b,c,top,t,color,mat,o={}){const L=(p,q)=>Math.hypot(p[0]-q
   const e=[(c[0]-b[0])/L(b,c),(c[1]-b[1])/L(b,c)],k=(a[0]-b[0])*e[0]+(a[1]-b[1])*e[1],p=[b[0]+e[0]*k,b[1]+e[1]*k],h=L(a,p),Y=[(a[0]-p[0])/h,0,(a[1]-p[1])/h];
   for(const q of[b,c]){const l=L(p,q);if(l<.1)continue;const Z=[(p[0]-q[0])/l,0,(p[1]-q[1])/l],X=[Y[1]*Z[2]-Y[2]*Z[1],Y[2]*Z[0]-Y[0]*Z[2],Y[0]*Z[1]-Y[1]*Z[0]];
     part(g,name,[t,h,l],cols([p[0]+Y[0]*h/2-Z[0]*l/2,top-t/2,p[1]+Y[2]*h/2-Z[2]*l/2],X,Y,Z),color,mat,{cls:"WedgePart",flat:true,...o});}}
-module.exports={M,I,look,cols,at,rot,root,parts,G,group,part,child,face,billboard,tri,R};
+module.exports={state,M,I,look,cols,at,rot,root,parts,G,group,part,child,face,billboard,tri,R};

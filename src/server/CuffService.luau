@@ -13,6 +13,7 @@ local Authorization = require(script.Parent.Authorization)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local VehicleService = require(script.Parent.VehicleService)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local TOOL_NAME = "Handcuffs"
 local CUFF_RANGE = 10 -- studs between officer and suspect
@@ -322,7 +323,7 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 		local _, officerRoot = getBody(officer)
 		for suspect, state in states do
 			if state.escortedBy == officer and officerRoot then
-				local seat = VehicleService.freeRearSeat(officerRoot.Position, 16)
+				local seat = VehicleService.freeRearSeat(officerRoot.Position, 16 * Vehicles.SCALE)
 				local humanoid = getBody(suspect)
 				if not seat or not humanoid then
 					notify:FireClient(officer, "No free back seat nearby.")

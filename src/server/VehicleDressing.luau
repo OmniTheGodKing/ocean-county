@@ -2,7 +2,7 @@
 -- Puts a Blender vehicle mesh (ServerStorage.VehicleModels.<id>) on a physics car built by VehicleService.
 -- Pure helpers: VehicleService.build() makes the chassis, wheels, seats and plate, and calls these
 -- when lookup() finds both the mesh and its metadata. No mesh = lookup returns nil = old code-built car.
--- Chassis space: front is -Z, right is +X, chassis center is y 0, wheel centers sit at y -0.3.
+-- Chassis space: front is -Z, right is +X, chassis center is y 0, wheel centers sit at y -0.3 * Vehicles.SCALE.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -35,7 +35,9 @@ export type Rig = {
 
 local Dressing = {}
 
-local WHEEL_Y = -0.3 -- wheel centers in chassis space (same as the code-built cars)
+local K = Vehicles.SCALE
+local WHEEL_Y = -0.3 * K -- wheel centers in chassis space (same as the code-built cars)
+Dressing.WHEEL_Y = WHEEL_Y
 local NEON = Enum.Material.Neon
 local PLASTIC = Enum.Material.SmoothPlastic
 local METAL = Enum.Material.Metal
@@ -67,9 +69,9 @@ local STYLES: { [string]: Style } = {
 		rimColor = Color3.fromRGB(24, 24, 26),
 		rimMaterial = METAL,
 		grillePlain = true,
-		plateY = 2.85,
-		plateSize = Vector2.new(0.84, 0.4),
-		plateZ = 7.65,
+		plateY = 2.85 * K, -- unscaled model numbers, times the vehicle scale
+		plateSize = Vector2.new(0.84, 0.4) * K,
+		plateZ = 7.65 * K,
 	},
 }
 
@@ -107,14 +109,53 @@ local function setLook(part: MeshPart, color: Color3, material: Enum.Material)
 	part.Material = material
 end
 
--- Mesh + metadata for this config, or nil (use the code-built car). The template must be a Model
+-- VehicleModels holds true-size numbers. Everything else reads them through here, scaled once by Vehicles.SCALE
+-- (every length; not dualRear, name or liveries). Cached and frozen so nothing scales twice.
+local scaledCache: { [string]: ModelMeta } = {}
+local function scaledMeta(id: string): ModelMeta?
+	local cached = scaledCache[id]
+	if cached then
+		return cached
+	end
+	local m = VehicleModels[id]
+	if not m then
+		return nil
+	end
+	local rows = {}
+	for i, z in m.seatRowsZ do
+		rows[i] = z * K
+	end
+	local out: ModelMeta = {
+		name = m.name,
+		length = m.length * K,
+		width = m.width * K,
+		height = m.height * K,
+		frontAxleZ = m.frontAxleZ * K,
+		rearAxleZ = m.rearAxleZ * K,
+		trackHalf = m.trackHalf * K,
+		wheelRadius = m.wheelRadius * K,
+		wheelWidth = m.wheelWidth * K,
+		frontZ = m.frontZ * K,
+		rearZ = m.rearZ * K,
+		seatRowsZ = table.freeze(rows),
+		roofY = if m.roofY then m.roofY * K else nil,
+		lightbarZ = if m.lightbarZ then m.lightbarZ * K else nil,
+		dualRear = m.dualRear,
+		liveries = m.liveries,
+	}
+	table.freeze(out)
+	scaledCache[id] = out
+	return out
+end
+
+-- Mesh + metadata (scaled) for this config, or nil (use the code-built car). The template must be a Model
 -- with MarkFront and MarkRear meshes, otherwise it is ignored with a one-time warning.
 function Dressing.lookup(config: Vehicles.VehicleConfig): (ModelMeta?, Model?)
 	local id = config.model
 	if not id then
 		return nil, nil
 	end
-	local meta = VehicleModels[id]
+	local meta = scaledMeta(id)
 	local folder = ServerStorage:FindFirstChild("VehicleModels")
 	local template = folder and folder:FindFirstChild(id)
 	if not meta or not template then
@@ -134,13 +175,13 @@ end
 function Dressing.plateFit(config: Vehicles.VehicleConfig, groundY: number): (Vector3?, number?, number?)
 	local style = STYLES[config.model or ""]
 	if style and style.plateSize and style.plateY then
-		return Vector3.new(style.plateSize.X, style.plateSize.Y, 0.1), groundY + style.plateY, style.plateZ
+		return Vector3.new(style.plateSize.X, style.plateSize.Y, 0.1 * K), groundY + style.plateY, style.plateZ
 	end
 	return nil, nil, nil
 end
 
 function Dressing.chassisSize(meta: ModelMeta): Vector3
-	return Vector3.new(meta.trackHalf * 2 - meta.wheelWidth - 0.4, 1, meta.length * 0.85)
+	return Vector3.new(meta.trackHalf * 2 - meta.wheelWidth - 0.4 * K, K, meta.length * 0.85) -- thickness K keeps volume x K^3
 end
 
 -- Where the physics wheels go: x = +-trackHalf, front axle first
@@ -153,7 +194,7 @@ end
 local function lightPart(model: Model, chassis: BasePart, at: CFrame, name: string, offset: Vector3): Part
 	local part = Instance.new("Part")
 	part.Name = name
-	part.Size = Vector3.new(0.6, 0.4, 0.4)
+	part.Size = Vector3.new(0.6, 0.4, 0.4) * K
 	part.CFrame = at * CFrame.new(offset)
 	part.Transparency = 1
 	part.CanCollide = false
@@ -192,14 +233,14 @@ function Dressing.addLightRig(model: Model, chassis: BasePart, at: CFrame, rig: 
 		return
 	end
 	for _, side in { -1, 1 } do
-		local flood = lightPart(model, chassis, at, names.sceneBeam, Vector3.new(side * rig.headX * 0.8, rig.roofY, rig.frontZ + 1.5))
+		local flood = lightPart(model, chassis, at, names.sceneBeam, Vector3.new(side * rig.headX * 0.8, rig.roofY, rig.frontZ + 1.5 * K))
 		spot(flood, 95, 2, 88, LC.sceneOn)
 	end
-	local lamp = lightPart(model, chassis, at, names.spotBeam, Vector3.new(-rig.headX * 0.75, rig.roofY, rig.frontZ + 1))
+	local lamp = lightPart(model, chassis, at, names.spotBeam, Vector3.new(-rig.headX * 0.75, rig.roofY, rig.frontZ + K))
 	spot(lamp, 160, 5, 22, LC.sceneOn)
 	for _, red in { true, false } do
 		local color = if red then LC.redOn else (config.altLight or LC.blueOn)
-		local glowPart = lightPart(model, chassis, at, if red then names.glowRed else names.glowBlue, Vector3.new((if red then -1 else 1) * rig.headX * 0.4, rig.roofY + 0.5, rig.roofZ))
+		local glowPart = lightPart(model, chassis, at, if red then names.glowRed else names.glowBlue, Vector3.new((if red then -1 else 1) * rig.headX * 0.4, rig.roofY + 0.5 * K, rig.roofZ))
 		local glow = Instance.new("PointLight")
 		glow.Name = "Glow"
 		glow.Color = color
@@ -235,13 +276,13 @@ local function makeDecal(model: Model, chassis: BasePart, panel: MeshPart, at: C
 		math.abs(r.Y) * s.X + math.abs(u.Y) * s.Y + math.abs(l.Y) * s.Z,
 		math.abs(r.Z) * s.X + math.abs(u.Z) * s.Y + math.abs(l.Z) * s.Z
 	)
-	local thin = 0.2
+	local thin = 0.2 * K
 	if face == Enum.NormalId.Right or face == Enum.NormalId.Left then
-		size = Vector3.new(math.clamp(size.X, 0.05, thin), size.Y, size.Z)
+		size = Vector3.new(math.clamp(size.X, 0.05 * K, thin), size.Y, size.Z)
 	elseif face == Enum.NormalId.Back then
-		size = Vector3.new(size.X, size.Y, math.clamp(size.Z, 0.05, thin))
+		size = Vector3.new(size.X, size.Y, math.clamp(size.Z, 0.05 * K, thin))
 	else
-		size = Vector3.new(size.X, math.clamp(size.Y, 0.05, thin), size.Z)
+		size = Vector3.new(size.X, math.clamp(size.Y, 0.05 * K, thin), size.Z)
 	end
 
 	local part = Instance.new("Part")
@@ -285,7 +326,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		end
 	end
 
-	-- Align: scale if the import units are off, then rotate/move so the markers land on frontZ / rearZ
+	-- Align: scale to the (already Vehicles.SCALE-d) meta length, which is also how the mesh gets 4/3 bigger, then rotate/move so the markers land on frontZ / rearZ
 	local markFront = findMesh(clone, "MarkFront")
 	local markRear = findMesh(clone, "MarkRear")
 	assert(markFront and markRear, "VehicleDressing: markers missing")
@@ -435,7 +476,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	local bodyHeight = meta.height * 0.45
 	local body = Instance.new("Part")
 	body.Name = "Body"
-	body.Size = Vector3.new(meta.width - 0.3, bodyHeight, meta.length - 0.3)
+	body.Size = Vector3.new(meta.width - 0.3 * K, bodyHeight, meta.length - 0.3 * K)
 	body.CFrame = at * CFrame.new(0, groundY + meta.wheelRadius * 0.9 + bodyHeight / 2, (meta.frontZ + meta.rearZ) / 2)
 	body.Color = config.color
 	body.Transparency = 1
@@ -446,7 +487,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 
 	-- Real lights: headlight beams, and for emergency vehicles scene floods, a spotlight and the red / blue glow
 	-- Beams start at the real HeadLight lamps when the mesh has them
-	local headX, headY, headZ = meta.width * 0.33, groundY + meta.height * 0.4, meta.frontZ - 0.1
+	local headX, headY, headZ = meta.width * 0.33, groundY + meta.height * 0.4, meta.frontZ - 0.1 * K
 	if #headLamps > 0 then
 		local sumX, sumY, minZ = 0, 0, math.huge
 		for _, p in headLamps do
@@ -454,11 +495,11 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			sumY += p.Y
 			minZ = math.min(minZ, p.Z)
 		end
-		if sumX / #headLamps > 0.5 then
+		if sumX / #headLamps > 0.5 * K then
 			headX = sumX / #headLamps -- one mesh per lamp; a single mesh holding both keeps the default spacing
 		end
 		headY = sumY / #headLamps
-		headZ = minZ - 0.1
+		headZ = minZ - 0.1 * K
 	end
 	Dressing.addLightRig(model, chassis, at, {
 		headX = headX,
@@ -495,7 +536,7 @@ function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMet
 	for _, w in wheels do
 		local positions = { w.position }
 		if meta.dualRear and w.rear then
-			table.insert(positions, w.position - Vector3.new(w.side * (meta.wheelWidth + 0.05), 0, 0))
+			table.insert(positions, w.position - Vector3.new(w.side * (meta.wheelWidth + 0.05 * K), 0, 0))
 		end
 		for _, p in positions do
 			visual(tire, "WheelVisual", dressed.tireRot, p, w.side, w.part)

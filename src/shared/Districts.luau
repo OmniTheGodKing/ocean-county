@@ -26,8 +26,8 @@ local placeholder: { District } = {
 
 -- The new downtown map is bigger and has no outer towns yet
 local downtown: { District } = {
-	{ id = "greenville", name = "Greenville", center = Vector3.new(0, 0, 0), radius = 960 },
-	{ id = "south_bank", name = "South Bank", center = Vector3.new(0, 0, 1300), radius = 800 },
+	{ id = "greenville", name = "Greenville", center = Vector3.new(0, 0, 0), radius = 1280 },
+	{ id = "south_bank", name = "South Bank", center = Vector3.new(0, 0, 1700), radius = 1070 },
 }
 
 local list: { District } = if MapConfig.ACTIVE == "downtown" then downtown else placeholder

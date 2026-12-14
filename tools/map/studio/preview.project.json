@@ -2,7 +2,6 @@
   "name": "Ocean County Block Preview",
   "tree": {
     "$className": "DataModel",
-
     "ServerStorage": {
       "Maps": {
         "$className": "Folder",
@@ -14,16 +13,9 @@
         "$path": "BlockPreview.luau"
       },
       "BlockData": {
-        "$className": "Folder",
-        "Kit": {
-          "$path": "../../../assets/map/blocks/kit.json"
-        },
-        "Block": {
-          "$path": "../../../assets/map/blocks/main_cedar.json"
-        }
+        "$path": "../../../assets/map/blocks"
       }
     },
-
     "Lighting": {
       "$properties": {
         "ClockTime": 9

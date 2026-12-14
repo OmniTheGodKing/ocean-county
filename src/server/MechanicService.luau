@@ -46,12 +46,13 @@ local Roles = require(ReplicatedStorage.Shared.Roles)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
-local BAY_RANGE = 26 -- a car this close (flat) to a RepairBay counts as at the bay
+local BAY_RANGE = 26 * Vehicles.SCALE -- a car this close (flat) to a RepairBay counts as at the bay
 local PARK_SECONDS = 12 -- parked and damaged this long at the bay before an order opens by itself
 local PARK_SPEED = 8 -- studs/s
-local WORK_RANGE = 24 -- the mechanic must be this close to the car / workstation when a stage finishes
+local WORK_RANGE = 24 * Vehicles.SCALE -- the mechanic must be this close to the car's middle when a stage finishes
 local STATION_RANGE = 25
-local PROMPT_RANGE = 14
+local PROMPT_RANGE = 14 -- workstation and desk prompts (car prompts use CAR_PROMPT_RANGE)
+local CAR_PROMPT_RANGE = PROMPT_RANGE * Vehicles.SCALE -- the car prompt sits on its middle and the car is bigger
 local HOLD_SLACK = 0.7 -- fraction of the prompt hold that must really have been held
 local ORDER_LIFETIME = 900
 local ASSIGN_GRACE = 300 -- accepted but no progress in this long: released
@@ -60,7 +61,7 @@ local CUSTOMER_LIFETIME = 600
 local NO_MECHANIC_CLEANUP = 120 -- NPC customers leave when nobody has been on duty this long
 local SCAN_EVERY = 5
 local DESK_COOLDOWN = 6
-local SLOT_X = { -5, 5 } -- customer car slots across the bay
+local SLOT_X = { -5 * Vehicles.SCALE, 5 * Vehicles.SCALE } -- customer car slots across the bay
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
@@ -223,6 +224,7 @@ end
 -- Customer car prop ------------------------------------------------------------
 
 local function buildCustomerCar(cf: CFrame, health: number): Model
+	local K = Vehicles.SCALE -- car-shaped prop, same size as the real cars
 	local model = Instance.new("Model")
 	model.Name = "CustomerCar"
 	local colors = { Color3.fromRGB(150, 60, 55), Color3.fromRGB(70, 90, 130), Color3.fromRGB(190, 180, 150), Color3.fromRGB(60, 100, 80) }
@@ -231,8 +233,8 @@ local function buildCustomerCar(cf: CFrame, health: number): Model
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
-		p.Size = size
-		p.CFrame = cf * CFrame.new(offset)
+		p.Size = size * K
+		p.CFrame = cf * CFrame.new(offset * K)
 		p.Color = c
 		p.Material = Enum.Material.Metal
 		if shape then
@@ -281,7 +283,7 @@ local function freeSlot(): CFrame?
 	params.FilterDescendantsInstances = others
 	for _, x in SLOT_X do
 		local cf = CFrame.new(bay.Position + Vector3.new(x, 1.6, 0))
-		if #workspace:GetPartBoundsInBox(cf, Vector3.new(9, 6, 16), params) == 0 then
+		if #workspace:GetPartBoundsInBox(cf, Vector3.new(9, 6, 16) * Vehicles.SCALE, params) == 0 then
 			return cf
 		end
 	end
@@ -603,7 +605,7 @@ local function attemptStage(player: Player, order: Order, stage: Stage, held: nu
 	end
 end
 
-local function makePrompt(parent: Instance, stage: Stage, objectText: string, onDone: (Player, number) -> ()): ProximityPrompt
+local function makePrompt(parent: Instance, stage: Stage, objectText: string, onDone: (Player, number) -> (), range: number?): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = if stage == "diagnose" then "DiagnosePrompt" else "RepairPrompt"
 	prompt.ActionText = if stage == "diagnose" then "Diagnose" else "Repair"
@@ -611,7 +613,7 @@ local function makePrompt(parent: Instance, stage: Stage, objectText: string, on
 	prompt.HoldDuration = stageHold(stage)
 	prompt.KeyboardKeyCode = if stage == "diagnose" then Enum.KeyCode.F else Enum.KeyCode.G
 	prompt.RequiresLineOfSight = false
-	prompt.MaxActivationDistance = PROMPT_RANGE
+	prompt.MaxActivationDistance = range or PROMPT_RANGE
 	prompt:SetAttribute("Job", "Mechanic") -- the client hides prompts for other jobs
 	local began: { [Player]: number } = {}
 	prompt.PromptButtonHoldBegan:Connect(function(player)
@@ -642,7 +644,7 @@ setPrompts = function(order: Order)
 		order.prompts,
 		makePrompt(anchor, stage, order.label, function(player, held)
 			attemptStage(player, order, stage, held)
-		end)
+		end, CAR_PROMPT_RANGE)
 	)
 end
 

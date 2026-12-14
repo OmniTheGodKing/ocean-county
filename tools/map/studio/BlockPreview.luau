@@ -3,7 +3,8 @@
 -- piece is merged into in-memory EditableMeshes. Review tool, not game code.
 --
 -- Run (edit mode, command bar or execute_luau):
---   require(game.ServerStorage.BlockPreview).build()
+--   require(game.ServerStorage.BlockPreview).build()                        all of downtown
+--   require(game.ServerStorage.BlockPreview).build({ only = "main_cedar" })  one block file
 
 local AssetService = game:GetService("AssetService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -37,6 +38,7 @@ type Chunk = {
 	verts: number,
 	min: Vector3,
 	max: Vector3,
+	normals: { [Vector3]: number }, -- one per direction: a mesh holds 60,000 normals and every face also makes its own
 }
 
 -- Blender (x, y, z), z up, to Roblox (x, z, -y). Det = +1, so winding is kept.
@@ -107,6 +109,7 @@ local function newChunk(index: number): Chunk
 		verts = 0,
 		min = Vector3.new(math.huge, math.huge, math.huge),
 		max = Vector3.new(-math.huge, -math.huge, -math.huge),
+		normals = {},
 	}
 end
 
@@ -125,11 +128,12 @@ local function addFace(chunk: Chunk, pts: { Vector3 })
 	else
 		n = (pts[2] - pts[1]):Cross(pts[3] - pts[1])
 	end
-	local nid
-	if n.Magnitude > 1e-9 then
-		nid = em:AddNormal(n.Unit)
-	else
-		nid = em:AddNormal()
+	local dir = if n.Magnitude > 1e-9 then n.Unit else Vector3.yAxis
+	local key = Vector3.new(math.round(dir.X * 1000), math.round(dir.Y * 1000), math.round(dir.Z * 1000))
+	local nid = chunk.normals[key]
+	if not nid then
+		nid = em:AddNormal(dir)
+		chunk.normals[key] = nid
 	end
 	local fid
 	if #pts == 4 then
@@ -157,10 +161,19 @@ local function applyPalette(part: MeshPart, pal: any?)
 	end
 end
 
--- Chunk vertices are building-relative; CreateMeshPartAsync recenters the
--- geometry on its bbox center, so the part goes at origin + bbox center.
+-- Chunk vertices are building-relative. CreateMeshPartAsync does not recenter
+-- them (Size is the bbox, but the mesh draws around its own origin), so move
+-- the vertices to the bbox center and put the part at origin + center.
 local function closeChunk(chunk: Chunk, slot: string, origin: Vector3, pal: any?, model: Model): MeshPart
 	local center = (chunk.min + chunk.max) / 2
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, id in chunk.em:GetVertices() do
+		local p = chunk.em:GetPosition(id) - center
+		chunk.em:SetPosition(id, p)
+		lo, hi = lo:Min(p), hi:Max(p)
+	end
+	assert((lo + hi).Magnitude < 0.01, `{slot}: mesh is not centered`)
+	task.wait()
 	local part = AssetService:CreateMeshPartAsync(
 		Content.fromObject(chunk.em),
 		{ CollisionFidelity = Enum.CollisionFidelity.Box }
@@ -275,11 +288,20 @@ local function loadData(m: Instance): any
 	return (require :: any)(m)
 end
 
-function BlockPreview.build(opts: { map: boolean? }?): Report
+function BlockPreview.build(opts: { map: boolean?, only: string? }?): Report
 	local withMap = not (opts and opts.map == false)
 	local data = ServerStorage:WaitForChild("BlockData")
-	local kit: any = loadData(data:WaitForChild("Kit"))
-	local block: any = loadData(data:WaitForChild("Block"))
+	local kit: any = loadData(data:WaitForChild("kit"))
+	local only = opts and opts.only
+	local todo, replaces = {}, {}
+	for _, m in data:GetChildren() do
+		if m:IsA("ModuleScript") and m.Name ~= "kit" and (not only or only == m.Name) then
+			local block: any = loadData(m)
+			table.move(block.replaces or {}, 1, #(block.replaces or {}), #replaces + 1, replaces)
+			table.move(block.buildings, 1, #block.buildings, #todo + 1, todo)
+		end
+	end
+	assert(#todo > 0, "no blocks to build")
 
 	BlockPreview.clear()
 	for _, name in { "Map", "BlockPreview" } do
@@ -289,7 +311,7 @@ function BlockPreview.build(opts: { map: boolean? }?): Report
 	end
 
 	local pieces = prepKit(kit)
-	local parent, removed = getParent(withMap, block.replaces or {})
+	local parent, removed = getParent(withMap, replaces)
 	local report: Report = {
 		buildings = 0,
 		meshParts = 0,
@@ -306,7 +328,7 @@ function BlockPreview.build(opts: { map: boolean? }?): Report
 		end
 	end
 
-	for _, b in block.buildings do
+	for _, b in todo do
 		local origin = Vector3.new(b.origin[1], b.origin[2], b.origin[3])
 		local palette = b.palette or {}
 		local model = Instance.new("Model")

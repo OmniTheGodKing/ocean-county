@@ -1,15 +1,19 @@
 # Map models
 
-The new map is mesh buildings from a modular kit, replacing the blocky Part buildings in `tools/map/kit.js`. Only one block is done so far: Main/Cedar (Cedar St, Main St, College Ave, Market St). The rest of the map waits on Kendrick's review.
+The new map is mesh buildings from a modular kit, replacing the blocky Part buildings in `tools/map/kit.js`. Downtown is done: 45 buildings in 12 blocks, 776,368 tris, 418 meshes, largest 19,498. GPD HQ and the town square are custom Part builds and stay that way for now.
+
+## Scale
+
+Judged beside a Roblox player, not in real metres. Everything is laid out in the original units (12-stud module and floor) and grows 4/3 on the way out, so a module and a floor are 16 studs in the game. Road widths don't grow. The scale is `S` in `tools/map/build_downtown.js`, which writes `tools/blender/map/cells.json` (scale plus the shift of each block) for `assemble.py`. After changing it: run the generator, run the assembly, then update `PLOT_SCALE` and the river numbers in `DowntownMap.luau`, and `SCALE` in `Vehicles.luau` if cars should follow.
 
 ## Pipeline
 
 1. **OpenStreetMap streets and footprints.** Blosm 2.9.0 imports downtown Greensboro NC (bbox -79.7965,36.0690,-79.7875,36.0762). Blender's Allow Online Access is off, so the extract was downloaded separately and imported as a file. Raw file is in `.tools/blosm/osm` (gitignored).
-2. **Kit.** `tools/blender/map/kit.py` builds 24 pieces, module 12 studs wide, floor 12 studs.
+2. **Kit.** `tools/blender/map/kit.py` builds 30 pieces, module 12 studs wide, floor 12 studs.
    ```
    "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python tools/blender/map/kit.py -- --check
    ```
-3. **Block layout.** `tools/blender/map/block_main_cedar.py` picks which real footprint goes where, floors, street sides and colors. Widths are the real ones snapped to modules. Depths are trimmed.
+3. **Block layout.** `block_main_cedar.py` and `blocks_downtown.py` (the other 11 blocks) in `tools/blender/map` pick which real footprint goes where (or let `assemble.py` match an unused one of the right size), floors, street sides and colors. Widths are the real ones snapped to modules. Depths are trimmed.
 4. **Assembly.** `tools/blender/map/assemble.py` runs Buildify's `building` node group to place modules, then a facade pass picks street, alley and party-wall pieces and drops hidden ones. Run it on `greenville.blend`, which holds the OSM import and Buildify:
    ```
    "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b tools/blender/map/greenville.blend --python tools/blender/map/assemble.py
@@ -17,8 +21,8 @@ The new map is mesh buildings from a modular kit, replacing the blocky Part buil
    The street grid stays the one from `tools/map/downtown.js`. The real streets only guided block sizes.
 5. **Output** in `assets/map/blocks/`:
    - `kit.json`
-   - `main_cedar.json` (placements, colors, collision boxes, signs)
-   - `main_cedar.glb` (the export for upload)
+   - `<block>.json` (placements, colors, collision boxes, signs)
+   - `<block>.glb` (the export for upload)
 
 ## Module rules
 
@@ -31,8 +35,8 @@ The new map is mesh buildings from a modular kit, replacing the blocky Part buil
 
 ## Adding a block
 
-1. Copy `block_main_cedar.py` as the starting point. Pick the footprints, floors, street sides and colors for the new block.
-2. Point the `import block_main_cedar as B` line in `assemble.py` at the new file, then run the kit check and assembly again.
+1. Add an entry to `BLOCKS` in `blocks_downtown.py`, in layout units: lots, floors, street sides, colors.
+2. Run the kit check and the assembly again.
 3. It writes the block's `.json` and `.glb` to `assets/map/blocks/`.
 4. Review it in Studio (below).
 
@@ -40,7 +44,7 @@ Do not add it to `default.project.json` or `src/` until Kendrick has reviewed it
 
 ## Reviewing in Studio
 
-`tools/map/studio/preview.project.json` builds a separate review place with the current downtown plus the block. Always build it to a temp path, never to a game file:
+`tools/map/studio/preview.project.json` builds a separate review place with the current downtown plus the mesh blocks. Always build it to a temp path, never to a game file:
 
 ```
 rojo build tools/map/studio/preview.project.json -o <temp path>.rbxlx
@@ -52,9 +56,9 @@ In that place, run this from the command bar:
 require(game.ServerStorage.BlockPreview).build()
 ```
 
-It makes the meshes in memory. Nothing is uploaded and nothing is saved in the place.
+It makes the meshes in memory, all 12 blocks in about 12 seconds. Pass `{ only = "main_cedar" }` for one. Nothing is uploaded and nothing is saved in the place.
 
-Checked so far: it builds, the triangle count matches Blender (103,360), and every mesh is in the right position. Screenshots pending: the display was asleep, so Studio drew nothing. Until then, `docs/map/block_main_cedar_*.png` are Blender renders of the exported GLB, not Studio shots.
+Checked in Studio on 2026-12-13: triangle count matches Blender, no building overlaps a road or sidewalk, and the whole area was looked at from above, with street-level shots on Main St, at City Hall, the fire station, the garage and the courthouse. Shots are `docs/map/downtown_x133_*.jpg`. The older `block_main_cedar_*.png` are Blender renders at the first scale.
 
 ## Known limits
 

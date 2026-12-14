@@ -31,15 +31,18 @@ local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
-local MAX_STEER = math.rad(32)
+local K = Vehicles.SCALE -- vehicles are K times bigger than true size (Shared/Vehicles)
+-- Wheelbase grows by K, so tan(angle) x K keeps the turn radius in studs (and lateral accel) as before. The servo limit is +-40.
+local MAX_STEER = math.atan(math.tan(math.rad(32)) * K)
 local REVERSE_SPEED = 30
-local DRIVE_TORQUE = 4000
-local BRAKE_TORQUE = 9000
-local COAST_TORQUE = 250
+-- Torques x K: force = torque / wheel radius, and the radius grew by K, so acceleration in studs/s^2 is unchanged
+local DRIVE_TORQUE = 4000 * K
+local BRAKE_TORQUE = 9000 * K
+local COAST_TORQUE = 250 * K
 local Weather = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Weather"))
 local LIMP_SPEED_MULT = 0.45 -- top speed multiplier while the car is in limp mode (Health < 35)
 
-local HANDBRAKE_TORQUE = 30000 -- rear wheels locked, and all four when stopped
+local HANDBRAKE_TORQUE = 30000 * K -- rear wheels locked, and all four when stopped
 local HANDBRAKE_HOLD_SPEED = 3 -- below this (studs/s) the handbrake holds the whole car
 local HANDBRAKE_GRIP = 0.55 -- rear wheel friction multiplier while the handbrake is held
 local EXIT_HOLD = 0.5 -- seconds of holding F to get out

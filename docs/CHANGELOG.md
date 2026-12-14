@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-13
+- Everything is a third bigger next to the player: downtown buildings, blocks, sidewalks, parking, houses and all vehicles. Road widths and top speeds are the same. Main St sidewalks went from 10 to 24 studs.
+- The rest of downtown is built as mesh buildings: 45 buildings across 12 blocks, with new pieces for the garage, fire station, City Hall and the courthouse. Still in a Studio review place only, not in the game yet. GPD HQ and the town square keep their own custom builds.
+- Street corners are paved now instead of showing grass.
 - New map direction: mesh buildings from a modular kit instead of blocky Parts. First block done, Main/Cedar (Cedar St, Main St, College Ave, Market St): 7 buildings built from OpenStreetMap footprints, 103,360 tris. Builds in a Studio review place only, not in the game yet. Studio screenshots pending. Waiting on Kendrick's review before the rest of the map.
 - First Studio test of downtown. Fixed steps across both bridges, driveways that stopped short of their lots, ramps poking into lanes, and home parking with no pavement. Streetlights now only glow at night, and floating labels show from closer up.
 - New downtown Greenville: 16 blocks of real streets with curbs, crosswalks, traffic lights on arms, street signs, streetlights, a town square, a riverfront park and two bridges over the Cape River. Greenville Police HQ has a full exterior with a patrol lot and sally port. Other buildings are simple for now. Shows up in Studio play tests only until it's tested.

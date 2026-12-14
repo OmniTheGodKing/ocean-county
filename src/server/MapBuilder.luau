@@ -170,7 +170,7 @@ local PLOT_SPECS: { [string]: PlotSpec } = {
 	luxury = { w = 48, d = 30, h = 14, wall = Color3.fromRGB(235, 232, 225), roof = Color3.fromRGB(50, 55, 65) },
 }
 
-local function propertyPlot(id: string, tierId: string, bx: number, bz: number)
+local function propertyPlot(id: string, tierId: string, bx: number, bz: number, scale: number?)
 	local spec = PLOT_SPECS[tierId]
 	local w, d, h = spec.w, spec.d, spec.h
 	local model = Instance.new("Model")
@@ -223,6 +223,10 @@ local function propertyPlot(id: string, tierId: string, bx: number, bz: number)
 	signPart.CanCollide = false
 	sign(signPart, if tierId == "apartment" then "For rent" else "For sale", 2)
 
+	if scale then
+		model.WorldPivot = cf -- grow around the plot hook on the ground
+		model:ScaleTo(scale)
+	end
 	tag(model, "Property", { Tier = tierId, PropertyId = id })
 	model.Parent = map
 end

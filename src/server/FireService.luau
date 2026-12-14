@@ -18,6 +18,7 @@ local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local MedicalService = require(script.Parent.MedicalService)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local BURN_OUT = 600 -- a fire nobody finishes burns out (call cancelled)
 local RESCUE_GRACE = 45 -- seconds to still pull the victim out after the last flame is out
@@ -32,7 +33,7 @@ local fireActive = false -- one generated fire at a time
 local function engineNear(position: Vector3): boolean
 	for _, model in CollectionService:GetTagged("OCVehicle") do
 		if model:IsA("Model") and model:GetAttribute("VehicleId") == Fire.ENGINE_VEHICLE_ID then
-			if (model:GetPivot().Position - position).Magnitude <= Fire.ENGINE_RANGE then
+			if (model:GetPivot().Position - position).Magnitude <= Fire.ENGINE_RANGE * Vehicles.SCALE then -- from the engine's middle; the engine is bigger
 				return true
 			end
 		end
@@ -53,12 +54,13 @@ end
 
 -- A burnt-out car: a few dark anchored parts. Removed with the fire's folder.
 local function buildBurntCar(folder: Folder, center: Vector3)
+	local K = Vehicles.SCALE -- a car-shaped prop, same size as the real cars
 	local dark = Color3.fromRGB(25, 25, 25)
-	darkPart(folder, "CarBody", Vector3.new(6, 1.6, 12), center + Vector3.new(0, 1.4, 0), dark)
-	darkPart(folder, "CarCabin", Vector3.new(5, 1.4, 6), center + Vector3.new(0, 2.9, -0.5), Color3.fromRGB(35, 30, 28))
+	darkPart(folder, "CarBody", Vector3.new(6, 1.6, 12) * K, center + Vector3.new(0, 1.4, 0) * K, dark)
+	darkPart(folder, "CarCabin", Vector3.new(5, 1.4, 6) * K, center + Vector3.new(0, 2.9, -0.5) * K, Color3.fromRGB(35, 30, 28))
 	for _, sx in { -3, 3 } do
 		for _, sz in { -4, 4 } do
-			darkPart(folder, "Wheel", Vector3.new(1, 1.6, 1.6), center + Vector3.new(sx, 0.8, sz), Color3.fromRGB(10, 10, 10))
+			darkPart(folder, "Wheel", Vector3.new(1, 1.6, 1.6) * K, center + Vector3.new(sx, 0.8, sz) * K, Color3.fromRGB(10, 10, 10))
 		end
 	end
 end

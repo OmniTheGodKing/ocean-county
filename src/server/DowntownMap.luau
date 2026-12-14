@@ -11,14 +11,15 @@ local ServerStorage = game:GetService("ServerStorage")
 export type Kit = {
 	setMap: (Folder) -> (),
 	spawnPad: (teamId: string, position: Vector3) -> (),
-	propertyPlot: (id: string, tierId: string, bx: number, bz: number) -> (),
+	propertyPlot: (id: string, tierId: string, bx: number, bz: number, scale: number?) -> (),
 }
 
 local DowntownMap = {}
 
 -- River box, matches RIVER and WATER in build_downtown.js (on the 4-stud terrain grid)
-local RIVER_CENTER = Vector3.new(0, -12, 804)
-local RIVER_SIZE = Vector3.new(1400, 16, 200)
+local RIVER_CENTER = Vector3.new(0, -12, 1036)
+local RIVER_SIZE = Vector3.new(1808, 16, 264)
+local PLOT_SCALE = 4 / 3 -- S in build_downtown.js
 local LABEL_DISTANCE = 90
 
 local function template(): Folder?
@@ -60,7 +61,8 @@ function DowntownMap.build(kit: Kit): boolean
 					hook:GetAttribute("PropertyId") :: string,
 					hook:GetAttribute("Tier") :: string,
 					hook.Position.X,
-					hook.Position.Z
+					hook.Position.Z,
+					PLOT_SCALE
 				)
 				hook:Destroy()
 			end

@@ -20,6 +20,7 @@ local DataService = require(script.Parent.DataService)
 local RateLimit = require(script.Parent.RateLimit)
 local VehicleService = require(script.Parent.VehicleService)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
@@ -35,7 +36,7 @@ local CRASH_SCALE = 0.8
 local CRASH_CAP = 40
 local LIMP_BELOW = 35
 local LOW_FUEL = 15
-local PUMP_RANGE = 20 -- your car must be this close to the pump / repair bay
+local PUMP_RANGE = 20 * Vehicles.SCALE -- your car (center) must be this close to the pump / repair bay; bigger cars, longer reach
 local PROMPT_RANGE = 14
 
 type Tracked = {
@@ -212,7 +213,7 @@ local function refuel(player: Player, pump: BasePart)
 	end
 	local model = carNear(player, pump)
 	if not model then
-		notify:FireClient(player, "Park your own car within 20 studs of the pump.")
+		notify:FireClient(player, `Park your own car within {math.floor(PUMP_RANGE)} studs of the pump.`)
 		return
 	end
 	if number(model, "Fuel", 100) > Economy.FUEL_FREE_ABOVE then

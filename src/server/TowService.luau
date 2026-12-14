@@ -59,8 +59,8 @@ local ABANDON_OWNER_RANGE = 500 -- owner this far away counts as gone
 local WRECK_INTERVAL = 100 -- one wreck open at a time, so a solo operator tops out near 34 tows/h (Economy.TOW_PAY)
 local EXPIRE_AFTER = 600 -- unhooked generated calls cancel after this
 local CONTRACT_LIFETIME = 1500 -- incident lifetime for requests and impounds (County tow resolves them well before)
-local HOOK_RANGE = 20
-local HOOK_SLACK = 4 -- server tolerance on top of HOOK_RANGE (prompt range is measured from the player)
+local HOOK_RANGE = 20 * Vehicles.SCALE -- measured to the target car's middle; bigger cars, longer reach
+local HOOK_SLACK = 4 * Vehicles.SCALE -- server tolerance on top of HOOK_RANGE (prompt range is measured from the player)
 local HOOK_HOLD = 3
 local DROP_RANGE = 40
 local MAX_VEHICLE_CALLS = 4 -- open generated abandoned-vehicle calls at once
@@ -280,6 +280,7 @@ end
 -- Wrecks -----------------------------------------------------------------------
 
 local function buildWreck(position: Vector3, yaw: number): Model
+	local K = Vehicles.SCALE -- wrecks are car-shaped props: same size as the cars
 	local model = Instance.new("Model")
 	model.Name = "Wreck"
 	local base = CFrame.new(position) * CFrame.Angles(0, yaw, math.rad(math.random(-6, 6)))
@@ -287,8 +288,8 @@ local function buildWreck(position: Vector3, yaw: number): Model
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
-		p.Size = size
-		p.CFrame = base * CFrame.new(offset)
+		p.Size = size * K
+		p.CFrame = base * CFrame.new(offset * K)
 		p.Color = color
 		p.Material = Enum.Material.Metal
 		if shape then
@@ -401,8 +402,8 @@ local function hook(call: Call, player: Player, truck: Model)
 	-- Something to see on the bed
 	local load = Instance.new("Part")
 	load.Name = "TowLoad"
-	load.Size = Vector3.new(6, 1.6, 7.5)
-	load.CFrame = chassis.CFrame * CFrame.new(0, 4.1, 3.9)
+	load.Size = Vector3.new(6, 1.6, 7.5) * Vehicles.SCALE
+	load.CFrame = chassis.CFrame * CFrame.new(Vector3.new(0, 4.1, 3.9) * Vehicles.SCALE)
 	load.Color = tint
 	load.Material = Enum.Material.Metal
 	load.Massless = true

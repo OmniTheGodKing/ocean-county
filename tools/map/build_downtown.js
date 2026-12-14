@@ -4,15 +4,33 @@
 const fs=require("fs"),path=require("path");const L=require("./layout.js"),D=require("./downtown.js"),K=require("./kit.js");
 const{look,at,rot,part,face,billboard,tri,I}=K;
 const C={asphalt:[52,54,58],walk:[176,174,168],pave:[158,155,148],grass:[88,122,66],white:[235,235,230],yellow:[238,190,50],metal:[62,66,72],steel:[150,154,158],stone:[205,198,182],brick:[134,72,56],dark:[40,44,50],glass:[58,78,98],sand:[196,180,140],concrete:[160,160,156],wood:[120,86,56]};
-const X0=-700,X1=700,Z0=-700,Z1=1600,RIVER=[704,904],WATER=-4;
+// The layout files are drawn at 0.34 m a stud. Next to a Roblox body that looks small, so land between roads grows by S and road
+// widths stay (lanes are already generous). W() turns a layout point into a world one, SITE() gives the scale and shift for a whole block.
+const S=4/3;
+const X0=-904,X1=904,Z0=-900,Z1=2088,RIVER=[904,1168],WATER=-4; // world, river on the 4-stud terrain grid
 const paint={ghost:true,noquery:true,flat:true};
 // ---------------------------------------------------------------- streets
-const clip=p=>p.filter(q=>q[0]>X0+14&&q[0]<X1-14&&q[1]>Z0+14&&q[1]<Z1-14);
+const clip=p=>p.filter(q=>q[0]>-686&&q[0]<686&&q[1]>-686&&q[1]<1586);
 const fromCounty=(id,name)=>({name,w:L.W[L.R[id].type],C:clip(L.spline(L.R[id].pts,3))});
 const roads=[fromCounty("main","Main St"),fromCounty("market","Market St"),fromCounty("union","Union Ave"),fromCounty("river_dr","Riverside Dr"),fromCounty("farm","Old Farm Rd"),
   ...["Foundry St","Court St","Harbor St","College Ave","Water St"].map(n=>{const s=D.streets.find(q=>q.name===n);return{name:n,w:s.w,C:L.spline(s.pts,3)};})];
 {const s=D.streets.find(q=>q.name==="Cedar St");roads.push({name:"Cedar St",w:32,C:[...L.spline(s.pts,3).slice(0,-1),...L.spline(L.R.cedar.pts,3)]});}
 const road=n=>roads.find(r=>r.name===n);
+const axis=(names,i)=>names.map(n=>{const C=road(n).C,o=[...C].sort((a,b)=>a[1-i]-b[1-i]);return{w:road(n).w,n,at:t=>{if(t<=o[0][1-i])return o[0][i];for(let k=1;k<o.length;k++)if(t<=o[k][1-i]){const a=o[k-1],b=o[k];return a[i]+(b[i]-a[i])*(t-a[1-i])/(b[1-i]-a[1-i]||1);}return o.at(-1)[i];}};});
+const NSa=axis(["Foundry St","Cedar St","Main St","Court St","Harbor St"],0),EWa=axis(["Union Ave","College Ave","Market St","Water St","Riverside Dr","Old Farm Rd"],1);
+// shift along one axis: every road crossed on the way from the fixed one (Main, Market) gives back the third it did not grow
+function shift(A,fix,v,t){const R=A.filter(a=>a.n===fix||fix!=="Main St"||a.n==="Cedar St"||t<620),f=R.findIndex(a=>a.n===fix),g=S-1;let c=0,e=v-R[f].at(t);if(Math.abs(e)<=R[f].w/2)return{c:-e*g,band:true};const d=Math.sign(e);c=-d*R[f].w/2*g;
+  for(let i=f+d;i>=0&&i<R.length;i+=d){e=(v-R[i].at(t))*d;if(e<-R[i].w/2)break;if(e<=R[i].w/2)return{c:c-d*(e+R[i].w/2)*g,band:true};c-=d*R[i].w*g;}return{c,band:false};}
+const SITE=(x,z)=>({s:S,c:[shift(NSa,"Main St",x,z).c,shift(EWa,"Market St",z,x).c]});
+const W=(x,z)=>{const{c}=SITE(x,z);return[x*S+c[0],z*S+c[1]];};
+let anchor=null;const layout=(x,z)=>anchor||SITE(x,z);           // layout coordinates -> world, for part()
+const inLayout=f=>{const k=K.state.xf;K.state.xf=layout;try{return f();}finally{K.state.xf=k;}},inWorld=f=>{const k=K.state.xf;K.state.xf=null;try{return f();}finally{K.state.xf=k;}};
+const anchored=(x,z,f)=>{anchor=SITE(x,z);try{return inLayout(f);}finally{anchor=null;}};   // for things that sit across the line of a road that ends before them
+const P=(x,z)=>{if(!K.state.xf)return[x,z];const{s,c}=K.state.xf(x,z);return[x*s+c[0],z*s+c[1]];};const Sz=v=>K.state.xf?v*S:v;
+for(const r of roads)r.C2=r.C.map(p=>W(...p));for(const r of roads)r.old=r.C;
+const cells=[];{const n=NSa.map(a=>a.n),e=EWa.slice(0,5);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const cx=(NSa[i].at(0)+NSa[i+1].at(0))/2,cz=(e[j].at(cx)+e[j+1].at(cx))/2;cells.push({x:cx,z:cz,c:SITE(cx,cz).c});}}
+fs.writeFileSync(path.join(__dirname,"../blender/map/cells.json"),JSON.stringify({note:"written by tools/map/build_downtown.js, read by assemble.py: world = layout * scale + c of the nearest block",scale:S,cells},null,1)+"\n");
+for(const r of roads)r.C=r.C2;
 for(const r of roads){r.S=[0];for(let i=1;i<r.C.length;i++)r.S.push(r.S[i-1]+Math.hypot(r.C[i][0]-r.C[i-1][0],r.C[i][1]-r.C[i-1][1]));r.len=r.S.at(-1);}
 function on(r,s){s=Math.max(0,Math.min(r.len,s));let i=1;while(i<r.S.length-1&&r.S[i]<s)i++;const a=r.C[i-1],b=r.C[i],k=(s-r.S[i-1])/(r.S[i]-r.S[i-1]||1),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return{p:[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k],d:[(b[0]-a[0])/l,(b[1]-a[1])/l]};}
 const right=d=>[-d[1],d[0]];const off=(q,n)=>{const r=right(q.d);return[q.p[0]+r[0]*n,q.p[1]+r[1]*n];};
@@ -35,13 +53,26 @@ const run=(r,s0,s1,n=0,step=3)=>{const o=[];for(let s=s0;s<s1;s+=step)o.push(off
 const gnd=(x0,x1,z0,z1,top,t,c,m,n="Ground")=>part("Ground",n,[x1-x0,t,z1-z0],{p:[(x0+x1)/2,top-t/2,(z0+z1)/2],r:I},c,m,{flat:true});
 gnd(X0,X1,Z0,RIVER[0],-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[1],Z1,-.25,24,C.grass,"Grass");gnd(X0,X1,RIVER[0],RIVER[1],-22,4,C.sand,"Sand","Riverbed");
 for(const[z,s]of[[RIVER[0],1],[RIVER[1],-1]]){part("Ground","RiverWall",[X1-X0,13.7,2],{p:[0,-7.55,z+s*.9],r:I},C.stone,"Cobblestone");}
-for(const[x,z,w,d]of[[X0,450,2,2300],[X1,450,2,2300],[0,Z0,1400,2],[0,Z1,1400,2]])for(const k of d>2000?[-1,1]:[0])part("Bounds","Boundary",[w,140,d>2000?d/2:d],{p:[x,50,z+k*d/4],r:I},[0,0,0],"SmoothPlastic",{clear:1,flat:true});
+for(const[x,z,w,d]of[[X0,(Z0+Z1)/2,2,Z1-Z0],[X1,(Z0+Z1)/2,2,Z1-Z0],[0,Z0,X1-X0,2],[0,Z1,X1-X0,2]])for(const k of d>2000?[-1,1]:[0])part("Bounds","Boundary",[w,140,d>2000?d/2:d],{p:[x,50,z+k*d/4],r:I},[0,0,0],"SmoothPlastic",{clear:1,flat:true});
 // ---------------------------------------------------------------- road surfaces
 const rank=r=>r.w>=60?0:r.w>=44?.02:.04;
 for(const r of roads){strip("Roads","Road",r.C,r.w,-rank(r)-(r.name==="Market St"?.01:0),1,C.asphalt,"Asphalt",{tags:["RoadSegment"]});}
 const clearOf=(r,p,m)=>roads.every(o=>{if(o===r)return true;const n=nearest(o,p);return n.beyond||n.d>=o.w/2+m;});
+// Sidewalks are wide where they face a downtown block (24 on Main and Market, 21 elsewhere), 14 on every other side.
+const NS=["Foundry St","Cedar St","Main St","Court St","Harbor St"].map(road),EW=["Union Ave","College Ave","Market St","Water St","Riverside Dr"].map(road);
+const xp=(a,b)=>X.find(q=>(q.a===a&&q.b===b)||(q.a===b&&q.b===a)).p;const blockQuads=[];
+for(let i=0;i<4;i++)for(let j=0;j<4;j++){const P=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>({p:xp(NS[a],EW[b]),n:NS[a].w/2+6,e:EW[b].w/2+6}));const sx=[1,-1,-1,1],sz=[1,1,-1,-1];blockQuads.push(P.map((c,k)=>[c.p[0]+sx[k]*c.n,c.p[1]+sz[k]*c.e]));}
+const inQuad=(p,q)=>q.every((a,i)=>{const b=q[(i+1)%4];return(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>0;});
+const walkW=(r,s,side)=>{const p=off(on(r,s),side*(r.w/2+12));return blockQuads.some(q=>inQuad(p,q))?(r.w>=60?24:21):14;};
 const walks=[];
-for(const r of roads){for(const side of[-1,1]){let s0=null;for(let s=0;s<=r.len+1;s++){const q=on(r,s),ok=s<=r.len&&clearOf(r,off(q,side*(r.w/2+.2)),0)&&clearOf(r,off(q,side*(r.w/2+9.8)),0);if(ok&&s0===null)s0=s;if((!ok||s>r.len)&&s0!==null){if(s-1-s0>6){walks.push({r,side,s0,s1:s-1});const P=run(r,s0,s-1,side*(r.w/2+5));strip("Sidewalks","Sidewalk",P,9.2,.5,1.4,C.walk,"Concrete");strip("Sidewalks","Curb",run(r,s0,s-1,side*(r.w/2+.4)),.8,.52,1.4,[196,194,188],"Concrete");}s0=null;}}}}
+for(const r of roads){for(const side of[-1,1]){let s0=null,wide=14;for(let s=0;s<=r.len+1;s++){const q=on(r,s),w=walkW(r,Math.min(s,r.len),side),ok=s<=r.len&&clearOf(r,off(q,side*(r.w/2+.2)),0)&&clearOf(r,off(q,side*(r.w/2+w-.2)),0)&&(s0===null||w===wide);if(ok&&s0===null){s0=s;wide=w;}if((!ok||s>r.len)&&s0!==null){if(s-1-s0>6){walks.push({r,side,s0,s1:s-1,w:wide});const line=run(r,s0,s-1,side*(r.w/2+wide/2));strip("Sidewalks","Sidewalk",line,wide-.8,.5,1.4,C.walk,"Concrete");strip("Sidewalks","Curb",run(r,s0,s-1,side*(r.w/2+.4)),.8,.52,1.4,[196,194,188],"Concrete");}s0=null;}}}}
+// Corners: sidewalks stop where the other road's line starts, so pave the square between them (a hair lower, it tucks under both)
+for(const x of X){const da=on(x.a,x.sa).d,db=on(x.b,x.sb).d,sn=Math.abs(da[0]*db[1]-da[1]*db[0]);
+  for(const i of[-1,1])for(const j of[-1,1]){if((i<0?x.sa:x.a.len-x.sa)<x.b.w/2+25||(j<0?x.sb:x.b.len-x.sb)<x.a.w/2+25)continue;
+    const c=(u,v)=>{const m=i*(x.b.w/2+v)/sn,n=j*(x.a.w/2+u)/sn;return[x.p[0]+da[0]*m+db[0]*n,x.p[1]+da[1]*m+db[1]*n];},q=[c(.2,.2),c(10,.2),c(10,10),c(.2,10)];
+    for(const k of q)for(let t=0;t<4;t++)for(const r of[x.a,x.b]){const e=nearest(r,k),m=r.w/2+.2-e.d;if(m<=0)continue;const o=on(r,e.s).p,l=e.d||1;k[0]+=(k[0]-o[0])/l*m;k[1]+=(k[1]-o[1])/l*m;} // roads bend: push back to the curb line
+    for(const k of q)for(const r of roads){const e=nearest(r,k);if(!e.beyond&&e.d<r.w/2-.4)throw Error("corner of "+x.a.name+" and "+x.b.name+" is "+(r.w/2-e.d).toFixed(1)+" into "+r.name);}
+    K.tri("Sidewalks","Corner",q[0],q[1],q[2],.48,1.4,C.walk,"Concrete");K.tri("Sidewalks","Corner",q[0],q[2],q[3],.48,1.4,C.walk,"Concrete");}}
 // ---------------------------------------------------------------- markings, crosswalks, stop control
 let signalId=0;
 for(const r of roads){const cuts=r.X.map(c=>({...c,h:c.o.w/2+14})).sort((a,b)=>a.s-b.s);let s=0;const runs=[];for(const c of cuts){if(c.s-c.h>s+4)runs.push([s,c.s-c.h]);s=Math.max(s,c.s+c.h);}if(r.len>s+4)runs.push([s,r.len]);
@@ -72,26 +103,25 @@ for(const x of X.filter(q=>q.sig>=0)){const id="DT"+(x.sig+1),ctr={Vector3:[K.R(
 // road ends
 for(const r of roads)for(const[s,k]of[[3,1],[r.len-3,-1]]){const q=on(r,s);if(r.X.some(c=>Math.abs(c.s-s)<40))continue;const f=look([q.p[0],0,q.p[1]],[q.d[0]*k,q.d[1]*k]);for(let n=-r.w/2+5;n<r.w/2;n+=10)part("Signs","Barrier",[9,3.2,1.6],at(f,[n,1.6,0]),C.concrete,"Concrete");const b=part("Signs","RoadClosed",[14,4,.4],at(f,[0,6,0]),[235,130,30],"SmoothPlastic");face(b,"ROAD WORK AHEAD",[20,20,20],{max:300});for(const n of[-5,5])part("Signs","SignPost",[.5,5,.5],at(f,[n,3,.4]),C.steel,"Metal");}
 // ---------------------------------------------------------------- blocks
-const NS=["Foundry St","Cedar St","Main St","Court St","Harbor St"].map(road),EW=["Union Ave","College Ave","Market St","Water St","Riverside Dr"].map(road);
-const xp=(a,b)=>X.find(q=>(q.a===a&&q.b===b)||(q.a===b&&q.b===a)).p;const blockQuads=[];
-for(let i=0;i<4;i++)for(let j=0;j<4;j++){const P=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>({p:xp(NS[a],EW[b]),n:NS[a].w/2+6,e:EW[b].w/2+6}));const sx=[1,-1,-1,1],sz=[1,1,-1,-1];const q=P.map((c,k)=>[c.p[0]+sx[k]*c.n,c.p[1]+sz[k]*c.e]);blockQuads.push(q);
+for(const q of blockQuads){
   tri("Blocks","Block",q[0],q[1],q[2],.44,1.2,C.pave,"Concrete");tri("Blocks","Block",q[0],q[2],q[3],.44,1.2,C.pave,"Concrete");}
 // ---------------------------------------------------------------- lots, driveways, pads
 const driveways=[];const lots=[];
-function lot(x0,x1,z0,z1,o={}){part("Lots","Lot",[x1-x0,1.2,z1-z0],{p:[(x0+x1)/2,.56-.6,(z0+z1)/2],r:I},o.color||C.asphalt,o.mat||"Asphalt",{flat:true});lots.push([x0,x1,z0,z1]);
+function lot(x0,x1,z0,z1,o={}){part("Lots","Lot",[x1-x0,1.2,z1-z0],{p:[(x0+x1)/2,.56-.6,(z0+z1)/2],r:I},o.color||C.asphalt,o.mat||"Asphalt",{flat:true});lots.push([...P(x0,z0),...P(x1,z1)].map((v,i,a)=>[a[0],a[2],a[1],a[3]][i]));
   if(o.stalls)for(const[ax,fix,a,b,len]of o.stalls)for(let k=a;k<=b+.01;k+=11)part("Markings","Stall",ax==="x"?[.35,.1,len]:[len,.1,.35],{p:ax==="x"?[k,.56,fix]:[fix,.56,k],r:I},C.white,"SmoothPlastic",paint);}
-function drive(name,p,w=24,toLot=0){const r=road(name),n=nearest(r,p),q=on(r,n.s),side=Math.sign((p[0]-q.p[0])*right(q.d)[0]+(p[1]-q.p[1])*right(q.d)[1]);const out=right(q.d).map(v=>-v*side),a=off(q,side*(r.w/2-.9));
+function drive(name,p,w=24,toLot=0){p=P(...p);w=Sz(w);toLot=Sz(toLot);inWorld(()=>driveIn(name,p,w,toLot));}
+function driveIn(name,p,w,toLot){const r=road(name),n=nearest(r,p),q=on(r,n.s),side=Math.sign((p[0]-q.p[0])*right(q.d)[0]+(p[1]-q.p[1])*right(q.d)[1]);const out=right(q.d).map(v=>-v*side),a=off(q,side*(r.w/2-.9));
   part("Lots","Ramp",[w,.56,1.8],look([a[0],.28,a[1]],out),C.walk,"Concrete",{cls:"WedgePart",flat:true});// run on until the whole width sits on the lot, so there is no gap to drop into
-  const inLot=t=>[-1,0,1].every(k=>{const p=off(q,side*(r.w/2+10+t)),x=p[0]+q.d[0]*k*(w/2-1),z=p[1]+q.d[1]*k*(w/2-1);return lots.some(l=>x>l[0]&&x<l[1]&&z>l[2]&&z<l[3]);});let t=0;while(t<40&&!inLot(t))t+=.5;if(t<40)toLot=Math.max(toLot,t+.5);
-  const b=off(q,side*(r.w/2+(10+toLot)/2));part("Lots","Driveway",[w,1.2,10+toLot],look([b[0],.57-.6,b[1]],out),[120,120,118],"Concrete",{flat:true});driveways.push({r,s:n.s,side,w,toLot,reach:t<40});}
-const pads=[];function pad(x,z,d,teams,o={}){const n=part("Pads","VehicleSpawn",[14,.2,24],look([x,.68,z],d),[230,200,40],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["VehicleSpawn"],attrs:teams?{Teams:teams}:{}});billboard(n,"Vehicles (V)",3,120);pads.push({x,z,d});}
+  const inLot=t=>[-1,0,1].every(k=>{const p=off(q,side*(r.w/2+14+t)),x=p[0]+q.d[0]*k*(w/2-1),z=p[1]+q.d[1]*k*(w/2-1);return lots.some(l=>x>l[0]&&x<l[1]&&z>l[2]&&z<l[3]);});let t=0;while(t<40&&!inLot(t))t+=.5;if(t<40)toLot=Math.max(toLot,t+.5);
+  const b=off(q,side*(r.w/2+(14+toLot)/2));part("Lots","Driveway",[w,1.2,14+toLot],look([b[0],.57-.6,b[1]],out),[120,120,118],"Concrete",{flat:true});driveways.push({r,s:n.s,side,w,toLot,reach:t<40});}
+const pads=[];function pad(x,z,d,teams,o={}){const n=part("Pads","VehicleSpawn",[14,.2,24],look([x,.68,z],d),[230,200,40],"SmoothPlastic",{ghost:true,flat:true,clear:.6,tags:["VehicleSpawn"],attrs:teams?{Teams:teams}:{}});billboard(n,"Vehicles (V)",3,120);{const q=P(x,z);pads.push({x:q[0],z:q[1],d});}}
 const hook=(kind,x,z,attrs,y=.5)=>part("Hooks",kind,[1,1,1],{p:[x,y,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,attrs});
 const spot=(tag,x,z,attrs)=>part("Hooks",tag,[1,1,1],{p:[x,1,z],r:I},[255,0,255],"SmoothPlastic",{ghost:true,noquery:true,flat:true,clear:1,tags:[tag],attrs});
 function kiosk(name,tag,x,z,size,color,text,attrs={},d=[0,1]){const n=part("Props",name,size,look([x,.5+size[1]/2,z],d),color,"SmoothPlastic",{tags:[tag],attrs});if(text)billboard(n,text,size[1]/2+2,160);return n;}
 // ---------------------------------------------------------------- buildings
 const ST={brick:[[136,74,58],"Brick",[206,198,184]],red:[[150,62,50],"Brick",[220,212,196]],stone:[[200,192,174],"Limestone",[222,216,202]],slate:[[92,100,112],"Concrete",[60,66,76]],tan:[[186,160,126],"Brick",[226,216,198]],cream:[[212,204,186],"Concrete",[150,110,86]],concrete:[[158,158,154],"Concrete",[118,120,122]]};
 const DIR={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};const solid=[];
-function building(g,name,x,z,w,d,floors,dir,style,sign,o={}){const[c,m,trim]=ST[style];const B=.44,h=14+(floors-1)*12+2,f0={p:[x,B,z],r:I};solid.push({name,x,z,w,d});
+function building(g,name,x,z,w,d,floors,dir,style,sign,o={}){const[c,m,trim]=ST[style];const B=.44,h=14+(floors-1)*12+2,f0={p:[x,B,z],r:I};{const q=P(x,z);solid.push({name,x:q[0],z:q[1],w:Sz(w),d:Sz(d)});}
   part(g,o.partName||name,[w,h,d],at(f0,[0,h/2,0]),c,m,{tags:o.essential?["EssentialFacility"]:undefined});part(g,"Base",[w+.8,2.6,d+.8],at(f0,[0,1.3,0]),trim,"Concrete");
   part(g,"Cornice",[w+2,1.6,d+2],at(f0,[0,h+.4,0]),trim,"Concrete");part(g,"Roof",[w-2,.4,d-2],at(f0,[0,h+1.3,0]),[70,70,72],"Concrete",{flat:true});
   for(const s of[-1,1]){part(g,"Parapet",[w+1,2.6,1],at(f0,[0,h+2.4,s*(d/2)]),c,m);part(g,"Parapet",[1,2.6,d+1],at(f0,[s*(w/2),h+2.4,0]),c,m);}
@@ -108,6 +138,7 @@ function building(g,name,x,z,w,d,floors,dir,style,sign,o={}){const[c,m,trim]=ST[
     else for(let i=0;i<bays;i++)if(i%2===0||floors>1)part(g,"SideWindow",[bw*.5,5.2,.3],at(fr,[-l/2+(i+.5)*bw,7.4,-.2]),o.open?[34,36,40]:C.glass,"Glass",{refl:.1});}
   return{f0,h};}
 const NAMES={"Corner Store":"QUIK MART","Garage":"CITY PARKING","Bank":"GREENVILLE SAVINGS BANK","Offices":"CAPE RIVER TOWER","Diner":"MAIN ST DINER","Realty":"OCEAN COUNTY REALTY","Fire Station 1":"OCEAN COUNTY FIRE STATION 1","Shops":"CAROLINA JEWELERS","Courthouse":"OCEAN COUNTY COURTHOUSE","Restaurants":"HARBOR GRILL","Pawn + Arms":"CAROLINA ARMS","Brewery":"FOUNDRY BREWING CO","SBI Office":"STATE BUREAU OF INVESTIGATION","Theater":"THE GRAND THEATER","City Hall":"GREENVILLE CITY HALL","Job Center":"JOB CENTER","Bus Terminal":"BUS TERMINAL","Hotel":"HOTEL GREENVILLE","Lofts":"CEDAR LOFTS"};
+K.state.xf=layout;
 for(const[n,x,z,w,d,kind,fl,dir,style]of D.buildings){if(!fl||n==="GPD HQ")continue;building(K.group(n,K.G("Buildings")),n,x,z,w,d,fl,dir,style,n==="Apartments"?["PELICAN APARTMENTS","CEDAR COURT","RIVERFRONT APARTMENTS"][["E","W"].indexOf(dir)+(z>300?1:0)]:(/Courthouse|City Hall/.test(n)?null:NAMES[n]),{essential:/Fire|SBI/.test(n),open:n==="Garage",awning:kind==="shop"?[[150,44,40],[36,82,66],[40,62,104]][Math.abs(x+z)%3]:undefined});}
 // civic columns
 for(const[n,dir]of[["Courthouse","W"],["City Hall","S"]]){const b=D.buildings.find(q=>q[0]===n),l=dir==="W"?b[4]:b[3],u=dir==="W"?b[3]/2:b[4]/2;const fr=look([b[1]+DIR[dir][0]*u,.44,b[2]+DIR[dir][1]*u],DIR[dir]);const g=K.G("Buildings").Children.find(q=>q.Name===n);const H=26;
@@ -115,5 +146,5 @@ for(const[n,dir]of[["Courthouse","W"],["City Hall","S"]]){const b=D.buildings.fi
   const ns=part(g,"PorticoSign",[44,2.2,.3],at(fr,[0,H+1.9,-9]),[222,216,202],"Limestone");face(ns,NAMES[n],[50,46,40]);}
 // fire station bay doors
 {const b=D.buildings.find(q=>q[0]==="Fire Station 1"),g=K.G("Buildings").Children.find(q=>q.Name==="Fire Station 1"),fr=look([b[1],.44,b[2]+b[4]/2],[0,1]);for(const n of[-54,-32,32,54]){part(g,"BayDoor",[18,11.5,.6],at(fr,[n,5.9,-.9]),[176,40,36],"Metal");for(let k=0;k<3;k++)part(g,"BayRail",[18,.25,.3],at(fr,[n,3+k*3,-1.3]),[230,226,220],"Metal");part(g,"BayGlass",[15,2,.2],at(fr,[n,8,-1.3]),C.glass,"Glass");}}
-module.exports={benches:[],lamps:[],stops:[],trees:[],C,K,L,D,X0,X1,Z0,Z1,RIVER,WATER,roads,road,on,off,right,nearest,X,run,strip,paint,walks,driveways,lots,pads,lot,drive,pad,hook,spot,kiosk,building,solid,blockQuads,DIR,ST,slim};
+module.exports={S,W,P,layout,inLayout,inWorld,anchored,benches:[],lamps:[],stops:[],trees:[],C,K,L,D,X0,X1,Z0,Z1,RIVER,WATER,roads,road,on,off,right,nearest,X,run,strip,paint,walks,walkW,driveways,lots,pads,lot,drive,pad,hook,spot,kiosk,building,solid,blockQuads,DIR,ST,slim};
 require("./downtown_places.js");require("./downtown_finish.js");

@@ -1,12 +1,14 @@
-"""Builds a Greenville block from the kit: OSM footprint -> module grid -> Buildify -> facade pass -> mesh chunks.
+"""Builds the Greenville blocks from the kit: OSM footprint -> module grid -> Buildify -> facade pass -> mesh chunks.
 
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b tools/blender/map/greenville.blend \
-      --python tools/blender/map/assemble.py [-- --render <dir>]
+      --python tools/blender/map/assemble.py
 
 Buildify (its 'building' node group, unchanged) places one module per bay and floor, plus corners and roof edges.
 It picks modules at random and can't tell a street from an alley, so dress() then picks the right piece for each spot
 and drops whatever a neighbour hides. Writes assets/map/blocks/{kit,<block>}.json and <block>.glb.
 Blender is in studs: x east, y north (Roblox z = -y), z up.
+Everything is laid out on the 12-stud module, then each building is scaled and moved on the way out (cells.json, written by
+tools/map/build_downtown.js). At 4/3 a module and a floor are 16 studs in the game.
 """
 import importlib, json, math, os, sys
 import bpy
@@ -16,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
-import block_main_cedar as B  # noqa: E402
+import block_main_cedar as MC  # noqa: E402
+import blocks_downtown  # noqa: E402
 
 W = H = 12
 STUD = .34                                   # metres
@@ -25,6 +28,12 @@ OUT = os.path.join(ROOT, "assets", "map", "blocks")
 SIDES = {"S": 0, "E": 1, "N": 2, "W": 3}     # quarter turns from a wall facing south (-y)
 OUTWARD = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 EPS = .05
+BASE_Y = MC.BASE_Y
+BLOCKS = [dict(name=MC.NAME, file=MC.FILE, replaces=MC.REPLACES, lots=MC.LOTS)] + blocks_downtown.BLOCKS
+with open(os.path.join(HERE, "cells.json"), encoding="utf8") as _f:
+    CELLS = json.load(_f)
+SCALE = CELLS["scale"]
+taken = set()                                # real footprints already used
 
 
 def osm_size(centre):
@@ -41,8 +50,33 @@ def osm_size(centre):
     return (a, b) if abs(e.y) > abs(e.x) else (b, a)
 
 
+def osm_match(l):
+    """Find an unused real building with this lot's street frontage and at least its depth. Returns (frontage, depth) in metres."""
+    front, deep = (l["nx"], l["ny"]) if l["street"][0] in "NS" else (l["ny"], l["nx"])
+    o = next(x for x in bpy.data.objects if x.name.endswith(".osm_buildings"))
+    best = None
+    for p in o.data.polygons:
+        if p.index in taken or p.area < 80:
+            continue
+        a, b = osm_size(p.center.xy)
+        for f, d in ((a, b), (b, a)):
+            if round(f / STUD / W) == front and d / STUD / W > deep - .5:
+                cost = d / STUD / W - deep + 4 * (1 - p.area / (a * b))      # closest depth, then the squarest outline
+                if best is None or cost < best[0]:
+                    best = (cost, p.index, (f, d))
+    assert best, f'{l["name"]}: no real building {front} modules wide and {deep} deep'
+    taken.add(best[1])
+    return best[2]
+
+
 def footprint(l):
+    if not l.get("osm"):
+        x0, z0 = l["at"]
+        l = dict(l, nx=l.get("nx", l.get("depth")), ny=l.get("ny", l.get("street_len")))
+        return dict(l, x0=x0, x1=x0 + l["nx"] * W, y1=-z0, y0=-z0 - l["ny"] * W, top=l["floors"] * H, real=osm_match(l))
     width, depth = osm_size(l["osm"])
+    o = next(x for x in bpy.data.objects if x.name.endswith(".osm_buildings"))
+    taken.add(min(o.data.polygons, key=lambda p: (p.center.xy - Vector(l["osm"])).length).index)
     if l["name"] not in ("Offices",):        # Offices is turned and trimmed both ways to fit the Cedar St side
         real = round(width / STUD / W)
         assert real == l["street_len"], f'{l["name"]}: real width {width:.1f} m is {real} modules, layout says {l["street_len"]}'
@@ -88,11 +122,26 @@ def buildify(b, scene):
     return out
 
 
+def place(b):
+    """Layout -> world for this building: the scale plus the shift of its block. Returns f(x, y, z) in Blender axes."""
+    cx, cz = (b["x0"] + b["x1"]) / 2, -(b["y0"] + b["y1"]) / 2
+    c = min(CELLS["cells"], key=lambda q: (q["x"] - cx) ** 2 + (q["z"] - cz) ** 2)["c"]
+    return lambda x, y, z=0: (x * SCALE + c[0], y * SCALE - c[1], BASE_Y + z * SCALE)
+
+
 def set_input(m, ident, v):
     try:
         m[ident] = v
     except Exception:
         getattr(m.properties.inputs, ident).value = v
+
+
+def front_centre(b, out=0):
+    """Middle of the front wall, pushed out from it."""
+    r = SIDES[b["street"][0]]
+    ox, oy = OUTWARD[r]
+    cx, cy = (b["x0"] + b["x1"]) / 2, (b["y0"] + b["y1"]) / 2
+    return {1: b["x1"], 3: b["x0"]}.get(r, cx) + ox * out, {0: b["y0"], 2: b["y1"]}.get(r, cy) + oy * out
 
 
 def dress(b, spots, every):
@@ -101,6 +150,8 @@ def dress(b, spots, every):
     others = [o for o in every if o is not b]
     touching = lambda x, y: next((o for o in others if inside(o, x, y)), None)
     P = []
+    ground = b.get("ground", "shop")
+    back = "window_bay" if b["window"] in ("window_pair", "civic_window") else b["window"]
     walls = [s for s in spots if s[0] in ("storefront_bay", "window_bay", "parapet_cornice")]
     corners = [s for s in spots if s[0] not in ("storefront_bay", "window_bay", "parapet_cornice")]
     per = 2 * (b["nx"] + b["ny"])
@@ -118,6 +169,14 @@ def dress(b, spots, every):
             p = "parapet_cornice" if r in street else "parapet_plain"
         elif r in party:
             p = "wall_blank"
+        elif ground == "deck":
+            p = "deck_entry" if f == 0 and r == street[0] and i in b["door"] else "deck_bay"
+        elif f == 0 and r in street and ground != "shop":
+            p = b["window"]
+            if r == street[0] and i in b["door"]:
+                p = "entry_bay" if ground == "home" else "door_bay"
+            elif r == street[0] and i in b.get("bays", ()):
+                p = "fire_door"
         elif f == 0 and r == street[0]:
             p = "door_bay" if i in b["door"] else "storefront_bay"
         elif f == 0 and r in street:          # side street: shop glass by the front corner, then plain windows
@@ -128,7 +187,7 @@ def dress(b, spots, every):
         elif r in street:
             p = b["window"]
         else:
-            p = "window_bay" if b["window"] != "window_wide" else "window_wide"
+            p = back
         P.append((p, x, y, f * H, r))
         if p == "storefront_bay" and b.get("awning"):
             P.append(("awning", x, y, 0, r))
@@ -143,17 +202,19 @@ def dress(b, spots, every):
         hid = [bool(t and t["top"] + (4 if roof else 0) > f * H + EPS) for t in (touching(*a), touching(*c))]
         if all(hid):
             continue
-        ground = f == 0 and (r in street or q in street)
+        low = f == 0 and (r in street or q in street)
         if roof:
             p, turn = ("parapet_left", r) if hid[1] else ("parapet_right", q) if hid[0] else ("parapet_corner", r)
         else:
-            k = "ground" if ground else "upper"
+            k = "ground" if low else "upper"
             p, turn = (f"pier_left_{k}", r) if hid[1] else (f"pier_right_{k}", q) if hid[0] else (f"corner_{k}", r)
         P.append((p, x, y, f * H, turn))
     for i in range(b["nx"]):
         for j in range(b["ny"]):
             P.append(("roof_tile", b["x0"] + (i + .5) * W, b["y0"] + (j + .5) * W, b["top"], 0))
     cx, cy = (b["x0"] + b["x1"]) / 2, (b["y0"] + b["y1"]) / 2
+    if ground == "civic":
+        P.append(("portico", *front_centre(b), 0, street[0]))
     P.append(("roof_unit", cx - b["nx"] * 2, cy + b["ny"] * 1.5, b["top"], 0))
     if b["floors"] > 2:
         P.append(("roof_hatch", cx + 4, cy - b["ny"] * 2, b["top"], 1))
@@ -192,6 +253,7 @@ def build_meshes(b, pieces, K, coll):
     """One mesh object per chunk, seams between modules welded."""
     import bmesh
     stats = []
+    out = place(b)
     for slot, groups in chunks(pieces, K).items():
         mat = material(b, slot)
         for c, idx in enumerate(groups):
@@ -199,7 +261,7 @@ def build_meshes(b, pieces, K, coll):
             for n in idx:
                 name, x, y, z, r = pieces[n]
                 V, F, S = K[name]
-                M = Matrix.Translation((x, y, z + B.BASE_Y)) @ Matrix.Rotation(r * math.pi / 2, 4, "Z")
+                M = Matrix.Translation(out(x, y, z)) @ Matrix.Rotation(r * math.pi / 2, 4, "Z") @ Matrix.Scale(SCALE, 4)
                 new = {}
                 for f, s in zip(F, S):
                     if s == slot:
@@ -232,12 +294,34 @@ def fresh(name, scene):
 
 
 def signs(b):
+    if not b["sign"]:
+        return []
     r = SIDES[b["street"][0]]
     ox, oy = OUTWARD[r]
-    x = {0: (b["x0"] + b["x1"]) / 2, 1: b["x1"], 2: (b["x0"] + b["x1"]) / 2, 3: b["x0"]}[r] + ox * .42
-    y = {0: b["y0"], 1: (b["y0"] + b["y1"]) / 2, 2: b["y1"], 3: (b["y0"] + b["y1"]) / 2}[r] + oy * .42
+    # shops use the fascia, porticos the entablature, everything else the wall just above the ground floor
+    out, z, h = {"shop": (.42, 10.7, 1.4), "civic": (8.55, 25.5, 2), "deck": (.42, 14, 2.4)}.get(b.get("ground", "shop"), (.15, 13.2, 1.6))
+    x, y = front_centre(b, out)
     wide = (b["ny"] if r % 2 else b["nx"]) * W - 4
-    return [dict(text=b["sign"], pos=[round(x, 3), round(10.7 + B.BASE_Y, 3), round(-y, 3)], dir=[ox, -oy], size=[min(wide, len(b["sign"]) * 1.5 + 2), 1.4], color=[250, 246, 234])]
+    x, y, z = place(b)(x, y, z)
+    color = [58, 52, 44] if b.get("ground") == "civic" else [250, 246, 234]
+    return [dict(text=b["sign"], pos=[round(x, 3), round(z, 3), round(-y, 3)], dir=[ox, -oy], size=[round(min(wide, len(b["sign"]) * h * 1.07 + 2) * SCALE, 2), round(h * SCALE, 2)], color=color)]
+
+
+def collision(b):
+    """Simple boxes in studs: x, y, z centre, then size."""
+    out = place(b)
+
+    def add(x, y, z, sx, sy, sz):
+        x, y, z = out(x, y, z)
+        box.append([round(v, 3) for v in (x, z, -y, sx * SCALE, sz * SCALE, sy * SCALE)])
+    box = []
+    add((b["x0"] + b["x1"]) / 2, (b["y0"] + b["y1"]) / 2, (b["top"] + 2.8) / 2, b["x1"] - b["x0"], b["y1"] - b["y0"], b["top"] + 2.8)
+    if b.get("ground") == "civic":           # portico floor and roof
+        ew = SIDES[b["street"][0]] % 2
+        for z, h in ((.6, 1.2), (25.5, 3)):
+            x, y = front_centre(b, 4)
+            add(x, y, z, 8 if ew else 48, 48 if ew else 8, h)
+    return box
 
 
 def run():
@@ -266,35 +350,54 @@ def run():
         for s in n.inputs:
             if s.bl_idname.startswith("NodeSocketCollection") and (s.name == "Collection" or s.name.startswith("Details")):
                 s.default_value = role["none"]
-    every = [footprint(l) for l in B.LOTS]
+    every = [dict(footprint(l), block=n) for n, bl in enumerate(BLOCKS) for l in bl["lots"]]
+    assert len({b["name"] for b in every}) == len(every), "two buildings share a name"
     for i, p in enumerate(every):
         for q in every[i + 1:]:
             assert p["x1"] <= q["x0"] or q["x1"] <= p["x0"] or p["y1"] <= q["y0"] or q["y1"] <= p["y0"], f'{p["name"]} overlaps {q["name"]}'
-    data, total, biggest = {"name": B.NAME, "replaces": B.REPLACES, "buildings": []}, 0, 0
-    for l in every:
+    os.makedirs(OUT, exist_ok=True)
+    kit.export_json(os.path.join(OUT, "kit.json"))
+    with open(os.path.join(OUT, "kit.json"), encoding="utf8") as f:
+        kj = json.load(f)
+    for p in kj["pieces"].values():
+        p["v"] = [round(v * SCALE, 4) for v in p["v"]]
+    with open(os.path.join(OUT, "kit.json"), "w", encoding="utf8") as f:
+        json.dump(kj, f, separators=(",", ":"))
+    grand, meshes, biggest = 0, 0, 0
+    for n, bl in enumerate(BLOCKS):
+        t, m, big = build_block(bl, [b for b in every if b["block"] == n], every, K, scene)
+        grand, meshes, biggest = grand + t, meshes + m, max(biggest, big)
+    print(f"DOWNTOWN {len(every)} buildings, {grand} tris, {meshes} meshes, biggest {biggest}")
+
+
+def build_block(bl, lots, every, K, scene):
+    data, total, biggest = {"name": bl["name"], "replaces": bl["replaces"], "buildings": []}, 0, 0
+    coll = bpy.data.collections["Block"]
+    before = set(coll.objects)
+    for l in lots:
         pieces = dress(l, buildify(l, scene), every)
-        st = build_meshes(l, pieces, K, bpy.data.collections["Block"])
+        st = build_meshes(l, pieces, K, coll)
         n = sum(t for _, t in st)
         total += n
         biggest = max(biggest, max(t for _, t in st))
-        print(f'{l["name"]}: real {l["real"][0]:.0f}x{l["real"][1]:.0f} m -> {l["ny"]}x{l["nx"]} modules, {l["floors"]} floors, {len(pieces)} pieces, {n} tris, {len(st)} meshes')
+        print(f'{l["name"]}: real {l["real"][0]:.0f}x{l["real"][1]:.0f} m -> {l["nx"]}x{l["ny"]} modules, {l["floors"]} floors, {len(pieces)} pieces, {n} tris, {len(st)} meshes')
         used = {s for p in pieces for s in K[p[0]][2]}
         ox, oy = l["x0"], l["y0"]
+        wx, wy, _ = place(l)(ox, oy)
         data["buildings"].append(dict(
-            name=l["name"], origin=[ox, B.BASE_Y, -oy],
+            name=l["name"], origin=[round(wx, 3), BASE_Y, round(-wy, 3)],
             palette={s: dict(color=list(v[0]), material=v[1], reflectance=v[2]) for s, v in l["palette"].items() if s in used},
-            pieces=[[p, round(x - ox, 3), round(y - oy, 3), z, r] for p, x, y, z, r in pieces],
-            collision=[[(l["x0"] + l["x1"]) / 2, B.BASE_Y + (l["top"] + 2.8) / 2, -(l["y0"] + l["y1"]) / 2, l["x1"] - l["x0"], l["top"] + 2.8, l["y1"] - l["y0"]]],
-            signs=signs(l)))
-    os.makedirs(OUT, exist_ok=True)
-    kit.export_json(os.path.join(OUT, "kit.json"))
-    with open(os.path.join(OUT, B.FILE + ".json"), "w", encoding="utf8") as f:
+            pieces=[[p, round((x - ox) * SCALE, 3), round((y - oy) * SCALE, 3), round(z * SCALE, 3), r] for p, x, y, z, r in pieces],
+            collision=collision(l), signs=signs(l)))
+    with open(os.path.join(OUT, bl["file"] + ".json"), "w", encoding="utf8") as f:
         json.dump(data, f, separators=(",", ":"))
+    objs = [o for o in coll.objects if o not in before]
     bpy.ops.object.select_all(action="DESELECT")
-    for o in bpy.data.collections["Block"].objects:
+    for o in objs:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, B.FILE + ".glb"), export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True)
-    print(f"TOTAL {total} tris, {len(bpy.data.collections['Block'].objects)} meshes, biggest {biggest}")
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, bl["file"] + ".glb"), export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True)
+    print(f'BLOCK {bl["name"]}: {len(lots)} buildings, {total} tris, {len(objs)} meshes, biggest {biggest}')
+    return total, len(objs), biggest
 
 
 if __name__ == "__main__":

@@ -29,6 +29,29 @@ end of run A, its y=0 face closes the open end of run B. Coping 1.2 x 1.2 (match
 parapet_cornice / parapet_plain: z=0 is the roofline, outward is -Y, wall plane y=0, inner (roof side)
 face at y=+1.
 
+Deck and civic pieces (facade frame, symmetric, open shells, same belt on top, left/right edge profiles match
+wall_panel so they tile beside it):
+  deck_bay: open parking deck bay for any floor. Wall spandrel z 0..3.8, Trim cap band (.3 proud, .5 high, x -5..5
+    so it never reaches the module edge), dark opening x -5..5, z 4.3..10.6 recessed 3 with its back in slot Roof.
+  deck_entry: ground floor vehicle entrance for the same deck. Opening x -5.2..5.2 recessed 3 (Roof back), a Metal
+    clearance bar across the top (z 9..9.6, .3 proud). The bar is a proud cell, so its soffit is Metal and runs back
+    to the recess.
+  fire_door: fire station apparatus bay. Sectional door 10 wide, z 0..10.2, recessed .6 (slot Door), 5 sections with
+    .15 recessed grooves (slot Frame), section 4 is a row of 4 Glass lights framed in Door. Trim jambs and lintel
+    .25 proud, Wall outside.
+  entry_bay: lobby entrance. Double glazed doors (Door frames, Glass panes) 6 wide x 8.2 high recessed 1.2, transom
+    glass to z 9.4, Trim surround .25 proud, and a closed Metal canopy x -4.5..4.5, out to y=-4, z 9.8..10.4. The
+    canopy is a 4 proud cell of the facade grid, so the wall around it has no hole and no loose edge.
+  civic_window: grand window for city hall and courthouse. Glass x -2.6..2.6, z 2.2..10, Frame mullions (1 vertical,
+    2 horizontal), Trim surround .25 proud, deeper Trim sill (.5), keystone block on top centre.
+
+portico: one-off attached piece, NOT a facade module and not mirrored. 48 wide centred on x=0, the wall is the plane
+y=0 and the piece comes out to y=-9 (faces touching the wall are left out). Steps (3 x .4 rise, front at y=-9), floor
+slab top at z 1.2, six Trim columns at y=-7, x = +-4.4, +-13.2, +-22 (12 sided shaft radius 1.2, square base and
+capital 2.8, shaft z 2.2..23), entablature z 24..27 from y=0 to y=-8.4, Wall tympanum with a Trim raking cornice
+peaking at z 33, gabled Roof behind. One closed surface: slab top and entablature underside have the column squares
+cut out, so there are no coincident faces.
+
 API: build_all(), evaluated(obj), export_json(path), check(), main().
 Run: blender -b --factory-startup --python kit.py -- --check --json out.json --render outdir
 """
@@ -49,7 +72,9 @@ COLORS = {
     "AwningA": (0.78, 0.12, 0.10), "AwningB": (0.93, 0.91, 0.84), "Roof": (0.25, 0.25, 0.28),
     "Metal": (0.58, 0.61, 0.66),
 }
-TRI_TARGET = {"window_bay": 220, "window_pair": 260, "window_wide": 200}
+TRI_TARGET = {"window_bay": 220, "window_pair": 260, "window_wide": 200, "deck_bay": 80, "deck_entry": 80,
+              "fire_door": 260, "entry_bay": 240, "civic_window": 260, "portico": 700}
+NEW = ("deck_bay", "deck_entry", "fire_door", "entry_bay", "civic_window", "portico")   # also held to the tjunc / open edge checks
 EPS = 1e-9
 
 
@@ -243,6 +268,101 @@ def sweep(m, prof, mats, xb, omit=None):
             (o0, z0), (o1, z1) = prof[k], prof[k + 1]
             mat = mats(ix, k) if callable(mats) else mats[k]
             m.face([(xa, -o0, z0), (xc, -o0, z0), (xc, -o1, z1), (xa, -o1, z1)], mat, (0, -(z1 - z0), -(o1 - o0)))
+
+
+def _on_edge3(p, a, b, tol=1e-5):
+    """Parameter t if point p lies strictly inside the 3D segment a-b, else None."""
+    ab = _sub(b, a)
+    L2 = _dot(ab, ab)
+    if L2 < 1e-12:
+        return None
+    t = _dot(_sub(p, a), ab) / L2
+    if t <= 1e-6 or t >= 1 - 1e-6:
+        return None
+    q = (a[0] + ab[0] * t - p[0], a[1] + ab[1] * t - p[1], a[2] + ab[2] * t - p[2])
+    return t if _len(q) < tol else None
+
+
+def ngon(m, pts, mat, out):
+    """Planar polygon (any outline, concave ok, collinear points kept) as triangles by ear clipping. Every
+    outline point becomes a vertex of the result, so neighbours that share the outline never get a T junction."""
+    ax = max(range(3), key=lambda i: abs(out[i]))
+    u, w = [i for i in range(3) if i != ax]
+    P = [(p[u], p[w]) for p in pts]
+    n = len(pts)
+    area = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
+    idx = list(range(n)) if area > 0 else list(range(n))[::-1]
+
+    def cr(a, b, c):
+        return (P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0])
+
+    tris = []
+    while len(idx) > 3:
+        for k in range(len(idx)):
+            a, b, c = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            if cr(a, b, c) <= 1e-9:
+                continue
+            if any(j not in (a, b, c) and cr(a, b, j) >= -1e-9 and cr(b, c, j) >= -1e-9 and cr(c, a, j) >= -1e-9 for j in idx):
+                continue
+            tris.append((a, b, c))
+            idx.pop(k)
+            break
+        else:
+            raise ValueError("ngon: no ear found")
+    tris.append(tuple(idx))
+    for a, b, c in tris:
+        m.face([pts[a], pts[b], pts[c]], mat, out)
+
+
+def heal(m):
+    """Remove T junctions: any face with another vertex sitting on one of its edges is cut into triangles that
+    use that vertex. Faces without one are left exactly as they were."""
+    old = list(zip(m.f, m.m, m.out))
+    m.f, m.m, m.out = [], [], []
+    for ids, mat, out in old:
+        poly = []
+        for k in range(len(ids)):
+            a, b = m.v[ids[k]], m.v[ids[(k + 1) % len(ids)]]
+            poly.append(a)
+            hits = sorted((t, p) for p in m.v for t in [_on_edge3(p, a, b)] if t is not None)
+            poly += [p for _, p in hits]
+        if len(poly) == len(ids):
+            m.f.append(ids)
+            m.m.append(mat)
+            m.out.append(out)
+        else:
+            ngon(m, poly, SLOTS[mat], out)
+
+
+def tiles(m, cells, top=H):
+    """Facade half (x 0..6, z 0..H) as a list of rectangles (xa, xb, za, zb, depth, mat), depth positive = proud.
+    Unlike facade() the rows do not have to share column breaks. One quad per cell, a step quad on every shared
+    boundary where the depths differ (material of the prouder cell), the top of any proud cell on the last row.
+    Cells with a T junction are cut afterwards by heal(), call it when the piece is done."""
+    for i, p in enumerate(cells):
+        for q in cells[i + 1:]:
+            if min(p[1], q[1]) - max(p[0], q[0]) > EPS and min(p[3], q[3]) - max(p[2], q[2]) > EPS:
+                raise ValueError("tiles overlap %r %r" % (p, q))
+    if abs(sum((c[1] - c[0]) * (c[3] - c[2]) for c in cells) - 6 * top) > 1e-6:
+        raise ValueError("tiles do not cover the module")
+    for xa, xb, za, zb, d, mat in cells:
+        m.face([(xa, -d, za), (xb, -d, za), (xb, -d, zb), (xa, -d, zb)], mat, (0, -1, 0))
+        if zb > top - EPS and d > EPS:
+            m.face([(xa, -d, zb), (xb, -d, zb), (xb, 0, zb), (xa, 0, zb)], mat, (0, 0, 1))
+    for i, p in enumerate(cells):
+        for q in cells[i + 1:]:
+            for a, b in ((p, q), (q, p)):
+                pro, s = (a[5], 1) if a[4] > b[4] else (b[5], -1)
+                if abs(a[1] - b[0]) < EPS:                     # b is right of a
+                    lo, hi = max(a[2], b[2]), min(a[3], b[3])
+                    if hi - lo > EPS and abs(a[4] - b[4]) > EPS:
+                        x = a[1]
+                        m.face([(x, -a[4], lo), (x, -a[4], hi), (x, -b[4], hi), (x, -b[4], lo)], pro, (s, 0, 0))
+                if abs(a[3] - b[2]) < EPS:                     # b is above a
+                    lo, hi = max(a[0], b[0]), min(a[1], b[1])
+                    if hi - lo > EPS and abs(a[4] - b[4]) > EPS:
+                        z = a[3]
+                        m.face([(lo, -a[4], z), (hi, -a[4], z), (hi, -b[4], z), (lo, -b[4], z)], pro, (0, 0, s))
 
 
 # ---------------------------------------------------------------- pieces
@@ -546,6 +666,159 @@ def _roof_hatch():
     return m
 
 
+BELT_CELL = (0, 6, 11.4, 12, .3, "Trim")
+
+
+@piece("deck_bay", True)
+def _deck_bay():
+    m = Mesh()
+    tiles(m, [(0, 6, 0, 3.8, 0, "Wall"),
+              (0, 5, 3.8, 4.3, .3, "Trim"), (5, 6, 3.8, 4.3, 0, "Wall"),
+              (0, 5, 4.3, 10.6, -3, "Roof"), (5, 6, 4.3, 10.6, 0, "Wall"),
+              (0, 6, 10.6, 11.4, 0, "Wall"), BELT_CELL])
+    heal(m)
+    return m
+
+
+@piece("deck_entry", True)
+def _deck_entry():
+    m = Mesh()
+    tiles(m, [(0, 5.2, 0, 9.0, -3, "Roof"), (0, 5.2, 9.0, 9.6, .3, "Metal"), (5.2, 6, 0, 9.6, 0, "Wall"),
+              (0, 6, 9.6, 11.4, 0, "Wall"), BELT_CELL])
+    heal(m)
+    return m
+
+
+@piece("fire_door", True)
+def _fire_door():
+    m = Mesh()
+    D, G = -.6, -.75
+    door = lambda za, zb: (0, 4.75, za, zb, D, "Door")
+    groove = lambda za, zb: (0, 4.75, za, zb, G, "Frame")
+    cells = [door(0, 1.92), groove(1.92, 2.07), door(2.07, 3.99), groove(3.99, 4.14), door(4.14, 6.06), groove(6.06, 6.21),
+             door(6.21, 6.51),
+             (0, .25, 6.51, 7.83, D, "Door"), (.25, 2.25, 6.51, 7.83, G, "Glass"), (2.25, 2.75, 6.51, 7.83, D, "Door"),
+             (2.75, 4.75, 6.51, 7.83, G, "Glass"),
+             door(7.83, 8.13), groove(8.13, 8.28), door(8.28, 10.2),
+             (4.75, 5, 0, 10.2, D, "Door"),                                   # door edge strip, one plain reveal to the jamb
+             (5, 5.5, 0, 10.7, .25, "Trim"), (0, 5, 10.2, 10.7, .25, "Trim"),   # jamb, lintel
+             (5.5, 6, 0, 11.4, 0, "Wall"), (0, 5.5, 10.7, 11.4, 0, "Wall"), BELT_CELL]
+    tiles(m, cells)
+    heal(m)
+    return m
+
+
+@piece("entry_bay", True)
+def _entry_bay():
+    m = Mesh()
+    DR, PG = -1.2, -1.35
+    tiles(m, [(0, .2, 0, 8.2, DR, "Door"), (.2, 2.7, 0, 1.2, DR, "Door"), (.2, 2.7, 1.2, 7.7, PG, "Glass"),
+              (.2, 2.7, 7.7, 8.2, DR, "Door"), (2.7, 3, 0, 8.2, DR, "Door"),
+              (0, 3, 8.2, 9.4, PG, "Glass"),                                  # transom
+              (3, 3.4, 0, 9.8, .25, "Trim"), (0, 3, 9.4, 9.8, .25, "Trim"),     # surround
+              (3.4, 6, 0, 9.8, 0, "Wall"),
+              (0, 4.5, 9.8, 10.4, 4, "Metal"),                                # canopy: a 4 proud cell, steps close it on every side
+              (4.5, 6, 9.8, 11.4, 0, "Wall"), (0, 4.5, 10.4, 11.4, 0, "Wall"), BELT_CELL])
+    heal(m)
+    return m
+
+
+@piece("civic_window", True)
+def _civic_window():
+    m = Mesh()
+    GLS, MUL = -.6, -.4
+    tiles(m, [(0, .15, 2.2, 10, MUL, "Frame"),
+              (.15, 2.6, 2.2, 4.65, GLS, "Glass"), (.15, 2.6, 4.65, 4.9, MUL, "Frame"),
+              (.15, 2.6, 4.9, 7.4, GLS, "Glass"), (.15, 2.6, 7.4, 7.65, MUL, "Frame"),
+              (.15, 2.6, 7.65, 10, GLS, "Glass"),
+              (2.6, 3.1, 2.2, 10, .25, "Trim"), (.55, 3.1, 10, 10.5, .25, "Trim"),   # surround
+              (0, .55, 10, 10.9, .45, "Trim"),                                      # keystone
+              (0, 3.5, 1.7, 2.2, .5, "Trim"),                                       # sill
+              (0, 6, 0, 1.7, 0, "Wall"), (3.5, 6, 1.7, 2.2, 0, "Wall"), (3.1, 6, 2.2, 10.5, 0, "Wall"),
+              (.55, 6, 10.5, 11.4, 0, "Wall"), (0, .55, 10.9, 11.4, 0, "Wall"), BELT_CELL])
+    heal(m)
+    return m
+
+
+PCOL = [-22, -13.2, -4.4, 4.4, 13.2, 22]      # column centres (y = -7)
+PH, PR, PCY = 1.4, 1.2, -7.0                  # base/capital half size, shaft radius, column centre y
+PHW, PFY = 24.0, -8.4                         # half width, front of slab and entablature
+
+
+def _comb(m, z, out):
+    """Slab top / entablature underside: the full 48 x 8.4 plate with the six column squares cut out of its front edge."""
+    pts = [(-PHW, 0), (PHW, 0), (PHW, PFY)]
+    for cx in reversed(PCOL):
+        pts += [(cx + PH, PFY), (cx + PH, PCY + PH), (cx - PH, PCY + PH), (cx - PH, PFY)]
+    pts.append((-PHW, PFY))
+    ngon(m, [(x, y, z) for x, y in pts], "Trim", out)
+
+
+def _annulus(m, cx, z, out):
+    """Square ring (half size PH) around the 12 gon of radius PR, 16 triangles, no T junctions."""
+    I = [(cx + PR * math.cos(math.radians(30 * k)), PCY + PR * math.sin(math.radians(30 * k)), z) for k in range(12)]
+    c45, c135, c225, c315 = (cx + PH, PCY + PH, z), (cx - PH, PCY + PH, z), (cx - PH, PCY - PH, z), (cx + PH, PCY - PH, z)
+    for t in ((c315, I[11], I[0]), (c315, I[0], c45), (c45, I[0], I[1]), (c45, I[1], I[2]),
+              (c45, I[2], I[3]), (c45, I[3], c135), (c135, I[3], I[4]), (c135, I[4], I[5]),
+              (c135, I[5], I[6]), (c135, I[6], c225), (c225, I[6], I[7]), (c225, I[7], I[8]),
+              (c225, I[8], I[9]), (c225, I[9], c315), (c315, I[9], I[10]), (c315, I[10], I[11])):
+        m.face(list(t), "Trim", out)
+
+
+def _block_sides(m, cx, z0, z1):
+    y0, y1 = PCY + PH, PCY - PH
+    for pts, out in (([(cx - PH, y0, z0), (cx + PH, y0, z0), (cx + PH, y0, z1), (cx - PH, y0, z1)], (0, 1, 0)),
+                     ([(cx + PH, y1, z0), (cx - PH, y1, z0), (cx - PH, y1, z1), (cx + PH, y1, z1)], (0, -1, 0)),
+                     ([(cx + PH, y0, z0), (cx + PH, y1, z0), (cx + PH, y1, z1), (cx + PH, y0, z1)], (1, 0, 0)),
+                     ([(cx - PH, y1, z0), (cx - PH, y0, z0), (cx - PH, y0, z1), (cx - PH, y1, z1)], (-1, 0, 0))):
+        m.face(pts, "Trim", out)
+
+
+@piece("portico")
+def _portico():
+    m = Mesh()
+    cuts = sorted([PHW, -PHW] + [cx + s * PH for cx in PCOL for s in (-1, 1)])      # x breaks along the front edge
+    # steps: three risers of .4, fronts at y -9, -8.7, -8.4 (the slab)
+    q = lambda pts, out: m.face(pts, "Trim", out)
+    q([(-PHW, -9, 0), (PHW, -9, 0), (PHW, -9, .4), (-PHW, -9, .4)], (0, -1, 0))
+    q([(-PHW, -9, .4), (PHW, -9, .4), (PHW, -8.7, .4), (-PHW, -8.7, .4)], (0, 0, 1))
+    q([(-PHW, -8.7, .4), (PHW, -8.7, .4), (PHW, -8.7, .8), (-PHW, -8.7, .8)], (0, -1, 0))
+    q([(-PHW, -8.7, .8), (PHW, -8.7, .8), (PHW, PFY, .8), (-PHW, PFY, .8)], (0, 0, 1))
+    ngon(m, [(-PHW, PFY, .8), (PHW, PFY, .8)] + [(x, PFY, 1.2) for x in cuts[::-1]], "Trim", (0, -1, 0))
+    q([(-PHW, 0, 0), (PHW, 0, 0), (PHW, -9, 0), (-PHW, -9, 0)], (0, 0, -1))
+    prof = [(0, 0), (-9, 0), (-9, .4), (-8.7, .4), (-8.7, .8), (PFY, .8), (PFY, 1.2), (0, 1.2)]
+    for x, s in ((PHW, 1), (-PHW, -1)):
+        ngon(m, [(x, y, z) for y, z in prof], "Trim", (s, 0, 0))
+    _comb(m, 1.2, (0, 0, 1))
+    # columns
+    for cx in PCOL:
+        _block_sides(m, cx, 1.2, 2.2)
+        _annulus(m, cx, 2.2, (0, 0, 1))
+        for k in range(12):
+            a0, a1 = math.radians(30 * k), math.radians(30 * (k + 1))
+            p = lambda a, z: (cx + PR * math.cos(a), PCY + PR * math.sin(a), z)
+            m.face([p(a0, 2.2), p(a1, 2.2), p(a1, 23), p(a0, 23)], "Trim", (math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2), 0))
+        _annulus(m, cx, 23, (0, 0, -1))
+        _block_sides(m, cx, 23, 24)
+    # entablature
+    _comb(m, 24, (0, 0, -1))
+    ngon(m, [(x, PFY, 24) for x in cuts] + [(PHW, PFY, 27), (20.4, PFY, 27), (-20.4, PFY, 27), (-PHW, PFY, 27)], "Trim", (0, -1, 0))
+    for x, s in ((PHW, 1), (-PHW, -1)):
+        q([(x, 0, 24), (x, PFY, 24), (x, PFY, 27), (x, 0, 27)], (s, 0, 0))
+    # pediment: Trim raking cornice (front plane), recessed Wall tympanum, gabled Roof
+    A, B, C, A2, B2, C2 = (-PHW, PFY, 27), (PHW, PFY, 27), (0, PFY, 33), (-20.4, PFY, 27), (20.4, PFY, 27), (0, PFY, 32.1)
+    r = lambda pt: (pt[0], -7.8, pt[2])                  # same point on the recessed tympanum plane
+    m.face([A, A2, C2, C], "Trim", (0, -1, 0))
+    m.face([B2, B, C, C2], "Trim", (0, -1, 0))
+    m.face([A2, C2, r(C2), r(A2)], "Trim", (.25, 0, -1))
+    m.face([C2, B2, r(B2), r(C2)], "Trim", (-.25, 0, -1))
+    m.face([A2, B2, r(B2), r(A2)], "Trim", (0, 0, 1))
+    m.face([r(A2), r(B2), r(C2)], "Wall", (0, -1, 0))
+    m.face([A, C, (0, 0, 33), (-PHW, 0, 27)], "Roof", (-.25, 0, 1))
+    m.face([C, B, (PHW, 0, 27), (0, 0, 33)], "Roof", (.25, 0, 1))
+    return m
+
+
 # ---------------------------------------------------------------- blender glue
 def _materials():
     out = []
@@ -691,6 +964,12 @@ def _profile(obj, side):
     return tuple(simp)
 
 
+def _open_ok(name, pa, pb):
+    if name == "portico":
+        return abs(pa[1]) < 1e-4 and abs(pb[1]) < 1e-4
+    return any(abs(pa[k] - c) < 1e-4 and abs(pb[k] - c) < 1e-4 for k, c in ((0, 6), (0, -6), (2, 0), (2, H)))
+
+
 def check():
     """Print a health line per piece. True when everything passes."""
     objs = _kit_objects()
@@ -752,15 +1031,22 @@ def check():
                        (round(-p[0], 3), round(p[1], 3), round(p[2], 3)) not in have for p in v)
         flat = sum(p.use_smooth for p in o.data.polygons)
         mods = [(md.type, md.use_axis[0], md.use_clip, md.use_mirror_merge) for md in o.modifiers]
+        tj = sum(1 for (a, b) in edges for i, p in enumerate(v) if i != a and i != b and _on_edge3(p, v[a], v[b], 1e-4) is not None)
+        opened = None
+        if name in NEW:       # open (boundary) edges may only sit on the module sides / z=0 / z=12, portico only on the wall plane
+            opened = sum(1 for (a, b), l in edges.items() if len(l) == 1 and not _open_ok(name, v[a], v[b]))
         bad = ngon or nonman or wind or loose or doubles or zero or wrong or nomatch or dup or asym or flat
+        bad = bad or (name in NEW and (tj or opened))
         bad = bad or (mirror and mods != [("MIRROR", True, True, True)]) or (not mirror and mods)
         warn = TRI_TARGET.get(name) and tris > TRI_TARGET[name]
         print("%-18s tris %3d (tri faces %2d, quads %3d) ngons %d nonman %d winding %d loose %d doubles %d zero %d wrongnormal %d "
-              "unmatched %d dupfaces %d asym %d smooth %d %s%s" % (name, tris, tri_faces, quads, ngon, nonman, wind, loose, doubles, zero,
-                                                                  wrong, nomatch, dup, asym, flat, "FAIL" if bad else "ok",
+              "unmatched %d dupfaces %d asym %d smooth %d tjunc %d open %s %s%s" % (name, tris, tri_faces, quads, ngon, nonman, wind, loose, doubles, zero,
+                                                                  wrong, nomatch, dup, asym, flat, tj, "-" if opened is None else opened,
+                                                                  "FAIL" if bad else "ok",
                                                                   "  (over target %d)" % TRI_TARGET[name] if warn else ""))
         ok = ok and not bad
-    for group in (["wall_panel", "window_bay", "window_pair", "window_wide", "service_door"], ["storefront_bay", "door_bay"]):
+    for group in (["wall_panel", "window_bay", "window_pair", "window_wide", "service_door", "deck_bay", "deck_entry", "fire_door",
+                   "entry_bay", "civic_window"], ["storefront_bay", "door_bay"]):
         gok = True
         for side in (-6, 6):
             ref = _profile(objs[group[0]], side)
