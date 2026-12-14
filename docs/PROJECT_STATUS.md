@@ -2,12 +2,39 @@
 
 Updated: 2026-12-14
 
-## Handoff, overnight build (2026-12-14, 2:30am)
-Kendrick's brief: build systems 2 to 8 of `Feature Spec v1.txt`, plus interiors and vehicles, all night. No pushes, no uploads, no live data.
-- **Plan and file ownership:** `BC_SYSTEMS_DESIGN.md`. Decisions and prices: the 2026-12-14 rows in `DESIGN_DECISIONS.md`. Looks: `ART_RULES.md`. Things waiting on an upload yes: `UPLOAD_QUEUE.md`.
-- **Committed:** remotes, save v14, and stub services for voice, less-lethal, locker, dealer, store and equipment (they start but do nothing yet).
-- **Mid-flight:** one agent per system, at most three at a time. Nine at once hit the 5-hour limit within minutes. Uncommitted files in the tree belong to them.
-- **Next step if this stops here:** run `bash scripts/check.sh`, look at `git status`, finish the systems in contract order (A to F), then interiors.
+## Wake-up briefing, overnight build (2026-12-14)
+All 8 systems from `Feature Spec v1.txt` are in the game, and six buildings have real rooms with working doors. Everything is committed locally. Nothing was pushed, uploaded or published, and no live data was touched.
+
+### What got built
+- **Dispatch, MDT, radio (systems 2 to 4):** new MDT with Queries, Map, Bolos and Active Units. A 911 call reached an officer's screen in 66 ms in my test. Four radio channels, mic on N, so 911 moved to the ; key. Round minimap bottom left.
+- **Arrests and less-lethal (5):** arrest anywhere with grounds, taser, baton, surrender.
+- **Dealer (6):** browse, buy and spawn with packages (Regular, Unmarked, Ghost, Supervisor) and light options. V opens it.
+- **Store and armory (7):** guns, cones, flares, radar, shields, spike strips. F at an armory counter.
+- **Clothing locker (8):** 66 outfits with hats, vests, badges and belts. Clothing textures are drawn but not uploaded, so uniforms are solid colors plus gear for now.
+- **Interiors:** GPD HQ, sheriff's office, a new Detention Center, hospital, highway patrol post, Fire Station 1. 90 rooms, 105 doors, furnished. Ground floors only.
+- **Doors:** open by themselves if your team is allowed, stay shut if not, and anyone can always walk out. Cell doors need a key press from an officer.
+
+### Decisions I made (reasons in `DESIGN_DECISIONS.md`)
+Radio took N, booking zones are gone, furniture is stand-in parts until the detailed props are uploaded, doors open by proximity.
+
+### Really tested in Studio, one player
+Joining GPD, a 911 call arriving, the MDT, buying and refusing items, how every tool sits in the hand, GPD outfits on a body, the dealer, spawning a sedan and an SUV, driving at top speed with a hard turn (held 60 fps on this PC), police doors (7 cases), and a walk through rooms in all six buildings.
+
+### Still broken, half done or not tested
+- **Two-player things, none tested:** voice, cuffing, tasing, arrest, jail cells, slowing someone with a taser, sharing a call. Voice has to pass a Team Test before any publish.
+- Not tried: firing and reloading, placing cones, spike strips and flat tires, radar, cell door prompt, other agencies' outfits and vehicles, phone screen sizes.
+- **Cars are still code-built stand-ins.** They sit better now, but they aren't the look you want. Two detailed models (Danton Striker sedan, Forge Medix ambulance) were started and paused to save usage.
+- **Furniture is stand-in quality.** The approved front desk is still the target.
+- GPD's outside badge is still the old star. Your city shield isn't on the building yet.
+- Radio settings don't save between sessions. No upper floors. Other shops are still closed shells.
+
+### Needs your yes
+Uploads, all listed in `UPLOAD_QUEUE.md`: 85 clothing textures, the front desk and lobby props, the patrol SUV.
+
+### What I'd do next
+1. Team Test with a second account: cuff, tase, arrest, jail, radio voice.
+2. Say yes or no to the clothing textures. That's the biggest visual jump for the least work.
+3. Finish the sedan and ambulance models, then props, then more buildings.
 
 ## State
 - Berkeley County feature set (Kendrick's Dec 13 spec, 8 systems, order and status in `TASKS.md`). **System 1 is in:** Jobs menu (M) with live slot counts, 4-digit callsigns unique across the server, SBI locked until its requirements are met (the menu shows which ones are), and arrest pay ($100, same pair once per 20 min, 12 an hour) that also counts toward unlocks. Save schema v13 (`arrestCredits`). SWAT, SERT and ERT are outfits within GPD, OCSO and CSHP, not teams; their unlock rules wait in `TeamConfig.units` for the Clothing Locker. Play tested solo in Studio on PC and phone sizes. Owed: two real players booking, callsign clash, full slots (R71, R72).
@@ -52,7 +79,7 @@ Kendrick's brief: build systems 2 to 8 of `Feature Spec v1.txt`, plus interiors 
 3. **Save to Roblox** (Kendrick OK'd creating the game on his account), then Security > Enable Studio Access to API Services for real DataStore tests.
 
 ## Next task
-System 2 of the Berkeley County set: the MDT (Queries with Records and Dispatch panes, Map, Bolos, Active Units). Extend `DispatchService` and `BoloService`, don't rebuild them. Needs a key decision before system 4: N is the 911 key today and the spec wants N for the radio mic.
+See the briefing at the top: two-player tests, then R73 to R84 in `TESTING.md`.
 
 Older queue: Finish the x1.33 tests owed above, starting with the other vehicles. Studio runtime testing (R1-R70) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
 
@@ -66,5 +93,5 @@ Second audit (after onboarding/keys/signals/evidence): still no cycles, new serv
 | --- | --- |
 | `rojo build` | ok |
 | Selene | 0 errors, 0 warnings |
-| luau-lsp analyze | 39 known issues, all type-annotation noise, none new |
-| Studio runtime | not run (blocked) |
+| luau-lsp analyze | 30 known issues, none new (2026-12-14) |
+| Studio runtime | one-player play tests 2026-12-14, see the briefing and R73 on |

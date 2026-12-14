@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-14
+- New MDT: look up people and plates, live map, BOLOs and active units. 911 calls show up right away.
+- Radio has four channels with voice. Hold N to talk. 911 is on the ; key now.
+- You can arrest someone anywhere if you have grounds. New taser, baton and a surrender pose.
+- Vehicle Dealer (V): browse in 3D, pick a package (Regular, Unmarked, Ghost, Supervisor) and choose your light setup.
+- Armories and a store with guns, shields, radar, flashlights, cones, flares and spike strips. Spike strips flatten tires.
+- Clothing lockers with 66 outfits across the agencies. SWAT, SERT and ERT outfits unlock by playing.
+- Police HQ, the sheriff's office, the hospital, the highway patrol post and Fire Station 1 have real rooms you can walk through. There's a new Detention Center with cells.
+- Doors open on their own if your team is allowed in. Garage and bay doors roll up.
+- Round minimap with your call and your agency's units.
+- Getting in a car uses the door you're standing at, so the driver's door always drives.
+- Cars sit lower, with wheels inside the body.
+- The button bar always fits the screen, and the speedometer no longer covers it.
+
 ## 2026-12-13
 - New Jobs menu (M): every agency, special unit and civilian job in one list with live player counts. Pick one, set your callsign, hit Choose This Job.
 - Callsigns: four digits, and nobody else on the server can have yours. Your last one is remembered.

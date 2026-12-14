@@ -31,6 +31,19 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Rest of the county: highways, districts, towns | todo, one district at a time | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
 
+## Overnight build, 2026-12-14
+| Task | Status | Commit |
+| --- | --- | --- |
+| Systems 2 to 4: MDT and dispatch, radio and voice, minimap | runtime solo, voice needs multi | df874ee, 9460183 |
+| System 5: arrest anywhere, taser, baton, surrender | static, needs multi | df874ee |
+| Systems 6 to 8: dealer, store, locker | runtime part (R77 to R80) | 2a9da92 |
+| Interiors: GPD, OCSO, jail, hospital, CSHP, Fire Station 1 | runtime + visual part (R81, R82) | c682def |
+| Detailed sedan and ambulance models | started, paused for usage | |
+| Detailed furniture props, and a service that swaps them in | todo | |
+| GPD outside badge to the city shield | todo | |
+| Save radio settings | todo | |
+| Interiors for shops, City Hall, courthouse; upper floors | todo | |
+
 ## V1 launch
 - [ ] Greenville roads, highways, five communities, core facilities (vertical slice first: downtown + GPD HQ)
 - [ ] Original fleet + dealership expansion
