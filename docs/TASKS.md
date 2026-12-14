@@ -26,6 +26,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Vehicle abstraction (A-Chassis ready) | todo (models done, code-built chassis kept) | |
 | Road layout drawing, county + downtown (`tools/map`, `docs/map`) | done, Kendrick OK'd downtown | ed64db1 |
 | Downtown Greenville: streets, 10 signals, 2 bridges, riverfront, GPD HQ exterior, plain block buildings (`tools/map`, `DowntownMap.luau`) | part tested in Studio, rest of R64-R70 owed | |
+| Mesh downtown block, Main/Cedar (Blosm, modular kit, Buildify assembly, `tools/blender/map`) | built, part tested in Studio, waiting on Kendrick's review | |
 | Rest of the county: highways, districts, towns | todo, one district at a time | |
 | Art direction guide, references, asset inventory | todo (before map art) | |
 

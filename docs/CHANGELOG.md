@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- New map direction: mesh buildings from a modular kit instead of blocky Parts. First block done, Main/Cedar (Cedar St, Main St, College Ave, Market St): 7 buildings built from OpenStreetMap footprints, 103,360 tris. Builds in a Studio review place only, not in the game yet. Studio screenshots pending. Waiting on Kendrick's review before the rest of the map.
 - First Studio test of downtown. Fixed steps across both bridges, driveways that stopped short of their lots, ramps poking into lanes, and home parking with no pavement. Streetlights now only glow at night, and floating labels show from closer up.
 - New downtown Greenville: 16 blocks of real streets with curbs, crosswalks, traffic lights on arms, street signs, streetlights, a town square, a riverfront park and two bridges over the Cape River. Greenville Police HQ has a full exterior with a patrol lot and sally port. Other buildings are simple for now. Shows up in Studio play tests only until it's tested.
 - Every car now has turn signals (, and .), hazards (Z), headlights ([) that come on by themselves at night, brake lights and reverse lights.

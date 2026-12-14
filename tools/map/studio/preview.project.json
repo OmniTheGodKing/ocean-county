@@ -1,0 +1,33 @@
+{
+  "name": "Ocean County Block Preview",
+  "tree": {
+    "$className": "DataModel",
+
+    "ServerStorage": {
+      "Maps": {
+        "$className": "Folder",
+        "Downtown": {
+          "$path": "../../../assets/map/downtown.model.json"
+        }
+      },
+      "BlockPreview": {
+        "$path": "BlockPreview.luau"
+      },
+      "BlockData": {
+        "$className": "Folder",
+        "Kit": {
+          "$path": "../../../assets/map/blocks/kit.json"
+        },
+        "Block": {
+          "$path": "../../../assets/map/blocks/main_cedar.json"
+        }
+      }
+    },
+
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 9
+      }
+    }
+  }
+}
