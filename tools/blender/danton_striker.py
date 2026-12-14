@@ -15,6 +15,8 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patrol_suv as S
 import forge_vanguard as V
+from mathutils.geometry import delaunay_2d_cdt
+from mathutils.bvhtree import BVHTree
 from patrol_suv import curve, smax
 
 COLL, WB, TIRE_R, TRACK = "DantonStriker", 3.053, .3635, 1.625
@@ -37,28 +39,62 @@ def mono(xs, ys):
     return f
 
 # ---------------------------------------------------------------- outlines, measured off refs/charger side, front and rear
-DECK = curve([(-1.25, 1.07), (-1.02, 1.103), (-.90, 1.120), (-.70, 1.132), (-.40, 1.138), (.2, 1.13), (1.2, 1.08), (2.3, 1.062), (2.7, 1.050),
-              (3.045, 1.014), (3.37, .950), (3.60, .893), (3.75, .845), (3.85, .805), (4.0, .735)], .05)
+DECK = curve([(-1.25, 1.105), (-1.02, 1.120), (-.90, 1.124), (-.70, 1.132), (-.40, 1.138), (.2, 1.13), (1.2, 1.08), (2.3, 1.062), (2.7, 1.050),
+              (3.045, 1.014), (3.37, .955), (3.60, .900), (3.75, .860), (3.85, .830), (4.0, .775)], .04)
 EDGE = curve([(-1.25, 1.03), (-.90, 1.062), (-.40, 1.088), (.20, 1.092), (.48, 1.072), (1.13, 1.036), (1.60, 1.010), (2.0, .997), (2.35, .996),
-              (2.70, .985), (3.05, .945), (3.37, .872), (3.60, .800), (3.90, .700)], .06)     # height of the lower body at y = .82
+              (2.70, .985), (3.05, .945), (3.37, .872), (3.60, .805), (3.75, .772), (3.90, .742)], .06)     # height of the lower body at y = .82
 ROOF = curve([(-.9, .90), (-.42, 1.136), (-.14, 1.246), (.12, 1.337), (.445, 1.428), (.64, 1.460), (.85, 1.476), (1.05, 1.480), (1.42, 1.474), (1.65, 1.452),
               (1.86, 1.392), (2.10, 1.283), (2.395, 1.147), (2.66, 1.028), (3.1, .83)], .05)
 BOW = curve([(-.9, .055), (0, .045), (1.0, .036), (1.7, .042), (2.1, .062), (2.6, .080), (3.1, .09)], .12)          # drop of roof and glass at y = .6
-FRONT = curve([(.08, 3.74), (.16, 3.86), (.215, 3.940), (.27, 3.934), (.34, 3.905), (.44, 3.912), (.55, 3.930), (.62, 3.924), (.70, 3.905), (.78, 3.880), (.95, 3.79)], .022)
-REAR = curve([(.05, -.80), (.20, -.95), (.28, -1.035), (.36, -1.080), (.48, -1.095), (.62, -1.093), (.69, -1.078), (.75, -1.030), (.81, -.998), (.90, -.985), (.99, -.988),
-              (1.06, -1.005), (1.12, -1.02), (1.3, -1.05)], .028)
-REARC = curve([(.05, -.80), (.20, -.95), (.28, -1.035), (.36, -1.080), (.48, -1.095), (.60, -1.092), (.70, -1.068), (.78, -1.036), (.88, -1.014), (1.0, -1.006), (1.12, -1.012), (1.3, -1.03)], .03)
-SIDE = curve([(.05, .815), (.16, .868), (.22, .889), (.28, .900), (.40, .920), (.50, .929), (.60, .930), (.70, .926), (.80, .916), (.90, .898), (.98, .872), (1.06, .826), (1.2, .70)], .03)
-PLAN = curve([(-1.3, -.15), (-1.0, -.075), (-.75, -.034), (-.4, -.005), (0, 0), (3.05, 0), (3.3, -.008), (3.6, -.042), (3.9, -.11), (4.2, -.2)], .07)
+# end profiles, x over a normalised height: the bumper's top edge and the lip above it sit at fixed heights here, lines() moves them
+N_LO, N_HI, T_LO, T_HI = .620, .800, .765, 1.045
+FRONT = curve([(.05, 3.66), (.17, 3.80), (.205, 3.90), (.228, 3.935), (.30, 3.945), (.316, 3.930), (.338, 3.902), (.45, 3.893), (.53, 3.906), (.605, 3.923), (.618, 3.916),
+               (.631, 3.874), (.68, 3.864), (.788, 3.857), (.798, 3.880), (.806, 3.889), (1.0, 3.889)], .005)
+FRONTC = curve([(.05, 3.66), (.17, 3.80), (.205, 3.90), (.228, 3.935), (.30, 3.945), (.316, 3.930), (.338, 3.902), (.45, 3.893), (.60, 3.905), (.72, 3.895), (.80, 3.88), (1.0, 3.85)], .010)
+REAR = curve([(.05, -.78), (.20, -.93), (.27, -1.02), (.31, -1.065), (.40, -1.083), (.445, -1.095), (.465, -1.088), (.50, -1.076), (.62, -1.080), (.72, -1.090), (.750, -1.090), (.763, -1.080),
+              (.776, -1.008), (.80, -.998), (1.033, -1.008), (1.045, -1.026), (1.053, -1.035), (1.2, -1.035)], .005)
+BUMP_N = curve([(0, .620), (.4, .622), (.7, .632), (.86, .655), (1.2, .68)], .05)         # bumper top edge over y, nose
+LIP_N = curve([(0, .800), (.4, .796), (.7, .777), (.86, .752), (1.2, .70)], .05)          # hood leading edge
+BUMP_T = curve([(0, .765), (.45, .767), (.60, .785), (.74, .828), (.86, .838), (1.2, .838)], .04)
+LIP_T = curve([(0, 1.045), (.5, 1.038), (.7, 1.024), (.86, 1.002), (1.2, .97)], .05)
+LEDGE = curve([(-1.2, .838), (-.80, .834), (-.60, .812), (-.42, .776), (-.28, .735), (0, .70)], .05)            # the bumper edge carried round the corner, dying at the arch
+SIDE = curve([(.05, .83), (.16, .880), (.22, .897), (.28, .906), (.40, .921), (.50, .929), (.60, .931), (.70, .930), (.80, .925), (.90, .915), (.98, .904), (1.06, .890), (1.2, .86)], .03)
+PLAN = curve([(-1.3, -.12), (-1.0, -.055), (-.75, -.028), (-.4, -.005), (0, 0), (3.05, 0), (3.3, -.008), (3.6, -.042), (3.9, -.11), (4.2, -.2)], .07)
 CABP = curve([(-1.0, -.24), (-.4, -.125), (0, -.066), (.5, -.020), (1.1, 0), (1.9, 0), (2.4, -.012), (3, -.05)], .12)
-UPPER = curve([(-.5, .95), (.4, .965), (1.0, .955), (1.6, .922), (2.0, .885), (2.2, .862), (2.6, .84)], .06)        # top edge of the door pressing
-DOME = curve([(2.3, .56), (2.7, .53), (3.2, .42), (3.6, .33), (3.9, .28)], .08)            # crease on the hood, distance from the middle
+DOME = curve([(2.3, .56), (2.7, .53), (3.2, .43), (3.6, .35), (3.9, .31)], .08)            # crease on the hood, distance from the middle
+HOLLOW = [(.30, .985), (.80, .965), (1.25, .940), (1.60, .895), (1.85, .825), (2.02, .730), (2.12, .610), (2.16, .500), (2.13, .420), (2.03, .385), (1.80, .372), (1.30, .378), (.80, .395), (.40, .415)]
 
-def nose(y, z): return FRONT(z) - (.50 + .10 * step(z, .45, .75)) * y ** 3.3
+def spline(pts, n):
+    """Even points on a Catmull-Rom curve."""
+    q = np.array(pts, float); q = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); out = []
+    for a, b, c, d in zip(q, q[1:], q[2:], q[3:]):
+        for t in np.linspace(0, 1, 40, endpoint=False): out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    out = np.array(out + [q[-2]]); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))])
+    return np.stack([np.interp(np.linspace(0, s[-1], n), s, out[:, k]) for k in range(out.shape[1])], -1)
+
+HOLLOW = spline(HOLLOW, 160)
+def hollow_d(x, z):
+    """Distance inside the edge of the door pressing (negative outside)."""
+    sh = x.shape; p = np.stack([x.ravel(), z.ravel()], -1); out = np.full(len(p), -1.0)
+    m = (p[:, 0] > .1) & (p[:, 0] < 2.35) & (p[:, 1] > .28) & (p[:, 1] < 1.08)
+    if m.any():
+        q = p[m]; a, b = HOLLOW[:-1], HOLLOW[1:]; e = b - a; v = q[:, None] - a; t = np.clip((v * e).sum(-1) / (e * e).sum(-1), 0, 1); d = v - t[..., None] * e
+        dd = (d * d).sum(-1); k = dd.argmin(1); r = np.arange(len(q)); cr = e[k, 0] * v[r, k, 1] - e[k, 1] * v[r, k, 0]
+        out[m] = np.sqrt(dd[r, k]) * np.where(cr < 0, 1, -1)
+    return out.reshape(sh)
+
+def lines(z, lo, hi, LO, HI):
+    """Real height to normalised height, so one profile serves every y."""
+    return np.where(z < .46, z, np.where(z < lo, .46 + (z - .46) * (LO - .46) / (lo - .46), np.where(z < hi, LO + (z - lo) * (HI - LO) / (hi - lo), HI + z - hi)))
+
+def nose(y, z):
+    c = lines(z, BUMP_N(y), LIP_N(y), N_LO, N_HI); w = np.maximum(1 - step(y, .60, .90), 1 - step(c, .44, .52))
+    low = 1 - step(z, .40, .70)
+    return FRONT(c) * w + FRONTC(c) * (1 - w) - (.18 - .05 * low) * y ** 2 - (.36 - .06 * low) * y ** 5.5
 
 def tail(y, z):
-    """The lamp band is hollow across the trunk and fills out toward the corners."""
-    w = step(y, .50, .78); return REAR(z) * (1 - w) + REARC(z) * w + .40 * y ** 4
+    c = lines(z, BUMP_T(y), LIP_T(y), T_LO, T_HI)
+    return REAR(c) - .022 * step(y, .55, .80) * step(c, .765, .785) * (1 - step(c, 1.02, 1.05)) + .10 * y ** 2 + .30 * y ** 8
 
 def arch_d(x, z):
     """Distance outside the nearest wheel opening."""
@@ -71,28 +107,32 @@ def cabin(p):
     cab = y - (.800 + CABP(x) - .30 * np.maximum(h, -.06) - .31 * np.maximum(h, 0) ** 2)
     return smax(cab, (z - (ROOF(x) - BOW(x) * (y / .6) ** 2)) * .90, .075)
 
+def top(x, y):
+    """Hood, shoulder and deck. Falls away outside the glass, so it meets the side in a crease."""
+    e = EDGE(x); t = e + (DECK(x) - e) * (1 - (y / .82) ** 2)
+    hood = step(x, 2.2, 2.5) * (1 - step(x, 3.30, 3.84))
+    return t + .017 * hood * (1 - step(y, DOME(x) - .012, DOME(x) + .030)) - .62 * smax(y - .80, 0 * y, .05)
+
+def side(x, z):
+    e = EDGE(x); zz = z - (e - 1.01) * step(z, .62, 1.0)                                   # follows the beltline
+    d = arch_d(x, z); flare = .017 * (1 - step(d, .018, .085)) * step(z, .12, .35)
+    haunch = .018 * np.exp(-((x + .12) / .55) ** 2) * np.exp(-((z - .95) / .15) ** 2)
+    i = np.maximum(hollow_d(x, z) + .003, 0); u = np.clip(i / .11, 0, 1)
+    press = .040 * (1 - (1 - u) ** 2.2) * step(x, .30, 1.35)
+    sill = .013 * (1 - step(z, .264, .276)) * step(x, .36, .44) * (1 - step(x, 2.60, 2.68))
+    ledge = .020 * (1 - step(z - LEDGE(x), -.007, .007)) * (1 - step(x, -.72, -.36))
+    chin = .030 * step(x, 3.2, 3.5) * (1 - step(z, .34, .60))
+    return SIDE(zz) + PLAN(x) + flare + haunch - press + sill + ledge + chin
+
 def field(p):
     x, y, z = p[..., 0], np.abs(p[..., 1]), p[..., 2]
-    e = EDGE(x)
-    zz = z - (e - 1.01) * step(z, .62, 1.0)                                                # shoulder follows the beltline
-    d = arch_d(x, z)
-    flare = .019 * (1 - step(d, .020, .095)) * step(z, .12, .35)
-    haunch = .016 * np.exp(-((x + .12) / .55) ** 2) * np.exp(-((z - .93) / .13) ** 2)
-    k = .18
-    press = -smax(smax(-(UPPER(x) - z), -(z - .375), k), -(2.275 - x), k)                  # inside the door pressing: > 0
-    press = .034 * step(press, -.030, .060) * step(x, .25, 1.9) * (.72 + .28 * step(z, .35, .85))
-    side = y - (SIDE(zz) + PLAN(x) + flare + haunch - press)
-    r = y / .82
-    top = e + (DECK(x) - e) * (1 - r * r)
-    hood = step(x, 2.2, 2.5) * (1 - step(x, 3.55, 3.85))
-    top = top + .013 * hood * (1 - step(y, DOME(x) - .015, DOME(x) + .060))
-    low = smax(side, (z - top) * .95, .075 + .045 * step(x, 2.3, 3.0) + .05 * (1 - step(x, -.3, .3)))
-    low = smax(low, x - nose(y, z), .085 + .055 * (1 - step(z, .66, .80)))
-    low = smax(low, tail(y, z) - x, .035 + .125 * (1 - step(z, .84, 1.06)))
-    cab = cabin(p)
-    cab = smax(cab, .88 - z, .05)                # the cabin stops inside the lower body
-    wide = (1 - step(x, -.24, .22)) * step(y, .50, .72)
-    return smin(low, cab, .022 + .24 * wide)
+    low = smax(y - side(x, z), (z - top(x, y)) * .88, .018)
+    k = .016 + .055 * step(y, .60, .84)
+    low = smax(low, x - nose(y, z), k)
+    low = smax(low, tail(y, z) - x, k)
+    cab = smax(cabin(p), .88 - z, .05)           # the cabin stops inside the lower body
+    wide = (1 - step(x, -.60, .62)) * step(y, .40, .74)
+    return smin(low, cab, .020 + .24 * wide)
 
 S.field = field
 V.field = field                  # land() and surf_*() follow this body
@@ -120,32 +160,51 @@ NC = int(AT[-1]); I = np.arange(NC + 1)
 XB, XM, XS_, XR, XE, XC = (mono(AT, [k[c] for k in KEYS])(I) for c in range(6))
 A0, A1, B0, B1 = int(AT[1]), int(AT[5]), int(AT[12]), int(AT[13])
 GR, GF = int(AT[2]), int(AT[10])               # side window ends
-KSILL, KA, KS = 2, 14, 17                      # rows: sill top, arch block top, belt
+KA, KS = 11, 15                                 # rows: arch block top, belt; 12-14 hold the shoulder crease
 KR, KE, KC = KS + 7, KS + 10, KS + 20          # window top line, roof edge, centre line
 TOPLINE = curve([(-1.1, 1.085), (-.85, 1.094), (-.45, 1.130), (-.10, 1.185), (.10, 1.225), (.214, 1.246), (.30, 1.288), (.42, 1.330), (.60, 1.368), (.793, 1.392), (1.07, 1.405), (1.414, 1.400),
                  (1.632, 1.376), (1.78, 1.335), (1.88, 1.292), (2.036, 1.200), (2.19, 1.100), (2.32, 1.012), (2.40, .998), (2.7, 1.0), (3.05, .965), (3.4, .885), (3.67, .80)], .022)
-BLOCKTOP = curve([(-1.0, .885), (-.5, .885), (.5, .890), (.8, .930), (1.1, .950), (1.6, .922), (2.0, .885), (2.2, .870), (2.5, .874), (3.0, .874), (3.22, .862), (3.45, .812), (3.7, .730)], .08)
-SILLTOP = curve([(-1.1, .30), (-.5, .285), (.6, .272), (2.4, .254), (3.6, .250), (4, .25)], .05)
-
+BLOCKTOP = curve([(-1.0, .935), (-.5, .935), (.5, .925), (.8, .930), (1.1, .935), (1.6, .915), (2.0, .890), (2.5, .880), (3.0, .862), (3.22, .822), (3.45, .755), (3.7, .700)], .08)
 BOTTOM = curve([(-1.2, .255), (-.50, .245), (-.44, .165), (2.6, .160), (3.4, .175), (3.9, .195)], .03)
+TAILROWS = [None, .315, .400, .446, .490, .645, .746, .762, .779, .87, .955, 1.030, 1.043, 1.053]          # normalised heights
+NOSEROWS = [None, .232, .298, .322, .372, .50, .603, .618, .632, .68, .74, .786, .797, .807]
+
+def row_z(end, k, y):
+    """Height of row k on the nose or tail at distance y from the middle."""
+    R, lo, hi, LO, HI, bot = (TAILROWS, BUMP_T(y), LIP_T(y), T_LO, T_HI, BOTTOM(-1.0)) if end == 0 else (NOSEROWS, BUMP_N(y), LIP_N(y), N_LO, N_HI, .190)
+    if k == 0: return bot + 0 * y
+    if k == KS - 1:
+        x = tail(y, hi + .02) if end == 0 else nose(y, hi + .02)
+        return hi + .012 + .45 * np.maximum(top(x, y) - hi - .012, .004)
+    c = R[k]; return c + 0 * y if c < .46 else .46 + (c - .46) * (lo - .46) / (LO - .46) if c < LO else lo + (c - LO) * (hi - lo) / (HI - LO) if c < HI else hi + c - HI
+
+def crease(x):
+    """Where the side meets the shoulder."""
+    z = EDGE(x) - .05
+    for _ in range(30): z = .5 * z + .5 * top(x, side(x, z))
+    return side(x, z), z
 
 def lay_out():
-    M = np.zeros((NC + 1, KC + 1, 3))
-    belt = EDGE(XS_) - .006
+    M = np.zeros((NC + 1, KC + 1, 3)); yc, zc = crease(XS_); yc, zc = np.array(yc), np.array(zc)
     for i in range(NC + 1):
-        zt, za, zs = SILLTOP(XM[i]), BLOCKTOP(XM[i]), belt[i]
-        bot = float(BOTTOM(XB[i])); z = np.concatenate([np.linspace(bot, zt if zt > bot + .06 else bot + .06, KSILL + 1), np.linspace(max(zt, bot + .06), za, KA - KSILL + 1)[1:], np.linspace(za, zs, KS - KA + 1)[1:]])
-        zm = .62; t = np.clip((z - bot) / (zm - bot), 0, 1); u = np.clip((z - zm) / (zs - zm), 0, 1)
-        M[i, :KS + 1, 0] = np.where(z < zm, XB[i] + (XM[i] - XB[i]) * step(t, 0, 1), XM[i] + (XS_[i] - XM[i]) * step(u, 0, 1))
-        M[i, :KS + 1, 1] = .90; M[i, :KS + 1, 2] = z
-    M[1:NC, :KS] = land(M[1:NC, :KS], "y")
-    for i, x in ((0, 1), (NC, -1)):            # corner columns: start on the diagonal, drop along the normal
-        M[i, :KS, 1] = .845; M[i, :KS] = land(M[i, :KS], "xy")
-    for a, b, c in ((0, 3, KS), (NC, B1, KS)):           # even steps round the corners
+        x = XM[i]; bot = float(BOTTOM(XB[i])); bt = min(float(BLOCKTOP(x)), zc[i] - .030)
+        if i <= A0: z = [bot] + [float(row_z(0, k, .86)) for k in range(1, 6)] + [float(LEDGE(x)) + d for d in (-.015, 0, .015)]; z += [z[8] + (bt - z[8]) * f for f in (.34, .67, 1)]
+        elif i >= B1: z = [bot] + [float(row_z(1, k, .86)) for k in range(1, 11)] + [bt]; z = [min(v, bt - .01 * (11 - n)) for n, v in enumerate(z)]
+        else: z = [bot, .262, .278, .36, .45, .54, .625, .70, .765, .825, .875, bt]; z = [min(v, bt - .02 * (11 - n)) for n, v in enumerate(z)]
+        z = np.array(z); t = np.clip((z - bot) / (.62 - bot), 0, 1); u = np.clip((z - .62) / (EDGE(x) - .62), 0, 1)
+        M[i, :KS - 3, 0] = np.where(z < .62, XB[i] + (XM[i] - XB[i]) * step(t, 0, 1), XM[i] + (XS_[i] - XM[i]) * step(u, 0, 1)); M[i, :KS - 3, 1] = .90; M[i, :KS - 3, 2] = z
+        M[i, KS - 3] = (XS_[i], yc[i], zc[i] - .017); M[i, KS - 2] = (XS_[i], yc[i], zc[i]); M[i, KS - 1] = (XS_[i], yc[i] - .018, top(XS_[i], yc[i] - .018))
+    M[1:NC, :KS - 2] = land(M[1:NC, :KS - 2], "y")
+    for i in (0, NC):                          # corner columns: start on the diagonal, drop along the normal
+        M[i, :KS - 3, 1] = .845; M[i, :KS - 2] = land(M[i, :KS - 2], "xy")
+    for a, b in ((0, 3), (NC, B1)):            # even steps round the corners
         d = 1 if b > a else -1
-        for i in range(a + d, b, d): f = (i - a) / (b - a); M[i, :c] = land(M[a, :c] * (1 - f) + M[b, :c] * f, "xy")
-    M[:, KS] = land(np.stack([XS_, np.where((XS_ > .2) & (XS_ < 2.34), .84, .845), belt], -1))
-    for k in range(KA + 1, KS): M[:, k] = land(M[:, KA] + (M[:, KS] - M[:, KA]) * (k - KA) / (KS - KA))        # even steps over the shoulder
+        for i in range(a + d, b, d):
+            f = (i - a) / (b - a); q = M[a, :KS] * (1 - f) + M[b, :KS] * f
+            if a == 0: q[6:9, 2] = LEDGE(q[6:9, 0]) + np.array([-.015, 0, .015])
+            M[i, :KS - 3] = land(q[:KS - 3], "xy")
+    M[:, KS - 2:KS] = land(M[:, KS - 2:KS])
+    M[:, KS] = land(np.stack([XS_, 0 * XS_ + .838, top(XS_, 0 * XS_ + .838)], -1))
     M[:, KR] = land(np.stack([XR, np.interp(XR, [-1, -.4, .25, 1.1, 2.3, 2.5, 3.7], [.765, .755, .71, .625, .795, .80, .765]), TOPLINE(XR)], -1), None)
     M[GR:GF + 1, KR] = land(np.stack([XR, 0 * XR + .7, TOPLINE(XR)], -1)[GR:GF + 1], "y")       # exact window outline
     ey = np.interp(XE, [-1, -.4, .2, .6, 1.1, 1.76, 2.1, 2.40, 2.6, 3.72], [.665, .640, .605, .580, .572, .600, .69, .775, .765, .715])
@@ -153,6 +212,11 @@ def lay_out():
     M[:, KE] = land(np.stack([XE, ey, ez], -1))
     cz = np.where((XC > -.43) & (XC < 2.65), ROOF(XC), DECK(XC))
     M[:, KC] = land(np.stack([XC, 0 * XC, cz], -1), "z")
+    for i, s in ((0, 1), (NC, -1)):            # the edge row of hood and deck sits just behind the lip
+        y = np.concatenate([M[i, KS:KE + 1, 1], np.zeros(KC - KE)]); M[i, KS:KE + 1, 1] = y[:KE - KS + 1]
+        for k in (*range(KS, KE + 1), KC): yy = M[i, k, 1]; x = float((tail if i == 0 else nose)(yy, (LIP_T if i == 0 else LIP_N)(yy) + .02)) + s * (.014 + .03 * step(yy, .6, .84)); M[i, k] = (x, yy, top(x, yy))
+        M[i, KR], M[i, KE] = [np.array([float((tail if i == 0 else nose)(yy, (LIP_T if i == 0 else LIP_N)(yy) + .02)) + s * (.014 + .03 * step(yy, .6, .84)), yy, 0]) for yy in (.745, .66)]
+        M[i, (KS, KR, KE, KC)] = land(np.stack([(*M[i, k, :2], top(*M[i, k, :2])) for k in (KS, KR, KE, KC)]), "z")
     g = np.array([0, .055, .13, .34, .56, .76, .90, 1])
     for k in range(KS + 1, KR): M[:, k] = M[:, KS] * (1 - g[k - KS]) + M[:, KR] * g[k - KS]
     M[:, KS + 1:KR] = land(M[:, KS + 1:KR])
@@ -160,62 +224,171 @@ def lay_out():
         f = (k - KR) / (KE - KR); M[:, k] = M[:, KR] * (1 - f) + M[:, KE] * f
     M[:, KR + 1:KE] = land(M[:, KR + 1:KE])
     for i in range(NC + 1):                    # roof, glass, hood, deck: lines bunch up on the hood crease
-        e = M[i, KE]; c = M[i, KC]; dm = np.clip((DOME(XE[i]) + .02) / e[1], .30, .80)
-        ys = np.array([1, 1 - (1 - dm - .05) * .34, 1 - (1 - dm - .05) * .67, dm + .05, dm, dm - .05, (dm - .05) * .78, (dm - .05) * .55, (dm - .05) * .36, (dm - .05) * .18, 0])
+        e = M[i, KE]; c = M[i, KC]; dm = np.clip((DOME(XE[i]) + .009) / e[1], .30, .80)
+        ys = np.array([1, 1 - (1 - dm - .035) * .34, 1 - (1 - dm - .035) * .67, dm + .035, dm, dm - .035, (dm - .035) * .78, (dm - .035) * .55, (dm - .035) * .36, (dm - .035) * .18, 0])
         for k in range(KE + 1, KC):
-            r = ys[k - KE]; M[i, k] = (c[0] + (e[0] - c[0]) * r ** 2, e[1] * r, c[2] + (e[2] - c[2]) * r ** 2)
-    M[1:NC, KE + 1:KC] = land(M[1:NC, KE + 1:KC], "z")
-    for i in (0, NC): M[i, KE + 1:KC] = land(M[i, KE + 1:KC])
+            r = ys[k - KE]; y = e[1] * r
+            if i in (0, NC): x = float((tail if i == 0 else nose)(y, (LIP_T if i == 0 else LIP_N)(y) + .02)) + (.014 if i == 0 else -.014); M[i, k] = (x, y, top(x, y))
+            else: M[i, k] = (c[0] + (e[0] - c[0]) * r ** 2, y, c[2] + (e[2] - c[2]) * r ** 2)
+    M[:, KE + 1:KC] = land(M[:, KE + 1:KC], "z")
     ends = {}
-    for i in (0, NC):                          # nose and tail: blend the four borders, then drop on
-        n, m = KS, KC - KS; P = np.zeros((n + 1, m + 1, 3)); P[:, 0] = M[i, :KS + 1]; P[n] = M[i, KS:]
-        face = tail if i == 0 else nose
-        yb = M[i, KS:, 1] / M[i, KS, 1] * M[i, 0, 1]
-        bot = P[0, 0, 2]; P[0, 1:] = [(face(y, bot), y, bot) for y in yb[1:]]; P[0, 1:] = land(P[0, 1:], "x")
-        side = P[:, 0, 2]; w = (side - bot) / (side[-1] - bot); zc = bot + (P[n, m, 2] - bot) * w
-        P[1:n, m] = [(face(0, z), 0, z) for z in zc[1:n]]; P[1:n, m] = land(P[1:n, m], "x")
-        for a in range(1, n):
-            for b in range(1, m):
-                u, v = a / n, b / m; wa = w[a]; s = 1 - P[n, b, 1] / P[n, 0, 1]; s = s * s * (3 - 2 * s)
-                y = P[a, 0, 1] * (P[0, b, 1] / P[0, 0, 1] * (1 - wa) + P[n, b, 1] / P[n, 0, 1] * wa)
-                z = P[a, 0, 2] * (1 - s) + P[a, m, 2] * s
-                z += (1 - wa) * (P[0, b, 2] - P[0, 0, 2] * (1 - s) - P[0, m, 2] * s) + wa * (P[n, b, 2] - P[n, 0, 2] * (1 - s) - P[n, m, 2] * s)
-                P[a, b] = (face(y, z), y, z)
-        P[1:n, 1:m] = land(P[1:n, 1:m]); ends[i] = P
+    for i in (0, NC):                          # nose and tail: rows follow the bumper edge and the lip exactly
+        n, m = KS, KC - KS; P = np.zeros((n + 1, m + 1, 3)); P[:, 0] = M[i, :KS + 1]; P[n] = M[i, KS:]; r = M[i, KS:, 1] / M[i, KS, 1]
+        for a in range(n):
+            y = P[a, 0, 1] * r; w = step(y / P[a, 0, 1], .80, 1.0); z = row_z(i, a, y) * (1 - w) + P[a, 0, 2] * w; face = tail if i == 0 else nose
+            P[a, 1:] = land(np.stack([face(y, z), y, z], -1)[1:], "x")
+        ends[i] = P
     return M, ends
 
 def tag(i, k):
-    if KS < k < KR and GR <= i < GF:
-        if KS + 1 < k < KR - 1 and GR < i < GF - 1 and not AT[6] <= i < AT[8]: return "Glass"
-        return "Gloss"
     if k >= KE:
         if AT[1] <= i < AT[4] : return "Glass" if k > KE and i > AT[1] else "Gloss"
         if AT[9] <= i < AT[10]: return "Glass" if k > KE and i > AT[9] else "Gloss"
-        if AT[10] <= i < AT[11]: return "Trim"
+        if AT[10] <= i < AT[11]: return "Cowl"
     return "Paint"
 
-def slope(p, f, e=.016):
-    """Surface normals sampled about a third of a quad wide, so shading has no detail finer than the mesh."""
-    n = np.stack([f(p + d) - f(p - d) for d in np.eye(3) * e], -1); return n / np.linalg.norm(n, axis=1)[:, None]
+def slope(p, f, e=.004):
+    """Unit surface normals of field f."""
+    n = np.stack([f(p + d) - f(p - d) for d in np.eye(3) * e], -1); return n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
 
-def relax(me, n, rounds=2):
-    """Even the normals out between neighbours, but never across a real crease (over about 28 degrees)."""
-    e = np.empty(len(me.edges) * 2, int); me.edges.foreach_get("vertices", e); e = e.reshape(-1, 2); mid = np.abs(np.array([v.co.y for v in me.vertices])) < 1e-5
-    for _ in range(rounds):
-        w = np.clip(((n[e[:, 0]] * n[e[:, 1]]).sum(1) - .88) / .08, 0, 1)[:, None]; a = n * 2.0
-        np.add.at(a, e[:, 0], n[e[:, 1]] * w); np.add.at(a, e[:, 1], n[e[:, 0]] * w); a[mid, 1] = 0; n = a / np.linalg.norm(a, axis=1)[:, None]
-    return n
+# ---------------------------------------------------------------- cutting outlines into the mesh
+def inside(q, poly):
+    """Which points q (n,2) lie in the polygon."""
+    a = np.asarray(poly, float); b = np.roll(a, -1, 0); x, y = q[:, None, 0], q[:, None, 1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        hit = ((a[:, 1] > y) != (b[:, 1] > y)) & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / (b[:, 1] - a[:, 1]) + a[:, 0])
+    return hit.sum(1) % 2 == 1
 
-def build_body():
-    M, ends = lay_out(); bm = {}; cache = {}
+def touches(poly, a, b):
+    """Does any segment a-b enter this convex face?"""
+    t0, t1 = np.zeros(len(a)), np.ones(len(a)); d = b - a; n = len(poly); ar = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n)); s = 1 if ar > 0 else -1
+    for i in range(n):
+        p, q = poly[i], poly[(i + 1) % n]; m = np.array([-(q[1] - p[1]), q[0] - p[0]]) * s; num, den = (a - p) @ m, d @ m
+        with np.errstate(divide="ignore", invalid="ignore"): t = -num / den
+        t0 = np.where(den > 1e-12, np.maximum(t0, t), t0); t1 = np.where(den < -1e-12, np.minimum(t1, t), t1); t1 = np.where((abs(den) <= 1e-12) & (num < 0), -1, t1)
+    return (t1 - t0 > 1e-6).any()
+
+def imprint(bm, lay, path, uv, where, tag=None, rails=None):
+    """Cut a line into the faces it crosses (constrained triangulation), drop the new points on the body, tag what a closed outline holds.
+    With rails, everything inside the outline is thrown away and rebuilt from those lines only."""
+    path = np.asarray(path, float); closed = tag is not None or rails is not None; bm.faces.ensure_lookup_table(); bm.normal_update()
+    C = np.array([f.calc_center_median()[:] for f in bm.faces]); N = np.array([f.normal[:] for f in bm.faces]); ok = where(C, N)
+    A, B = (path, np.roll(path, -1, 0)) if closed else (path[:-1], path[1:]); lo, hi = np.minimum(A, B), np.maximum(A, B); hit, inner = [], []
+    for f in [f for f, k in zip(bm.faces, ok) if k]:
+        q = uv(np.array([v.co[:] for v in f.verts])); m = ((lo <= q.max(0)) & (hi >= q.min(0))).all(1)
+        if m.any() and touches(q, A[m], B[m]): hit.append((f, q))
+        elif closed: inner.append((f, q.mean(0)))
+    if rails:
+        hit += [(f, uv(np.array([v.co[:] for v in f.verts]))) for (f, _), k in zip(inner, inside(np.array([c for _, c in inner]), path)) if k]; hs = {f for f, _ in hit}
+        for _ in range(2):                     # fill notches, so the hole has a clean rim
+            for f in [f for f in bm.faces if f not in hs and sum(g in hs for e in f.edges for g in e.link_faces) >= 3]: hs.add(f); hit.append((f, uv(np.array([v.co[:] for v in f.verts]))))
+        rim = {frozenset(e.verts) for f in hs for e in f.edges if sum(g in hs for g in e.link_faces) == 1 or len(e.link_faces) == 1}; keep = {v for e in rim for v in e}
+    elif inner:
+        for (f, _), k in zip(inner, inside(np.array([c for _, c in inner]), path)):
+            if k: f[lay] = tag
+    ids, vs, pts, ed = {}, [], [], set()
+    for f, q in hit:
+        for v, p in zip(f.verts, q):
+            if rails and v not in keep: continue
+            if v not in ids: ids[v] = len(vs); vs.append(v); pts.append(p)
+        n = len(q); fv = list(f.verts); ed |= {tuple(sorted((ids[fv[i]], ids[fv[(i + 1) % n]]))) for i in range(n) if not rails or frozenset((fv[i], fv[(i + 1) % n])) in rim}
+    if not hit: print("imprint missed the body", path[0], tag); return
+    n0 = len(vs); m = len(path); e2 = [(n0 + i, n0 + (i + 1) % m) for i in range(m if closed else m - 1)]
+    if rails:
+        o = n0; e2 = []
+        for r in rails: e2 += [(o + i, o + i + 1) for i in range(len(r) - 1)]; o += len(r)
+        path = np.concatenate(rails)
+    vo, _, fo, ov, _, _ = delaunay_2d_cdt([Vector(p) for p in pts] + [Vector(p) for p in path], list(ed) + e2, [], 0, 1e-5)
+    Q = np.array([v[:] for v in vo]); T = [f for f in fo if len(f) == 3]; cen = np.array([Q[list(f)].mean(0) for f in T]); src = np.full(len(T), -1)
+    for k, (f, q) in enumerate(hit): src[inside(cen, q) & (src < 0)] = k
+    ins = inside(cen, path) if tag is not None else np.zeros(len(T), bool); new = {}; made = []
+    def vert(i, k):
+        for o in ov[i]:
+            if o < n0: return vs[o]
+        if i not in new:                       # place it on the face it fell in, landed on the body below
+            f, q = hit[k]; best = None
+            for a, b, c in ((0, j, j + 1) for j in range(1, len(q) - 1)):
+                M = np.array([q[b] - q[a], q[c] - q[a]]).T; d = np.linalg.det(M)
+                if abs(d) < 1e-14: continue
+                s, t = np.linalg.solve(M, Q[i] - q[a]); w = min(s, t, 1 - s - t)
+                if best is None or w > best[0]: best = (w, f.verts[a].co * (1 - s - t) + f.verts[b].co * s + f.verts[c].co * t)
+            new[i] = bm.verts.new(best[1])
+        return new[i]
+    plan = [([vert(i, k) for i in T[n]], k, ins[n]) for n, k in enumerate(src) if k >= 0]
+    if new:
+        nv = list(new.values()); P = np.array([v.co[:] for v in nv]); mid = abs(P[:, 1]) < 1e-5; L = land(P, None, 12); L[mid, 1] = 0; L[mid] = land(L[mid], "xz", 12) if mid.any() else L[mid]
+        for v, p in zip(nv, L): v.co = p
+    tags = [hit[k][0][lay] for _, k, _ in plan]; sign = []
+    for f, q in hit: sign.append(np.sign(sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q)))))
+    old = [f for f, _ in hit]; tr = [T[n] for n, k in enumerate(src) if k >= 0]
+    bmesh.ops.delete(bm, geom=old, context="FACES_ONLY")
+    for (v, k, i), t, ix in zip(plan, tags, tr):
+        a, b, c = Q[list(ix)]; s = np.sign((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]))
+        if len(set(v)) < 3 or bm.faces.get(v): continue
+        f = bm.faces.new(v if s == sign[k] else v[::-1]); f.smooth = True; f[lay] = tag if i else t
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+
+def dense(pts, d=.05, closed=False):
+    """Straight lines between the points, split every d."""
+    p = [np.array(q, float) for q in pts]; out = []
+    for a, b in zip(p, p[1:] + ([p[0]] if closed else [])):
+        n = max(1, int(round(np.linalg.norm(b - a) / d))); out += [a + (b - a) * t / n for t in range(n)]
+    return np.array(out if closed else out + [p[-1]])
+
+def round_poly(pts, r=.02, n=4):
+    """Round every corner of a closed outline."""
+    p = [np.array(q, float) for q in pts]; out = []
+    for a, b, c in zip(p[-1:] + p[:-1], p, p[1:] + p[:1]):
+        u, v = a - b, c - b; lu, lv = np.linalg.norm(u), np.linalg.norm(v); d = min(r, lu * .45, lv * .45); u, v = u / lu, v / lv
+        if u @ v < -.985: out.append(b); continue
+        out += [(b + u * d) * (1 - t) ** 2 + b * 2 * t * (1 - t) + (b + v * d) * t * t for t in np.linspace(0, 1, n)]
+    return np.array(out)
+
+def band(path, w):
+    """Closed outline of a line w wide."""
+    p = np.asarray(path, float); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; n = np.stack([-t[:, 1], t[:, 0]], -1) * w / 2
+    return np.concatenate([p - n, (p + n)[::-1]])
+
+def clip(poly, a, b):
+    """Keep the part of a polygon left of the line a to b."""
+    a, b = np.array(a, float), np.array(b, float); d = b - a; s = [d[0] * (q[1] - a[1]) - d[1] * (q[0] - a[0]) for q in poly]; out = []
+    for i in range(len(poly)):
+        j = (i + 1) % len(poly)
+        if s[i] >= 0: out.append(poly[i])
+        if (s[i] >= 0) != (s[j] >= 0): out.append(poly[i] + (poly[j] - poly[i]) * s[i] / (s[i] - s[j]))
+    return np.array(out)
+
+class Wrap(V.Wrap):
+    """Unrolls the nose or tail: s = metres outward from the middle, z = height."""
+    def __init__(self, cx, sx, z0):
+        self.c, self.sx = (cx, 0.), sx; self.th = np.radians(np.linspace(.02, 80, 161)); P = np.array([self.ray(t, z0) for t in self.th])
+        self.s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    def uv(self, p): return np.stack([np.interp(np.arctan2(p[:, 1], self.sx * (p[:, 0] - self.c[0])), self.th, self.s), p[:, 2]], -1)
+    def y(self, y, z):
+        """The point on the end face at distance y from the middle."""
+        return (float(self.uv(land([[float((nose if self.sx > 0 else tail)(np.array(y), np.array(z))), y, z]], "x"))[0, 0]), z) if y > 0 else (y, z)
+    def x(self, x, z):
+        """The point on the body side at length x."""
+        return (float(self.uv(np.array([[x, float(side(np.array(x), np.array(z))), z]]))[0, 0]), z)
+
+#      tag: object, material, depth, what the walls around it are made of, direction
+PARTS = {"Paint": ("Body", "Paint", 0, None, None), "Glass": ("Glass", "Glass", -.003, "Gloss", None), "Gloss": ("Pillars_Black", "Gloss", -.003, "Gloss", None), "Cowl": ("Cowl", "Trim", -.004, "Trim", None),
+         "Gap": ("Panel_Gaps", "Trim", 0, "Trim", None), "Lamp": ("Lamp_Housings", "Gloss", -.016, "Gloss", None), "TailLamp": ("Lamp_Housings", "Gloss", -.010, "Gloss", None), "Grille": ("Grille", "Grille", -.045, "Gloss", (-1, 0, 0)),
+         "Front": ("Front_Black", "Gloss", -.003, "Gloss", None), "Slot": ("Grille", "Grille", -.035, "Gloss", (-1, 0, 0)), "Valance": ("Lower_Valance", "Trim", -.006, "Paint", None), "Plate": ("Body", "Paint", -.022, "Paint", (1, 0, 0)),
+         "Pipe": ("Lower_Valance", "Trim", -.06, "Trim", (1, 0, 0)), "Cup": ("Handle_Cups", "Gloss", -.014, "Gloss", None), "MarkR": ("Reflectors", "Reflector", -.002, "Gloss", None), "MarkF": ("Reflectors_Front", "LightAmber", -.002, "Gloss", None)}
+TAGS = list(PARTS); WELLS = []
+
+def shell():
+    """The whole left half as one welded skin."""
+    M, ends = lay_out(); bm = bmesh.new(); lay = bm.faces.layers.int.new("tag"); cache = {}; WELLS.clear()
     def quad(pts, t):
-        b = bm.setdefault(t, bmesh.new()); vs = []
+        vs = []
         for p in pts:
-            p = (float(p[0]), 0.0 if abs(p[1]) < 1e-4 else float(p[1]), float(p[2])); key = (t,) + tuple(round(c, 5) for c in p)
-            if key not in cache: cache[key] = b.verts.new(p)
+            p = (float(p[0]), 0.0 if abs(p[1]) < 1e-4 else float(p[1]), float(p[2])); key = tuple(round(c, 5) for c in p)
+            if key not in cache: cache[key] = bm.verts.new(p)
             vs.append(cache[key])
         vs = list(dict.fromkeys(vs))
-        if len(vs) > 2 and b.faces.get(vs) is None: b.faces.new(vs).smooth = True
+        if len(vs) > 2 and bm.faces.get(vs) is None: f = bm.faces.new(vs); f.smooth = True; f[lay] = TAGS.index(t)
     for i in range(NC):
         for k in range(KC):
             if k < KA and (A0 <= i < A1 or B0 <= i < B1): continue
@@ -223,29 +396,140 @@ def build_body():
     for P in ends.values():
         for a in range(P.shape[0] - 1):
             for b in range(P.shape[1] - 1): quad((P[a, b], P[a + 1, b], P[a + 1, b + 1], P[a, b + 1]), "Paint")
-    wells = []
     for a, b, cx in ((A0, A1, 0.), (B0, B1, WB)):       # rings round the wheel openings
         edge = np.array([M[a, k] for k in range(KA)] + [M[i, KA] for i in range(a, b + 1)] + [M[b, k] for k in range(KA - 1, -1, -1)]); m = len(edge)
         t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(edge[:, [0, 2]], axis=0), axis=1))]); t /= t[-1]
         lo = math.asin((edge[-1, 2] - TIRE_R) / ARCH_Z); start = math.pi - math.asin((edge[0, 2] - TIRE_R) / ARCH_Z); an0 = np.unwrap(np.arctan2((edge[:, 2] - TIRE_R) / ARCH_Z, (edge[:, 0] - cx) / ARCH_X))
-        an = .45 * (lo + (an0 - an0[-1]) * (start - lo) / (an0[0] - an0[-1])) + .55 * (start + (lo - start) * t)
-        room = np.minimum(np.convolve(np.pad(arch_d(edge[:, 0], edge[:, 2]), 2, mode="edge"), np.ones(5) / 5, "valid"), arch_d(edge[:, 0], edge[:, 2])) * .80 / .095
+        an = .60 * (lo + (an0 - an0[-1]) * (start - lo) / (an0[0] - an0[-1])) + .40 * (start + (lo - start) * t)
+        room = np.minimum(np.convolve(np.pad(arch_d(edge[:, 0], edge[:, 2]), 2, mode="edge"), np.ones(5) / 5, "valid"), arch_d(edge[:, 0], edge[:, 2])) * .75 / .085
         def loop(d):                           # constant distance outside the opening (less where the block is tight), straight down below the hub
-            g = 1 + d * np.minimum(room, 1) / .415; c, q = np.cos(an), np.sin(an); below = q < 0
+            g = 1 + d * np.clip(room, .1, 1) / .415; c, q = np.cos(an), np.sin(an); below = q < 0
             return land(np.stack([cx + ARCH_X * g * np.where(below, np.sign(c), c), 0 * an + .93, TIRE_R + ARCH_Z * q * np.where(below, 1, g)], -1), "y")
-        lip = loop(0); rings = [edge, land((edge + loop(.095)) / 2, "y"), loop(.095), loop(.057), loop(.020), lip]
+        rings = [edge, loop(.085), loop(.052), loop(.018), loop(0)]
         for r0, r1 in zip(rings, rings[1:]):
             for q in range(m - 1): quad((r0[q], r0[q + 1], r1[q + 1], r1[q]), "Paint")
-        wells.append(lip)
-    col = []
-    for t, b in bm.items():
-        b.normal_update(); fs = list(b.faces); N = S.grad(np.array([f.calc_center_median()[:] for f in fs]))
-        bmesh.ops.reverse_faces(b, faces=[f for f, n in zip(fs, N) if f.normal.dot(Vector(n)) < 0])
-        name = {"Paint": "Body", "Glass": "Glass", "Gloss": "Pillars_Black", "Trim": "Cowl"}[t]
-        o = S.add(name, t, b); me = o.data; co = np.array([v.co[:] for v in me.vertices]); n = slope(co, cabin if t in ("Glass", "Gloss") else field); n[np.abs(co[:, 1]) < 1e-5, 1] = 0
-        n = relax(me, n) if t == "Paint" else n; me.attributes.new("custom_normal", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", n.ravel()); V.finish(o, True, 0)
+        WELLS.append(rings[-1])
+    fs = list(bm.faces); bm.normal_update(); N = slope(np.array([f.calc_center_median()[:] for f in fs]), field)
+    bmesh.ops.reverse_faces(bm, faces=[f for f, n in zip(fs, N) if f.normal.dot(Vector(n)) < 0])
+    return bm, lay
+
+def window(d=0.0):
+    """Side glass outline, d in from the edge."""
+    x = np.concatenate([np.linspace(2.30, 1.95, 6), np.linspace(1.80, .42, 11)]); t = np.stack([x, TOPLINE(x) - d * 1.1], -1)
+    r = spline([(.42, 1.333 - d), (.330, 1.300 - d), (.262 + d * .6, 1.266 - d * .8), (.224 + d, 1.226 - d * .4), (.208 + d, 1.170), (.204 + d, 1.115), (.212 + d, EDGE(.212) + .024 + d), (.245 + d, EDGE(.245) + .016 + d)], 12)
+    xb = np.linspace(.36, 2.32, 9); b = np.stack([xb, EDGE(xb) + .016 + d], -1); p = np.concatenate([t, r[1:], b]); keep = np.concatenate([t[:, 1] > EDGE(t[:, 0]) + .018 + d, np.ones(len(r) - 1 + len(b), bool)])
+    p = p[keep]; return p[(p[:, 0] < p[0, 0] + 1e-9 + (0 if d else .1))]
+
+def features(bm, lay):
+    """Every cut line on the car."""
+    cut = lambda path, uv, where, t=None: imprint(bm, lay, path, uv, where, None if t is None else TAGS.index(t))
+    xz = lambda p: p[:, [0, 2]]; xy = lambda p: p[:, :2]
+    flank = lambda c, n: (c[:, 1] > .5) & (n[:, 1] > .25) & (c[:, 2] < EDGE(c[:, 0]) + .05)
+    glass = lambda c, n: (c[:, 1] > .4) & (n[:, 1] > .3) & (c[:, 2] > EDGE(c[:, 0]) - .02)
+    above = lambda c, n: (n[:, 2] > .5) & (c[:, 2] > .75)
+    # rails along the edge of the door pressing, so its crease is sharp in the mesh
+    t = np.gradient(HOLLOW, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; n = np.stack([t[:, 1], -t[:, 0]], -1)
+    n = n * np.sign(hollow_d(*(HOLLOW[80] + n[80] * .01)[:, None, None] * 1.0).ravel()[0])
+    rail = lambda d, k, a=3, b=157: np.array([q for q in (HOLLOW + n * d)[a:b:k] if hollow_d(np.array([[q[0]]]), np.array([[q[1]]]))[0, 0] > abs(d) * .97 * np.sign(d) - 1e-4 or d < 0])
+    rails = [rail(-.018, 6), rail(-.005, 5), rail(.005, 5), rail(.030, 6), rail(.066, 8), rail(.108, 10)]
+    imprint(bm, lay, np.concatenate([rails[0], rails[-1][::-1]]), xz, flank, None, rails)
+
+    cut(window(), xz, glass, "Gloss")
+    w = window(.020); up = lambda x0, x1: ((x0, 1.0), (x1, 1.42))
+    a, b = up(1.262, 1.180); f = clip(w, b, a); cut(f, xz, glass, "Glass")
+    a, b = up(1.102, 1.050); r = clip(w, a, b); a, b = up(.515, .470); cut(clip(r, b, a), xz, glass, "Glass"); a, b = up(.485, .440); cut(clip(w, a, b), xz, glass, "Glass")
+    # ---- nose
+    W = WN; nose_ = lambda c, n: (c[:, 0] > 3.32) & (c[:, 2] < LIP_N(c[:, 1]) + .0005)
+    ys = [0, .12, .24, .36, .46, .56, .66, .74, .80]
+    lamp = [W.y(y, LIP_N(y) - .010) if y else (-.04, .790) for y in ys] + [W.x(3.60, .742), W.x(3.535, .730), W.x(3.500, .712), W.x(3.497, .695), W.x(3.53, .676)] + [W.y(y, BUMP_N(y) + .016) for y in (.80, .74, .66, .56, .46, .42)]
+    cut(np.array(lamp + [(-.04, .636)]), W.uv, nose_, "Lamp")
+    G = lambda pts, r=.02, d=.09: dense(round_poly([W.y(*q) if q[0] > 0 else q for q in pts], r), d, True)
+    cut(G([(-.05, .650), (.405, .650), (.437, .615), (.350, .362), (-.05, .362)]), W.uv, nose_, "Front")
+    cut(G([(-.05, .783), (.415, .779), (.370, .652), (-.05, .652)], .025), W.uv, nose_, "Grille")
+    cut(G([(-.05, .562), (.389, .562), (.335, .377), (-.05, .377)], .025), W.uv, nose_, "Grille")
+    cut(G([(.500, .430), (.745, .418), (.800, .395), (.768, .369), (.515, .368)], .018), W.uv, nose_, "Slot")
+    # ---- tail
+    W = WT; tail_ = lambda c, n: (c[:, 0] < -.5) & (c[:, 2] < LIP_T(c[:, 1]) + .0005)
+    ys = [0, .13, .26, .39, .50, .60, .68, .76, .82]
+    lamp = [W.y(y, LIP_T(y) - .013) if y else (-.04, 1.032) for y in ys] + [W.x(-.885, .975), W.x(-.83, .930), W.x(-.785, .880), W.x(-.785, .862), W.x(-.82, .853)]
+    lamp += [W.y(y, BUMP_T(y) + .022) for y in (.82, .76, .69, .63)] + [W.y(.575, .862), W.y(.515, .890), W.y(.46, .900), W.y(.30, .905), W.y(.15, .906), (-.04, .906)]
+    cut(np.array(lamp), W.uv, tail_, "TailLamp")
+    G = lambda pts, r=.02, d=.09: dense(round_poly([W.y(*q) if q[0] > 0 else q for q in pts], r), d, True)
+    cut(G([(-.05, .722), (.185, .722), (.365, .505), (-.05, .505)], .03), W.uv, tail_, "Plate")
+    cut(G([(-.05, .425), (.50, .425), (.66, .412), (.775, .345), (.83, .20), (-.05, .20)], .06), W.uv, tail_, "Valance")
+    cut([W.y(.56 + .062 * math.cos(a), .335 + .044 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], W.uv, tail_, "Pipe")
+    # ---- side markers, handles
+    cut(round_poly([(-.468, .515), (-.430, .508), (-.352, .655), (-.392, .668)], .012, 3), xz, flank, "MarkR"); cut(round_poly([(3.442, .580), (3.478, .590), (3.532, .446), (3.500, .430)], .012, 3), xz, flank, "MarkF")
+    for x, z in HANDLES: cut([(x + .072 * np.sign(math.cos(a)) * abs(math.cos(a)) ** .7, z - .004 + .026 * np.sign(math.sin(a)) * abs(math.sin(a)) ** .8) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)], xz, flank, "Cup")
+    # ---- panel gaps
+    g = lambda pts, uv, where, d=.07, w=.0055: cut(band(dense(pts, d), w), uv, where, "Gap")
+    g(spline([(2.405, EDGE(2.405) - .005), (2.424, .85), (2.424, .68), (2.405, .48), (2.370, .283)], 12), xz, flank, 9)
+    g([(1.182, EDGE(1.18) - .005), (1.212, .70), (1.222, .283)], xz, flank)
+    g(spline([(.176, EDGE(.176) - .005), (.196, .93), (.212, .83), (.250, .745), (.300, .672)], 9), xz, flank, 9)
+    g([(.455, .282), (2.60, .282)], xz, flank, .14)
+    g(np.array([(x, LEDGE(x) + .010) for x in np.linspace(-.770, -.352, 8)]), xz, flank, 9)
+    g(spline([(3.495, .735), (3.470, .700), (3.440, .655), (3.405, .618)], 7), xz, flank, 9)
+    g(spline([(2.47, .800), (2.9, .785), (3.25, .745), (3.46, .685), (3.565, .600), (3.625, .46), (3.665, .25), (3.675, 0), (3.665, -.25)], 26)[:-1], xy, above, 9)
+    g([(-.470, .690), (-.75, .680), (-1.10, .668)], xy, above)
+    tr = [WT.y(.668, 1.064), WT.y(.668, 1.030), WT.y(.668, .90), WT.y(.655, .835), WT.y(.60, .800), WT.y(.50, .7845), WT.y(.35, .782), WT.y(.18, .781), (-.04, .781)]
+    g(round_poly(tr, .0, 2) if False else tr, WT.uv, lambda c, n: (c[:, 0] < -.5) & (c[:, 2] < 1.12) & (n[:, 2] < .8), .10)
+
+HANDLES = ((1.374, .862), (.352, .906))
+
+def put(name, material, P, N, F):
+    """Mirror a half part and add it, with its own stored normals."""
+    P, N = np.asarray(P, float), np.asarray(N, float); n = len(P); mid = abs(P[:, 1]) < 1e-5; P[mid, 1] = 0; N[mid, 1] = 0; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+    twin = np.where(mid, np.arange(n), np.arange(n) + n); me = bpy.data.meshes.new(name); fl = [tuple(f) for f in F]
+    me.from_pydata(np.concatenate([P, P * (1, -1, 1)]).tolist(), [], fl + [tuple(int(twin[v]) for v in reversed(f)) for f in fl])
+    a = me.attributes.new("custom_normal", "FLOAT_VECTOR", "POINT"); a.data.foreach_set("vector", np.concatenate([N, N * (1, -1, 1)]).astype(np.float32).ravel())
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS"); b.to_mesh(me); b.free()
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(S.mat(material)); o = bpy.data.objects.new(name, me); S.COL.objects.link(o); return o
+
+def build_body():
+    global WN, WT
+    bm, lay = shell(); V.SKIN["tree"] = BVHTree.FromBMesh(bm); WN, WT = Wrap(3.20, 1, .72), Wrap(-.35, -1, .93)
+    features(bm, lay); bm.verts.index_update(); bm.normal_update()
+    co = np.array([v.co[:] for v in bm.verts]); nb = slope(co, field); ns = slope(co, field, .022); c = (nb * ns).sum(1)
+    w = step(c, .93, .985)[:, None] * .8; nb = nb * (1 - w) + ns * w; nb /= np.linalg.norm(nb, axis=1)[:, None]    # soften only where there is no crease
+    nl = slope(co, field, .04); w = step((nb * nl).sum(1), .95, .99)[:, None] * .85
+    sharp = np.maximum.reduce([(1 - step(abs(hollow_d(co[:, 0], co[:, 2])), .035, .060)) * (co[:, 1] > .7), 1 - step(abs(co[:, 2] - crease(co[:, 0])[1]), .022, .045), (1 - step(abs(co[:, 1] - DOME(co[:, 0]) - .009), .03, .05)) * (co[:, 0] > 2.5)]); sharp = sharp * (co[:, 0] > -.75) * (co[:, 0] < 3.5)
+    w = w * (1 - sharp[:, None]); nb = nb * (1 - w) + nl * w; nb /= np.linalg.norm(nb, axis=1)[:, None]
+    z = step(co[:, 0], -.80, -.60) * (1 - step(co[:, 0], .30, .45)) * step(co[:, 2] - EDGE(co[:, 0]), -.030, .0) * step(co[:, 1], .50, .62); z = (z * (c > .9))[:, None]
+    nb = nb * (1 - z) + slope(co, field, .05) * z; nb /= np.linalg.norm(nb, axis=1)[:, None]; e = np.array([(a.verts[0].index, a.verts[1].index) for a in bm.edges]); mid = abs(co[:, 1]) < 1e-5
+    for _ in range(2):                          # even out between neighbours, never across a crease
+        w = np.clip(((nb[e[:, 0]] * nb[e[:, 1]]).sum(1) - .955) / .03, 0, 1)[:, None] * step(np.minimum(c[e[:, 0]], c[e[:, 1]]), .95, .99)[:, None] * (1 - np.maximum(sharp[e[:, 0]], sharp[e[:, 1]]))[:, None]; a = nb * 2.5; np.add.at(a, e[:, 0], nb[e[:, 1]] * w); np.add.at(a, e[:, 1], nb[e[:, 0]] * w); a[mid, 1] = 0; nb = a / np.linalg.norm(a, axis=1)[:, None]
+    ng = slope(co, cabin); parts = {}
+    def part(t):
+        name, m = PARTS[t][0], PARTS[t][1]; return parts.setdefault((name, m), ([], [], [], {}))
+    def at(v, t):
+        d, way = PARTS[t][2], PARTS[t][4]; return co[v] + (np.array(way) * -d if way else nb[v] * d)
+    for f in bm.faces:
+        t = TAGS[f[lay]]; P, N, F, ix = part(t); q = []
+        for v in f.verts:
+            k = (v.index, t)
+            if k not in ix: ix[k] = len(P); P.append(at(v.index, t)); N.append(ng[v.index] if t in ("Glass", "Gloss") and co[v.index][2] > .95 and co[v.index][0] > -.6 else nb[v.index])
+            q.append(ix[k])
+        F.append(q)
+    walls = {}
+    for e in bm.edges:                          # one wall wherever two depths meet
+        if len(e.link_faces) != 2: continue
+        l0 = e.link_loops[0]; a, b = TAGS[l0.face[lay]], TAGS[l0.link_loop_radial_next.face[lay]]
+        if a == b or (PARTS[a][2] == PARTS[b][2] and PARTS[a][4] == PARTS[b][4]): continue
+        u, v = l0.vert.index, l0.link_loop_next.vert.index; hi, lo = (a, b) if PARTS[a][2] > PARTS[b][2] else (b, a)
+        if hi == b: u, v = v, u                # u to v runs the way the high face winds
+        m = PARTS[lo][3]; walls.setdefault((("Body" if m == "Paint" else {"Gap": "Panel_Gaps"}.get(lo, "Pillars_Black" if m == "Gloss" else "Lower_Valance" if lo in ("Valance", "Pipe") else "Cowl")), m), []).append((u, v, hi, lo))
+    for (name, m), L in walls.items():
+        P, N, F, ix = parts.setdefault((name, m), ([], [], [], {})); acc = {}
+        for u, v, hi, lo in L:
+            q = [at(v, hi), at(u, hi), at(u, lo), at(v, lo)]; n = np.cross(q[1] - q[0], q[3] - q[0]); n /= max(np.linalg.norm(n), 1e-12); ks = [("w", v, hi, lo, 0), ("w", u, hi, lo, 0), ("w", u, hi, lo, 1), ("w", v, hi, lo, 1)]
+            for k, p in zip(ks, q):
+                if k not in ix: ix[k] = len(P); P.append(p); N.append(np.zeros(3))
+                N[ix[k]] = N[ix[k]] + n
+            F.append([ix[k] for k in ks])
+    bm.free()
+    for (name, m), (P, N, F, _) in parts.items(): put(name, m, P, N, F)
     b = bmesh.new()                            # arch return, then dark wheel wells
-    for lip in wells:
+    for lip in WELLS:
         rows = [[b.verts.new((p[0] + (cx0 - p[0]) * g, p[1] - d, p[2] + (TIRE_R - p[2]) * g)) for p in lip] for cx0 in (0. if lip[:, 0].mean() < 1.5 else WB,) for d, g in ((.0005, 0), (.030, 0), (.034, -.05), (.40, -.05))]
         for u, v in zip(rows, rows[1:]):
             for q in range(len(lip) - 1): b.faces.new((u[q], u[q + 1], v[q + 1], v[q]))
@@ -265,28 +549,131 @@ def build_body():
         if sum(f.calc_area() * (1 if f.normal.dot(Vector((cx, .9, TIRE_R)) - f.calc_center_median()) > 0 else -1) for f in part) < 0: bmesh.ops.reverse_faces(b, faces=list(part))
     V.finish(S.add("Wheel_Wells", "Trim", b, 35), True, 0)
 
-def bake():
-    """Mirror for real, with flipped normals: the modifier leaves stored normals unflipped. Used by renders and the exporter."""
-    for o in [o for o in S.COL.objects if "custom_normal" in o.data.attributes]:
-        me = o.data; n = len(me.vertices); co = np.empty(n * 3); no = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", co); me.attributes["custom_normal"].data.foreach_get("vector", no)
-        co, no = co.reshape(-1, 3), no.reshape(-1, 3); f = [tuple(p.vertices) for p in me.polygons]; twin = {i: (i if abs(co[i, 1]) < 1e-5 else i + n) for i in range(n)}
-        new = bpy.data.meshes.new(me.name); new.from_pydata(np.concatenate([co, co * (1, -1, 1)]).tolist(), [], f + [tuple(twin[v] for v in reversed(q)) for q in f])
-        new.attributes.new("custom_normal", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.concatenate([no, no * (1, -1, 1)]).astype(np.float32).ravel())
-        b = bmesh.new(); b.from_mesh(new); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS"); b.to_mesh(new); b.free()
-        for m in me.materials: new.materials.append(m)
-        new.polygons.foreach_set("use_smooth", [True] * len(new.polygons)); o.modifiers.clear(); o.data = new
-
 def build_wheels():
-    V.WB, V.TIRE_R, S.TRACK = WB, TIRE_R, TRACK; V.build_wheels()
-    me = S.COL.objects["Wheel_FL"].data; me.transform(Matrix.Scale(TIRE_R / .378, 4))
+    """One wheel shared by four objects: black steel, a ring of round holes, domed chrome cap. Outer face +y, every profile runs from the axle outward and over."""
+    b = bmesh.new(); mats = ["Rubber", "Rim", "Chrome"]; n = 36; R = TIRE_R
+    def ring(r, y, n, a0=0): return [b.verts.new((r * math.cos(2 * math.pi * (i + a0) / n), y, r * math.sin(2 * math.pi * (i + a0) / n))) for i in range(n)]
+    def skin(g, m):
+        for u, v in zip(g, g[1:]):
+            k = len(u)
+            for i in range(k): f = b.faces.new((u[i], u[(i + 1) % k], v[(i + 1) % k], v[i])); f.material_index = m
+        return g
+    def cap(g, m, y, flip=False):
+        c = b.verts.new((0, y, 0))
+        for i in range(len(g)): q = (c, g[(i + 1) % len(g)], g[i]); f = b.faces.new(q[::-1] if flip else q); f.material_index = m
+    h = [(.2300, .098), (.262, .1165), (.306, .1185), (.340, .110), (.3585, .092), (R, .072), (R, .008), (.3575, .005)]
+    skin([ring(r, y, n) for r, y in h + [(r, -y) for r, y in reversed(h)]], 0)
+    # face: hub, dish, the holed ring, then the well and the rim flange
+    g = skin([ring(r, y, n) for r, y in ((.060, .060), (.074, .056), (.092, .044), (.112, .050), (.124, .062), (.130, .064))], 1); u = g[-1]
+    v = ring(.182, .056, n); skin([v] + [ring(r, y, n) for r, y in ((.190, .048), (.196, .030), (.203, .032), (.212, .080), (.2165, .096), (.222, .104), (.2285, .104), (.2315, .098))], 1)
+    H = 18; hr, hc, y0 = .0135, .1565, .060; low = []; P = [(w.co.x, w.co.z) for w in u + v]; vs = u + v; E = [(i, (i + 1) % n) for i in range(n)] + [(n + i, n + (i + 1) % n) for i in range(n)]
+    for k in range(H):
+        a = 2 * math.pi * (k + .5) / H; c = np.array([math.cos(a), math.sin(a)]) * hc; o = len(vs); t = [b.verts.new((c[0] + hr * math.cos(q), y0, c[1] + hr * math.sin(q))) for q in np.linspace(0, 2 * math.pi, 9)[:-1]]
+        vs += t; P += [(w.co.x, w.co.z) for w in t]; E += [(o + i, o + (i + 1) % 8) for i in range(8)]; d = [b.verts.new((w.co.x, y0 - .016, w.co.z)) for w in t]; low.append(c)
+        for i in range(8): f = b.faces.new((t[i], d[i], d[(i + 1) % 8], t[(i + 1) % 8])); f.material_index = 1
+    _, _, F, ov, _, _ = delaunay_2d_cdt([Vector(p) for p in P], E, [], 0, 1e-6)
+    for t in F:
+        q = [vs[ov[i][0]] for i in t]; c = sum((w.co for w in q), Vector()) / 3; r = math.hypot(c.x, c.z)
+        if r < .1297 or any(math.hypot(c.x - k[0], c.z - k[1]) < hr * .93 for k in low): continue
+        f = b.faces.new(q); f.normal_update(); f.material_index = 1
+        if f.normal.y < 0: f.normal_flip()
+    cap(ring(.200, .036, 18), 0, .036)                                                # dark plate behind the holes
+    cap(ring(.232, -.096, 18), 1, -.096, True)
+    cap(skin([ring(r, y, 24) for r, y in ((.030, .106), (.044, .098), (.0475, .090), (.049, .078), (.060, .074), (.063, .058))], 2)[0], 2, .109)
+    for f in b.faces: f.smooth = True
+    me = bpy.data.meshes.new("Wheel"); b.to_mesh(me); b.free()
+    for m in mats: me.materials.append(S.mat(m))
+    me.set_sharp_from_angle(angle=math.radians(32))
+    for nm, x, s in (("FL", WB, 1), ("FR", WB, -1), ("RL", 0, 1), ("RR", 0, -1)):
+        o = bpy.data.objects.new("Wheel_" + nm, me); S.COL.objects.link(o); o.location = (x, s * TRACK / 2, TIRE_R)
+        if s < 0: o.rotation_euler = (0, 0, math.pi)
+
+# ---------------------------------------------------------------- lamps, grille bars, handles, mirrors
+def twin(o):
+    """Add the mirrored copy of a left-hand part."""
+    b = bmesh.new(); b.from_mesh(o.data); d = bmesh.ops.duplicate(b, geom=b.verts[:] + b.edges[:] + b.faces[:])["geom"]
+    for v in d:
+        if isinstance(v, bmesh.types.BMVert): v.co.y *= -1
+    bmesh.ops.reverse_faces(b, faces=[f for f in d if isinstance(f, bmesh.types.BMFace)]); b.to_mesh(o.data); b.free(); o.data.set_sharp_from_angle(angle=math.radians(35))
+
+def blob(name, material, size, loc, power=3.2, nu=18, nv=10, shape=None):
+    """Rounded box from a superellipsoid."""
+    b = bmesh.new(); q = lambda v: math.copysign(abs(v) ** (2 / power), v); rows = []
+    for j in range(nv + 1):
+        t = math.pi * (j / nv - .5); r = []
+        for i in range(nu if 0 < j < nv else 1):
+            a = 2 * math.pi * i / nu; p = Vector((q(math.cos(t)) * q(math.cos(a)) * size[0] / 2, q(math.cos(t)) * q(math.sin(a)) * size[1] / 2, q(math.sin(t)) * size[2] / 2)); r.append(b.verts.new((shape(p) if shape else p) + Vector(loc)))
+        rows.append(r)
+    for u, v in zip(rows, rows[1:]):
+        for i in range(nu):
+            k = (i + 1) % nu; f = [u[i % len(u)], u[k % len(u)], v[k % len(v)], v[i % len(v)]]; b.faces.new(list(dict.fromkeys(f)))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); return S.add(name, material, b, 50)
+
+def build_lamps():
+    made = set(S.COL.objects)
+    # ---- head lamps: brow light over two square projectors, plain reflector on the fender
+    W = WN; y, x = W.y, W.x; fl = -.016
+    V.line("Headlight_DRL", "HeadLED", W, [y(v, LIP_N(v) - .024) for v in np.linspace(.455, .80, 7)] + [x(3.600, .726), x(3.560, .716)], .011, -.004, fl, corner=.0)
+    for v, r in ((.520, .037), (.622, .033)):   # round projectors, facing straight ahead
+        z = float(BUMP_N(v) + LIP_N(v)) / 2 - .009; at = float(land([[float(nose(np.array(v), np.array(z))), v, z]], "x")[0, 0]); T = Matrix.Translation((at, v, z)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")
+        for name, m, prof in (("Headlight_Bezels", "LampTrim", [(r * .80, -.016), (r * .84, -.005), (r, -.006), (r * 1.04, -.040)]), ("Headlight_Projectors", "LampLens", [(.0005, -.004), (r * .45, -.006), (r * .82, -.015)])):
+            g = S.lathe(prof, 20); g.transform(T); S.add(name, m, g, 40)
+
+    V.panel("Headlight_Trim", "LampTrim", W, [y(.690, BUMP_N(.690) + .032), x(3.555, .684), x(3.565, .706), y(.678, LIP_N(.678) - .042)], -.011, fl, n=6)
+    # ---- grille bars
+    for z in (.680, .709, .738, .766): V.line("Grille_Bars", "Gloss", W, [(0, z)] + [y(v, z) for v in np.linspace(.08, .368 + (z - .652) * .35, 5)], .009, -.012, -.044, corner=0)
+    for z in (.414, .451, .488, .525): V.line("Grille_Bars", "Gloss", W, [(0, z)] + [y(v, z) for v in np.linspace(.08, .335 + (z - .377) * .29, 5)], .009, -.012, -.044, corner=0)
+    V.line("Grille_Bars", "Gloss", W, [y(v, .397) for v in np.linspace(.508, .790, 5)], .009, -.010, -.034, corner=0)
+    # ---- tail lamps: one thin line across the car that hooks back under each lamp
+    W = WT; y, x = W.y, W.x; fl = -.010
+    V.line("Taillight_LED", "TailLED", W, [(0, 1.016)] + [y(v, LIP_T(v) - .030) for v in (.15, .30, .45, .58, .70, .80)] + [x(-.872, .950), x(-.822, .900), x(-.818, .874)] + [y(v, BUMP_T(v) + .040) for v in (.80, .72, .655)], .017, -.001, fl, corner=.022)
+    V.panel("Taillight_Lens", "TailLens", W, [y(.695, BUMP_T(.695) + .062), x(-.860, .902), x(-.885, .938), y(.695, LIP_T(.695) - .052)], -.004, fl, n=6)
+    V.panel("Reverse_Light", "LampClear", W, [y(.560, .926), y(.648, .908), y(.648, LIP_T(.65) - .058), y(.520, LIP_T(.52) - .058)], -.004, fl, n=4)
+    for o in [o for o in S.COL.objects if o not in made]: twin(o)
+
+def build_details():
+    for x, z in HANDLES:                        # pull bar over a dark cup
+        w = float(land([[x, .9, z]], "y")[0, 1]); S.rbox("Door_Handles", "Paint", (.172, .016, .028), (x, w + .016, z + .003), bevel=.007, mirror=True)
+        for d in (-.076, .076): S.rbox("Door_Handles", "Paint", (.018, .024, .024), (x + d, w + .004, z + .003), bevel=.005, mirror=True, seg=1)
+    def house(p):                               # flat at the back, lower and swept back toward the tip
+        p = p.copy(); t = p.y / .118; p.z *= 1 - .20 * max(t, 0) ** 2; p.x = max(p.x - .022 * max(t, 0) ** 2 if p.x > 0 else p.x, -.046); return p
+    o = blob("Mirrors", "Gloss", (.145, .226, .136), (2.140, .955, 1.090), 3.8, shape=house); twin(o)
+    S.rbox("Mirrors", "Gloss", (.070, .100, .046), (2.172, .858, 1.034), rot=(.22, 0, 0), bevel=.012, mirror=True)
+    S.rbox("Mirror_Glass", "Chrome", (.006, .180, .092), (2.0935, .952, 1.090), bevel=.0025, seg=1, mirror=True)
+    S.rbox("Plate", "PlateWhite", (.006, .305, .152), (-1.066, 0, .604), bevel=.002, seg=1); S.rbox("Plate_Frame", "Gloss", (.006, .322, .169), (-1.063, 0, .604), bevel=.002, seg=1)
+    for s in (1, -1):                           # exhaust outlets
+        g = S.lathe([(.034, .13), (.034, .0), (.037, -.004), (.041, .0), (.041, .13)], 20); g.transform(Matrix.Translation((-1.028, s * .56, .332)) @ Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Diagonal((1.25, 1, .95, 1))); S.add("Exhaust", "Steel", g, 40)
+    # fuel door, left side only
+    c = [(.030 + .078 * math.copysign(abs(math.cos(a)) ** .55, math.cos(a)), .958 + .066 * math.copysign(abs(math.sin(a)) ** .55, math.sin(a)) - .02 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)]
+    b = bmesh.new(); g = []
+    for k, d in ((1, .0010), (.955, .0010)):
+        p = np.array([(.030 + (x - .030) * k, .93, .958 + (z - .958) * k) for x, z in c]); p = land(p, "y"); p += slope(p, field) * d; g.append([b.verts.new(q) for q in p])
+    for i in range(28): b.faces.new((g[0][i], g[0][(i + 1) % 28], g[1][(i + 1) % 28], g[1][i]))
+    b.normal_update(); fs = list(b.faces)
+    if fs[0].normal.y < 0: bmesh.ops.reverse_faces(b, faces=fs)
+    S.add("Fuel_Door_Gap", "Trim", b, 35)
+
+def join_parts():
+    """One object per name."""
+    g = {}
+    for o in list(S.COL.objects): g.setdefault(o.name.split(".")[0], []).append(o)
+    for n, L in g.items():
+        if len(L) < 2 or n.startswith("Wheel_"): continue
+        b = bmesh.new()
+        for o in L: b.from_mesh(o.data)
+        me = bpy.data.meshes.new(n); b.to_mesh(me); b.free(); me.materials.append(L[0].data.materials[0]); me.set_sharp_from_angle(angle=math.radians(35))
+        for o in L: bpy.data.objects.remove(o, do_unlink=True)
+        S.COL.objects.link(bpy.data.objects.new(n, me))
 
 def build_all():
     c = bpy.data.collections.get(COLL) or bpy.data.collections.new(COLL)
     if c.name not in bpy.context.scene.collection.children: bpy.context.scene.collection.children.link(c)
     for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
     S.COL = c
-    S.MATS.update({"Paint": ((.88, .88, .88), 0, .20), "Glass": ((.010, .012, .015), 0, .08), "Gloss": ((.009, .009, .010), 0, .22)})
-    build_body(); build_wheels()
+    S.MATS.update({"Paint": ((.88, .88, .88), 0, .20), "Glass": ((.022, .027, .032), 0, .06), "Gloss": ((.009, .009, .010), 0, .22), "Reflector": ((.55, .012, .012), 0, .18),
+                   "LampTrim": ((.10, .10, .105), .5, .34), "LampLens": ((.30, .32, .34), .3, .08), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
+                   "PlateWhite": ((.72, .74, .78), 0, .35), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .25, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
+    build_body(); build_lamps(); build_details(); join_parts(); build_wheels()
     S.rbox("Underbody", "Trim", (4.2, 1.3, .05), (1.55, 0, .25), bevel=0)
     return V.report()
 
@@ -306,7 +693,11 @@ def studio(dark=False):
     for s in (1, -1): area((1.4, s * 8, 4.2), (1.4, 0, .5), 11, 1.6, 130)
     for x in (11, -8.5): area((x, 0, 3.6), (1.4, 0, .7), 6, 1.6, 90)
     w = sc.world or bpy.data.worlds.new("World"); sc.world = w; w.use_nodes = True
-    bg = next(k for k in w.node_tree.nodes if k.type == "BACKGROUND"); bg.inputs[0].default_value = (.62, .64, .67, 1); bg.inputs[1].default_value = .45 if not dark else .30
+    bg = next(k for k in w.node_tree.nodes if k.type == "BACKGROUND"); bg.inputs[0].default_value = (.62, .64, .67, 1); bg.inputs[1].default_value = .45 if not dark else .55
+    if dark:                                    # bright horizon fading to a darker sky, so black paint shows its shape
+        t = w.node_tree; c = t.nodes.new("ShaderNodeTexCoord"); z = t.nodes.new("ShaderNodeSeparateXYZ"); r = t.nodes.new("ShaderNodeValToRGB"); r.color_ramp.elements[0].position = .50; r.color_ramp.elements[1].position = .72
+        r.color_ramp.elements[0].color = (1, 1, 1, 1); r.color_ramp.elements[1].color = (.12, .13, .15, 1); m = t.nodes.new("ShaderNodeMapRange"); m.inputs[1].default_value = -1
+        t.links.new(c.outputs["Generated"], z.inputs[0]); t.links.new(z.outputs["Z"], m.inputs[0]); t.links.new(m.outputs[0], r.inputs[0]); t.links.new(r.outputs[0], bg.inputs[0])
     sc.render.engine = "CYCLES"; sc.cycles.samples = 40; sc.cycles.use_denoising = True
     try:                                        # GPU when there is one
         p = bpy.context.preferences.addons["cycles"].preferences
@@ -325,9 +716,9 @@ def studio(dark=False):
         b.inputs["Roughness"].default_value = .05
     return cam
 
-VIEWS = {"side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),
+VIEWS = {"cu_c": ((5.6, 3.4, 1.2), (3.45, .80, .62), 95, (1200, 800)), "cu_q": ((-2.9, 3.6, 1.9), (-.40, .72, 1.04), 100, (1200, 800)), "side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),
          "front34": ((9.0, 4.6, 1.75), (1.75, 0, .66), 60, (1200, 660)), "rear34": ((-5.6, 5.2, 1.85), (1.0, 0, .66), 47, (1200, 660)),
-         "high": ((7.6, 7.6, 5.2), (1.5, 0, .6), 62, (1200, 720)), "top": ((1.45, 0, 24), (1.451, 0, 0), 150, (1200, 560)), "cu_tail": ((-3.4, 2.9, 1.5), (-.75, .62, .85), 75, (1200, 800)), "cu_nose": ((6.6, 3.2, 1.5), (3.3, .6, .75), 75, (1200, 800)), "cu_door": ((3.6, 5.0, 1.5), (1.9, .8, .8), 80, (1200, 700)),
+         "high": ((7.6, 7.6, 5.2), (1.5, 0, .6), 62, (1200, 720)), "top": ((1.45, 0, 24), (1.451, 0, 0), 150, (1200, 560)), "cu_tail": ((-3.9, 2.4, 1.35), (-.85, .35, .75), 62, (1200, 800)), "cu_nose": ((6.9, 2.6, 1.25), (3.4, .42, .60), 62, (1200, 800)), "cu_door": ((3.6, 5.0, 1.5), (1.9, .8, .8), 80, (1200, 700)),
          "low_side": ((1.5, 9.5, 1.15), (1.5, 0, .72), 58, (1200, 560))}
 
 def shoot(names, folder, dark=False):
@@ -347,4 +738,4 @@ if __name__ == "__main__":
     if a:
         dark = "--dark" in a; names = [n for n in a[1:] if n in VIEWS] or list(VIEWS)[:5]
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a[0], "danton_striker.blend")) if "--save" in a else None
-        bake(); shoot(names, a[0], dark)
+        shoot(names, a[0], dark)

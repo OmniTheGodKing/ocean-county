@@ -6,7 +6,7 @@ Updated: 2026-12-14
 Kendrick asked for the emergency vehicles to be modeled from real reference photos with several check passes: Charger-class for police, a fire engine for FD, an ambulance for EMS, then the rest. Finished models get uploaded without asking.
 - **Photos:** all five sets done in `refs/` (charger, pumper, ambulance, tahoe, silverado), each with an INDEX.md of dimensions, best angles and notes. Photos stay out of git.
 - **Check tool:** `tools/blender/photo_check.py` lines a render up with a photo.
-- **Danton Striker sedan:** shape passed review against the side photo. The Opus agent is now sharpening the surfaces and doing the front, rear, lamps, seams and wheels in `tools/blender/danton_striker.py`. After that: lightbar, push bumper, interior, part names, export.
+- **Danton Striker sedan:** shape and rear end passed review. Front end and door pressing sent back (headlamps too thin, white band above the grille too deep, pressing reads as a round dent). Script: `tools/blender/danton_striker.py`, pictures: `docs/previews/striker_wip_*.png`. Still to do: lightbar, push bumper, spotlight, interior, part names, export. Budget: 39,198 triangles now, 40,000 is the ceiling, so trim first.
 - **Keystone Guardian fire engine and Forge Medix ambulance:** not started. One modeler at a time, because two at once ran out the usage limit last night.
 - After each one passes: upload, import into the game through `VehicleDressing`, look at it beside a player, drive it.
 
