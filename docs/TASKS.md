@@ -40,7 +40,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 | Interiors: GPD, OCSO, jail, hospital, CSHP, Fire Station 1 | runtime + visual part (R81, R82) | c682def |
 | Detailed sedan and ambulance models | started, paused for usage | |
 | Detailed furniture props, and a service that swaps them in | todo | |
-| GPD outside badge to the city shield | todo | |
+| GPD outside badge to the city shield | runtime + visual | this commit |
 | Save radio settings | todo | |
 | Interiors for shops, City Hall, courthouse; upper floors | todo | |
 

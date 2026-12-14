@@ -9,6 +9,7 @@
 - Clothing lockers with 66 outfits across the agencies. SWAT, SERT and ERT outfits unlock by playing.
 - Police HQ, the sheriff's office, the hospital, the highway patrol post and Fire Station 1 have real rooms you can walk through. There's a new Detention Center with cells.
 - Doors open on their own if your team is allowed in. Garage and bay doors roll up.
+- Police HQ wears the Greenville city shield instead of a star.
 - Round minimap with your call and your agency's units.
 - Getting in a car uses the door you're standing at, so the driver's door always drives.
 - Cars sit lower, with wheels inside the body.

@@ -740,7 +740,8 @@ function EquipmentService.start()
 				kit.Parent = loadouts
 			end
 			if kit then
-				for _, id in if config.isLaw then { "flashlight", "radar" } else { "flashlight" } do
+				local ids: { string } = if config.isLaw then { "flashlight", "radar" } else { "flashlight" }
+				for _, id in ids do
 					local tool = if not kit:FindFirstChild(StoreItems.byId[id].name) then EquipmentService.makeTool(id) else nil
 					if tool then
 						tool.Parent = kit

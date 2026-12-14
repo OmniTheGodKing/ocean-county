@@ -28,8 +28,13 @@ K.state.xf=B.layout;const put=(x,z,...o)=>[...B.P(x,z),...o];
   part(g,"Canopy",[28,1.2,8],at(E,[0,11,-10]),NAVY,"Metal");part(g,"CanopyTrim",[28.4,.4,8.4],at(E,[0,11.7,-10]),C.steel,"Metal");for(const s of[-1,1])part(g,"CanopyPost",[10.6,.9,.9],at(E,[s*12.6,5.4,-13],rot("z",90)),C.steel,"Metal",{shape:"Cylinder"});
   face(part(g,"CanopySign",[24,1.2,.2],at(E,[0,11,-14.1]),NAVY,"SmoothPlastic"),"POLICE",[255,255,255],{glow:true});
   face(part(g,"MainSign",[30,4.6,.5],at(E,[0,31.4,-6.3]),NAVY,"SmoothPlastic"),"GREENVILLE POLICE",[255,255,255],{glow:true,max:900});
-  // badge: star on a disc
-  part(g,"BadgeRing",[.5,7.6,7.6],at(E,[0,38.4,-6.3],rot("y",90)),[196,160,70],"Metal",{shape:"Cylinder"});part(g,"BadgeDisc",[.5,6.6,6.6],at(E,[0,38.4,-6.5],rot("y",90)),NAVY,"SmoothPlastic",{shape:"Cylinder"});face(part(g,"BadgeStar",[5.4,5.4,.1],at(E,[0,38.4,-6.85]),NAVY,"SmoothPlastic",{clear:1}),"★",[232,196,96],{glow:true});
+  // badge: the city shield, cut from thin strips so the curve reads smooth. No star, that's the sheriff's.
+  {const H0=8.4,W0=7,N0=28,top=42.6,prof=t=>t<.42?1:Math.pow(Math.cos((t-.42)/.58*Math.PI/2),.72);
+    const shield=(n,k,z,col,mat)=>{for(let i=0;i<N0;i++){const t=(i+.5)/N0,h=H0*k/N0;part(g,n,[Math.max(.2,W0*k*prof(t)),h+.02,.3],at(E,[0,top-H0*(1-k)*.42-(i+.5)*h,z]),col,mat,{flat:true,ghost:true});}};
+    shield("BadgeRim",1,-6.35,[196,160,70],"Metal");shield("BadgeField",.88,-6.5,NAVY,"SmoothPlastic");
+    part(g,"BadgeBand",[W0*.88,1.5,.3],at(E,[0,top-1.45,-6.62]),[196,160,70],"Metal",{flat:true,ghost:true});
+    face(part(g,"BadgeCity",[W0*.86,1.4,.1],at(E,[0,top-1.45,-6.85]),NAVY,"SmoothPlastic",{clear:1,ghost:true}),"GREENVILLE",[20,28,52]);
+    face(part(g,"BadgeName",[5.2,3,.1],at(E,[0,top-4.1,-6.85]),NAVY,"SmoothPlastic",{clear:1,ghost:true}),"GPD",[240,214,130],{glow:true});}
   part(g,"Step",[34,.34,11],at(E,[0,-.04,-12.1]),[200,194,180],"Concrete");
   for(const s of[-1,1]){part(g,"WallLight",[1.2,2.4,1],at(E,[s*14.6,8,-6.6]),[255,240,200],"Neon",{ghost:true});const l=part(g,"BlueLamp",[1.8,1.8,1.8],at(E,[s*19.5,9.2,-2]),[60,120,255],"Neon",{shape:"Ball",ghost:true,tags:["BuildingLight"]});K.child(l,{Name:"Glow",ClassName:"PointLight",Properties:{Range:18,Brightness:1.4,Color:[.35,.55,1]}});part(g,"LampArm",[.4,.4,2],at(E,[s*19.5,8.2,-1]),FR,"Metal");}
   // front yard on Main: planters, flags, monument sign (sidewalk ends at x = -48)
