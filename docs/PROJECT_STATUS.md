@@ -2,7 +2,23 @@
 
 Updated: 2026-12-14
 
-## Emergency vehicles redo (in progress, started 2026-12-14 about 8:15am ET)
+## Wake-up briefing for Kendrick (2026-12-14, 1:40pm ET)
+**Done:** the police sedan, fire engine and ambulance are modeled from real photos, uploaded to your account and drive in the game. Pictures: `docs/previews/striker_*`, `guardian_*`, `medix_*`. Nothing was published or pushed.
+
+**Want your opinion on:**
+1. The sedan's rebuilt headlights, after you turned down the first ones.
+2. The ambulance: plain white with an orange band, no medical symbols.
+3. Whether the Tahoe and Silverado should be next.
+
+**Known flaws:** the driver's forearm pokes through the sedan door, the dealer preview still shows the old blocky sedan, highway patrol has no silver upper half, rear amber lamps on the trucks don't blink.
+
+**Not tested:** siren, passengers and two players on the new vehicles, the trucks at night.
+
+**Next task:** put the finished Forge Vanguard patrol SUV (approved "fine for now") through the same check, upload and play test. It needs a .glb, `NEEDED` part names and a `STYLES` entry first.
+
+**Usage:** 83% of the week at 1:35pm, resets Saturday 2am ET. Pause around 88% so there's some left.
+
+## Emergency vehicles redo (started 2026-12-14 about 8:15am ET, three done)
 Kendrick asked for the emergency vehicles to be modeled from real reference photos with several check passes: Charger-class for police, a fire engine for FD, an ambulance for EMS, then the rest. Finished models get uploaded without asking.
 - **Photos:** all five sets done in `refs/` (charger, pumper, ambulance, tahoe, silverado), each with an INDEX.md of dimensions, best angles and notes. Photos stay out of git.
 - **Check tool:** `tools/blender/photo_check.py` lines a render up with a photo.
@@ -17,7 +33,6 @@ Kendrick asked for the emergency vehicles to be modeled from real reference phot
 - **Loader:** `src/server/VehicleAssets.luau` downloads uploaded vehicles into `ServerStorage.VehicleModels` at server start. New model: upload, add the id there and in `uploaded.json`, add a `STYLES` entry in `VehicleDressing`.
 - **Look before uploading:** `node tools/studio/vehicle_preview.js <temp> <id>`, rojo build that folder, then `VehicleStage.show` in Edit mode. Caught dashed seams, blue trim and white windows on the sedan.
 - **Studio pictures fail while the screen is off** (3 minute timeout): wake the display first.
-- **Weekly usage:** 72% at noon on 2026-12-14, resets Saturday 2am ET. A full 5-hour window costs about 10% of the week.
 - After each one passes: upload, import into the game through `VehicleDressing`, look at it beside a player, drive it.
 
 ## GPD rooms rebuild (2026-12-14)
@@ -122,7 +137,7 @@ At about 3:15am ET the 5-hour usage window was at 87%, so I paused the big work 
 
 ## Blockers (need Kendrick)
 1. **Roblox Studio MCP**: solved, the tools work.
-2. **Vehicle model import**: on hold. Don't import the first 21. The new Forge Vanguard (`assets/vehicles/fbx/forge_vanguard.fbx`) is the pilot: importing uploads its meshes to Kendrick's account, so it needs a yes first.
+2. **Vehicle model import**: working, see the vehicles section at the top. Don't upload the first 21, they were rejected.
 3. **Save to Roblox** (Kendrick OK'd creating the game on his account), then Security > Enable Studio Access to API Services for real DataStore tests.
 
 ## Next task
