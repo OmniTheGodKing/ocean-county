@@ -56,12 +56,15 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 export type Style = {
 	glassColor: Color3?, -- near-black glass for models with a simple interior
 	glassTransparency: number?,
+	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
 	rimColor: Color3?, -- default rims are light grey
 	rimMaterial: Enum.Material?,
 	grillePlain: boolean?, -- no texture uploaded yet: plain near-black Grille
 	plateY: number?, -- plate center height and size, to sit in the model's plate recess
 	plateSize: Vector2?,
 	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
+	seatY: number?, -- seat height above the ground, for cars too low for the default
+	fixed: { [string]: Color3 }?, -- colors for this model's Fixed_<Name> meshes
 }
 local STYLES: { [string]: Style } = {
 	forge_vanguard = {
@@ -76,10 +79,16 @@ local STYLES: { [string]: Style } = {
 	},
 	danton_striker = {
 		glassColor = Color3.fromRGB(12, 14, 16),
-		glassTransparency = 0.25,
+		glassTransparency = 0.3,
+		glassMaterial = PLASTIC,
 		rimColor = Color3.fromRGB(24, 24, 26),
 		rimMaterial = METAL,
 		grillePlain = true,
+		plateY = 1.78 * K,
+		plateSize = Vector2.new(0.9, 0.45) * K,
+		plateZ = 7.65 * K,
+		seatY = 1.08 * K, -- keeps hair and hats under the roof
+		fixed = { Amber = Color3.fromRGB(226, 120, 24) },
 	},
 }
 
@@ -188,6 +197,12 @@ function Dressing.plateFit(config: Vehicles.VehicleConfig, groundY: number): (Ve
 	return nil, nil, nil
 end
 
+-- Seat height above the ground (scaled)
+function Dressing.seatHeight(config: Vehicles.VehicleConfig): number
+	local style = STYLES[config.model or ""]
+	return if style and style.seatY then style.seatY else 1.7 * K
+end
+
 function Dressing.chassisSize(meta: ModelMeta): Vector3
 	return Vector3.new(meta.trackHalf * 2 - meta.wheelWidth - 0.4 * K, K, meta.length * 0.85) -- thickness K keeps volume x K^3
 end
@@ -248,12 +263,12 @@ function Dressing.addLightRig(model: Model, chassis: BasePart, at: CFrame, rig: 
 	spot(lamp, 160, 5, 22, LC.sceneOn)
 	for _, red in { true, false } do
 		local color = if red then LC.redOn else (config.altLight or LC.blueOn)
-		local glowPart = lightPart(model, chassis, at, if red then names.glowRed else names.glowBlue, Vector3.new((if red then -1 else 1) * rig.headX * 0.4, rig.roofY + 0.5 * K, rig.roofZ))
+		local glowPart = lightPart(model, chassis, at, if red then names.glowRed else names.glowBlue, Vector3.new((if red then -1 else 1) * (rig.headX * 0.4 + 1.5 * K), rig.roofY + 2.2 * K, rig.roofZ))
 		local glow = Instance.new("PointLight")
 		glow.Name = "Glow"
 		glow.Color = color
-		glow.Range = 24
-		glow.Brightness = 4
+		glow.Range = 30 -- up and out from the bar and weak, so it washes the street instead of painting the car
+		glow.Brightness = 0.3
 		glow.Enabled = false
 		glow.Parent = glowPart
 	end
@@ -395,11 +410,14 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		elseif name == "Paint" then
 			setLook(part, config.color, PLASTIC)
 		elseif name == "Glass" then
-			setLook(part, style.glassColor or Color3.fromRGB(40, 55, 70), Enum.Material.Glass)
+			setLook(part, style.glassColor or Color3.fromRGB(40, 55, 70), style.glassMaterial or Enum.Material.Glass)
 			part.Transparency = style.glassTransparency or 0.35
+		elseif string.sub(name, 1, 6) == "Fixed_" then
+			local fixed = style.fixed and style.fixed[string.sub(name, 7)]
+			setLook(part, fixed or Color3.fromRGB(60, 60, 62), PLASTIC)
 		elseif name == "LampGlass" or name == "BarGlass" then -- clear covers: the lamps inside must show through
 			setLook(part, if name == "LampGlass" then Color3.fromRGB(70, 75, 80) else Color3.fromRGB(210, 215, 220), Enum.Material.Glass)
-			part.Transparency = if name == "LampGlass" then 0.7 else 0.75
+			part.Transparency = if name == "LampGlass" then 0.7 else 0.88
 			part.CastShadow = false
 		elseif name == "Trim" then
 			setLook(part, Color3.fromRGB(22, 22, 24), PLASTIC)
@@ -411,7 +429,6 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			setLook(part, CHROME, METAL)
 		elseif name == "Gloss" then
 			setLook(part, Color3.fromRGB(14, 14, 17), PLASTIC)
-			part.Reflectance = 0.08
 		elseif name == "Interior" then
 			setLook(part, Color3.fromRGB(30, 30, 34), PLASTIC)
 		elseif name == "LampHousing" then

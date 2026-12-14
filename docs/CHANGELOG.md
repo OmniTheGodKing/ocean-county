@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-14
+- New police sedan, modeled from real patrol car photos: proper headlights, lightbar, push bumper, spotlight, prisoner cage and steel wheels. GPD, highway patrol and SBI all drive it.
+- Emergency lights no longer turn the whole car pink at night.
 - Police HQ has its real lobby, with the front desk, seal, flags and waiting area.
 - The armory, booking, cells, break rooms and garage got detailed furniture: gun racks, a booking desk, bunks, kitchens, tool benches.
 - Detailed desks, chairs, lockers, cabinets, shelves and vending machines in every building you can walk into. Police HQ offices got carpet and tiled ceilings.

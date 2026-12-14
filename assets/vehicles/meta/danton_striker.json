@@ -1,27 +1,24 @@
 {
  "name": "Danton Striker Pursuit",
- "length": 14.971,
- "width": 5.588,
- "height": 4.353,
- "frontAxleZ": -4.5,
- "rearAxleZ": 4.5,
- "trackHalf": 2.353,
- "wheelRadius": 1.029,
- "wheelWidth": 0.765,
- "frontZ": -7.353,
- "rearZ": 7.618,
+ "length": 15.099,
+ "width": 5.597,
+ "height": 4.46,
+ "frontAxleZ": -4.49,
+ "rearAxleZ": 4.49,
+ "trackHalf": 2.39,
+ "wheelRadius": 1.069,
+ "wheelWidth": 0.697,
+ "frontZ": -7.392,
+ "rearZ": 7.707,
  "seatRowsZ": [
-  0.0,
-  2.5
+  0.225,
+  3.019
  ],
  "dualRear": false,
- "roofY": 4.309,
- "lightbarZ": 1.471,
+ "roofY": 4.351,
+ "lightbarZ": 1.211,
  "liveries": [
-  "bw",
-  "stripe",
-  "twotone",
   "slick"
  ],
- "tris": 2622
+ "tris": 32708
 }

@@ -9,7 +9,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local VehicleAssets = {}
 
 -- model id = uploaded Roblox model. Uploads are permanent: ids also live in assets/vehicles/uploaded.json
-local ASSETS: { [string]: number } = {}
+local ASSETS: { [string]: number } = {
+	danton_striker = 124691886667035,
+}
 
 local NEEDED = { "MarkFront", "MarkRear", "Paint", "Wheel" }
 local ATTEMPTS = 4

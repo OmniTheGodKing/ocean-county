@@ -220,7 +220,7 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 	surface.Parent = plate
 
 	-- Seats
-	local seatY = if meta and dressed then dressed.groundY + 1.7 * K else VehiclePackages.BASE + 0.7 * K
+	local seatY = if meta and dressed then dressed.groundY + VehicleDressing.seatHeight(config) else VehiclePackages.BASE + 0.7 * K
 	local function seat(name: string, x: number, z: number, isDriver: boolean): Seat | VehicleSeat
 		local st: Seat | VehicleSeat = if isDriver then Instance.new("VehicleSeat") else Instance.new("Seat")
 		st.Name = name

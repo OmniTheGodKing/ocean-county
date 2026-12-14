@@ -100,6 +100,10 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Onboarding: path picker, auto-ticking checklist, F1 help with rights page, Controls.luau key list (save v12) (static)
 - [x] Car keys and lending, up to 3 holders, session-only (static)
 - [x] Vehicle models: 21 original Blender models, VehicleDressing loader with box-car fallback, agency liveries, GPD_Truck/OCSO_Truck (static; FBX import into Studio pending) b02554e 2af7aa2
+- [x] Danton Striker police sedan rebuilt from photos, uploaded, loaded at server start (solo play tested as GPD; dark versions seen in Edit only)
+- [ ] Keystone Guardian fire engine from photos (in progress), then Forge Medix ambulance
+- [ ] Dealer preview and the 3D package browser still show the code-built sedan, use the real model there
+- [ ] Silver upper half for the highway patrol sedan
 - [ ] Waiting on Studio tests: supply chains, used car market
 - [x] Investigations: scene evidence (footage, casings, witness), suspect links, BOLO from evidence, warrants from evidence links (static)
 - [ ] **next** Businesses, supply chains, used cars, recreation; investigations, NPC population, onboarding
