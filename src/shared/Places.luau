@@ -20,7 +20,7 @@ local MapData = require(script.Parent.MapData)
 export type Description = { place: string?, address: string, district: string, street: string? }
 
 local FALLBACK = "Ocean County"
-local PLACE_MARGIN = 8 -- studs outside a footprint that still counts as "at" the building
+local PLACE_MARGIN = 18 -- studs outside a footprint that still counts as "at" the building
 local STREET_REACH = 90 -- studs beyond the street's edge before we stop calling it "on" that street
 local NUMBERS_PER_STUD = 0.5 -- house numbers: 100 per 200 studs along the street
 local CROSS_REACH = 30 -- studs beyond a street's edge that still counts as being at its intersection

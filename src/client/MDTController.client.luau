@@ -480,7 +480,7 @@ local function drawDetails()
 	line(detailsBox, `Initiator: {d.initiator}`)
 	line(detailsBox, `Title: {d.title}`)
 	line(detailsBox, `Information: {d.info}`)
-	line(detailsBox, `Approximate Location (approximate): {d.approxLocation}`)
+	line(detailsBox, `Approximate location: {d.approxLocation}`)
 	local header = UI.label(detailsBox, "Units on Call", 15, UI.TEXT)
 	header.Font = Enum.Font.GothamBold
 	for _, u in d.units :: { any } do

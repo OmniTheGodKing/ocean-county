@@ -8,6 +8,7 @@ local UI = {}
 
 UI.DARK = Color3.fromRGB(18, 22, 30)
 UI.PANEL = Color3.fromRGB(30, 36, 48)
+UI.NEUTRAL = Color3.fromRGB(52, 61, 78)
 UI.TEXT = Color3.fromRGB(235, 238, 245)
 UI.MUTED = Color3.fromRGB(150, 158, 175)
 UI.ACCENT = Color3.fromRGB(60, 120, 255)
@@ -254,7 +255,8 @@ function UI.button(parent: Instance, text: string, callback: () -> (), color: Co
 	local b = Instance.new("TextButton")
 	b.LayoutOrder = nextOrder()
 	b.Size = UDim2.new(1, 0, 0, if compact then 40 else 34)
-	b.BackgroundColor3 = color or UI.DARK
+	-- A panel-colored button would vanish on its panel, so that means "neutral": a shade lighter
+	b.BackgroundColor3 = if color == UI.PANEL then UI.NEUTRAL else color or UI.DARK
 	b.Text = text
 	b.TextColor3 = UI.TEXT
 	b.Font = Enum.Font.GothamMedium

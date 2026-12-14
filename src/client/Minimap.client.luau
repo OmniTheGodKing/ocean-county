@@ -39,11 +39,11 @@ local ROAD = Color3.fromRGB(96, 100, 108)
 local WATER = Color3.fromRGB(52, 96, 150)
 local BUILDING = Color3.fromRGB(150, 140, 126)
 
-local clip = Instance.new("Frame")
+-- A CanvasGroup, because a plain frame with round corners still shows its children outside the circle
+local clip = Instance.new("CanvasGroup")
 clip.Name = "Minimap"
 clip.AnchorPoint = Vector2.new(0, 1)
 clip.BackgroundColor3 = ground
-clip.ClipsDescendants = true
 clip.BorderSizePixel = 0
 clip.Parent = gui
 local circle = Instance.new("UICorner")
@@ -196,7 +196,7 @@ local function layout()
 	local compact = UI.isCompact()
 	local newSize = if compact then 96 else 168
 	clip.Size = UDim2.fromOffset(newSize, newSize)
-	clip.Position = if compact then UDim2.new(0, 10, 1, -250) else UDim2.new(0, 14, 1, -14)
+	clip.Position = if compact then UDim2.new(0, 10, 1, -250) else UDim2.new(0, 14, 1, -66) -- above the button bar
 	if newSize ~= size or #container:GetChildren() == 0 then
 		size = newSize
 		scale = size / 2 / VIEW_RADIUS

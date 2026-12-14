@@ -389,6 +389,10 @@ task.spawn(function()
 	while true do
 		local t = tutorial
 		local active = t ~= nil and not t.done and not dismissed and player.Character ~= nil and player:GetAttribute("InCustody") ~= true
+		-- They already picked a team in the Jobs menu, so the checklist follows it instead of asking again
+		if active and chosenPath == nil and player.Team ~= nil then
+			choosePath(if inLawTeam() then "police" elseif inFireEms() then "fire" else "civilian")
+		end
 		local path = chosenPath
 		local wantWelcome = active and path == nil
 		if wantWelcome ~= welcome.Visible then
