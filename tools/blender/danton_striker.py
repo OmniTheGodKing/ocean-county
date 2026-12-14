@@ -42,7 +42,7 @@ def mono(xs, ys):
 DECK = curve([(-1.25, 1.105), (-1.02, 1.120), (-.90, 1.124), (-.70, 1.132), (-.40, 1.138), (.2, 1.13), (1.2, 1.08), (2.3, 1.062), (2.7, 1.050),
               (3.045, 1.014), (3.37, .955), (3.60, .900), (3.75, .860), (3.85, .830), (4.0, .775)], .04)
 EDGE = curve([(-1.25, 1.03), (-.90, 1.062), (-.40, 1.088), (.20, 1.092), (.48, 1.072), (1.13, 1.036), (1.60, 1.010), (2.0, .997), (2.35, .996),
-              (2.70, .985), (3.05, .945), (3.37, .872), (3.60, .805), (3.75, .772), (3.90, .742)], .06)     # height of the lower body at y = .82
+              (2.70, .985), (3.05, .948), (3.37, .905), (3.60, .868), (3.75, .842), (3.90, .800)], .06)     # height of the lower body at y = .82
 ROOF = curve([(-.9, .90), (-.42, 1.136), (-.14, 1.246), (.12, 1.337), (.445, 1.428), (.64, 1.460), (.85, 1.476), (1.05, 1.480), (1.42, 1.474), (1.65, 1.452),
               (1.86, 1.392), (2.10, 1.283), (2.395, 1.147), (2.66, 1.028), (3.1, .83)], .05)
 BOW = curve([(-.9, .055), (0, .045), (1.0, .036), (1.7, .042), (2.1, .062), (2.6, .080), (3.1, .09)], .12)          # drop of roof and glass at y = .6
@@ -53,8 +53,8 @@ FRONT = curve([(.05, 3.66), (.17, 3.80), (.205, 3.90), (.228, 3.935), (.30, 3.94
 FRONTC = curve([(.05, 3.66), (.17, 3.80), (.205, 3.90), (.228, 3.935), (.30, 3.945), (.316, 3.930), (.338, 3.902), (.45, 3.893), (.60, 3.905), (.72, 3.895), (.80, 3.88), (1.0, 3.85)], .010)
 REAR = curve([(.05, -.78), (.20, -.93), (.27, -1.02), (.31, -1.065), (.40, -1.083), (.445, -1.095), (.465, -1.088), (.50, -1.076), (.62, -1.080), (.72, -1.090), (.750, -1.090), (.763, -1.080),
               (.776, -1.008), (.80, -.998), (1.033, -1.008), (1.045, -1.026), (1.053, -1.035), (1.2, -1.035)], .005)
-BUMP_N = curve([(0, .585), (.42, .587), (.55, .600), (.70, .632), (.80, .664), (.88, .690), (1.2, .72)], .04)         # bumper top edge over y, nose
-LIP_N = curve([(0, .800), (.4, .796), (.7, .775), (.86, .747), (1.2, .69)], .04)          # hood leading edge
+BUMP_N = curve([(0, .585), (.42, .587), (.52, .607), (.70, .628), (.86, .655), (1.2, .69)], .04)         # bumper top edge over y, nose
+LIP_N = curve([(0, .800), (.45, .800), (.60, .808), (.75, .815), (1.2, .815)], .04)          # hood leading edge
 BUMP_T = curve([(0, .765), (.45, .767), (.60, .785), (.74, .828), (.86, .838), (1.2, .838)], .04)
 LIP_T = curve([(0, 1.045), (.5, 1.038), (.7, 1.024), (.86, 1.002), (1.2, .97)], .05)
 LEDGE = curve([(-1.2, .838), (-.80, .834), (-.60, .812), (-.42, .776), (-.28, .735), (0, .70)], .05)            # the bumper edge carried round the corner, dying at the arch
@@ -87,8 +87,11 @@ def lines(z, lo, hi, LO, HI):
     """Real height to normalised height, so one profile serves every y."""
     return np.where(z < .46, z, np.where(z < lo, .46 + (z - .46) * (LO - .46) / (lo - .46), np.where(z < hi, LO + (z - lo) * (HI - LO) / (hi - lo), HI + z - hi)))
 
+RECESS = [1.0]                                 # 0 while the headlamp is built, so its cover ignores the step down to the grille
+
 def nose(y, z):
-    c = lines(z, BUMP_N(y), LIP_N(y), N_LO, N_HI); w = np.maximum(1 - step(y, .60, .90), 1 - step(c, .44, .52))
+    c = lines(z, BUMP_N(y), LIP_N(y), N_LO, N_HI); q = y - .235 * (z - .69)       # the grille sits back; its recess ends just before the lamp
+    w = np.maximum(1 - step((q - .454) / (.040 + .16 * (1 - step(z, .56, .62))), 0, 1), 1 - step(c, .44, .52)) * np.where(z > .52, RECESS[0], 1)
     low = 1 - step(z, .40, .70)
     return FRONT(c) * w + FRONTC(c) * (1 - w) - (.18 - .05 * low) * y ** 2 - (.36 - .06 * low) * y ** 5.5
 
@@ -163,7 +166,7 @@ GR, GF = int(AT[2]), int(AT[10])               # side window ends
 KA, KS = 11, 15                                 # rows: arch block top, belt; 12-14 hold the shoulder crease
 KR, KE, KC = KS + 7, KS + 10, KS + 20          # window top line, roof edge, centre line
 TOPLINE = curve([(-1.1, 1.085), (-.85, 1.094), (-.45, 1.130), (-.10, 1.185), (.10, 1.225), (.214, 1.246), (.30, 1.288), (.42, 1.330), (.60, 1.368), (.793, 1.392), (1.07, 1.405), (1.414, 1.400),
-                 (1.632, 1.376), (1.78, 1.335), (1.88, 1.292), (2.036, 1.200), (2.19, 1.100), (2.32, 1.012), (2.40, .998), (2.7, 1.0), (3.05, .965), (3.4, .885), (3.67, .80)], .022)
+                 (1.632, 1.376), (1.78, 1.335), (1.88, 1.292), (2.036, 1.200), (2.19, 1.100), (2.32, 1.012), (2.40, .998), (2.7, 1.0), (3.05, .968), (3.4, .914), (3.67, .868)], .022)
 BLOCKTOP = curve([(-1.0, .935), (-.5, .935), (.5, .925), (.8, .930), (1.1, .935), (1.6, .915), (2.0, .890), (2.5, .880), (3.0, .862), (3.22, .822), (3.45, .755), (3.7, .700)], .08)
 BOTTOM = curve([(-1.2, .255), (-.50, .245), (-.44, .165), (2.6, .160), (3.4, .175), (3.9, .195)], .03)
 TAILROWS = [None, .315, .400, .446, .490, .645, .746, .762, .779, .87, .955, 1.030, 1.043, 1.053]          # normalised heights
@@ -373,7 +376,7 @@ class Wrap(V.Wrap):
 
 #      tag: object, material, depth, what the walls around it are made of, direction
 PARTS = {"Paint": ("Body", "Paint", 0, None, None), "Glass": ("Glass", "Glass", 0, "Gloss", None), "Gloss": ("Pillars_Black", "Gloss", 0, "Gloss", None), "Cowl": ("Cowl", "Trim", 0, "Trim", None),
-         "Gap": ("Panel_Gaps", "Trim", 0, "Trim", None), "Lamp": ("Lamp_Housings", "Gloss", -.045, "Gloss", (-.86, -.50, 0)), "TailLamp": ("Lamp_Housings", "Gloss", -.010, "Gloss", None), "Grille": ("Grille", "Grille", -.045, "Gloss", (-1, 0, 0)),
+         "Gap": ("Panel_Gaps", "Trim", 0, "Trim", None), "Lamp": (None, None, 0, None, None), "TailLamp": ("Lamp_Housings", "Gloss", -.010, "Gloss", None), "Grille": ("Grille", "Grille", -.045, "Gloss", (-1, 0, 0)),
          "Front": ("Front_Black", "Gloss", -.003, "Gloss", None), "Slot": ("Grille", "Grille", -.035, "Gloss", (-1, 0, 0)), "Valance": ("Lower_Valance", "Trim", -.006, "Paint", None), "Plate": ("Body", "Paint", -.022, "Paint", (1, 0, 0)),
          "Pipe": ("Lower_Valance", "Trim", -.06, "Trim", (1, 0, 0)), "Cup": ("Handle_Cups", "Gloss", -.014, "Gloss", None), "MarkR": ("Reflectors", "Reflector", -.002, "Gloss", None), "MarkF": ("Reflectors_Front", "LightAmber", -.002, "Gloss", None)}
 TAGS = list(PARTS); WELLS = []
@@ -420,8 +423,36 @@ def window(d=0.0):
     xb = np.linspace(.36, 2.32, 8); b = np.stack([xb, EDGE(xb) + .016 + d], -1); p = np.concatenate([t, r[1:], b]); keep = np.concatenate([t[:, 1] > EDGE(t[:, 0]) + .018 + d, np.ones(len(r) - 1 + len(b), bool)])
     p = p[keep]; return p[(p[:, 0] < p[0, 0] + 1e-9 + (0 if d else .1))]
 
-TIP_X = [(3.60, .735), (3.53, .728), (3.465, .722), (3.455, .712), (3.50, .700), (3.56, .690)]      # the headlamp's outer end, swept back into the fender
-DRL_Z = (.722, .716)
+class Lamp:
+    """The headlamp opening, unrolled: s along the car's corner, z up. Keeps its height, then closes in a blunt round end on the fender."""
+    END, LEAN = .744, .24
+    def __init__(self, W):
+        self.W = W; self.s0 = W.y(.500, .71)[0]; self.L = W.x(3.492, self.END)[0] - self.s0; e = .010 / self.L
+        self.t = np.concatenate([[0, e * .35, e], np.linspace(0, .70, 6)[1:-1], .70 + .30 * np.sin(np.linspace(0, math.pi / 2, 9))])
+    def edge(self, t, up):
+        """Upper or lower edge at t, 0 at the grille and 1 at the outer end."""
+        t = np.asarray(t, float); z = (.786 + .020 * step(t, -.2, .85)) if up else (.634 + .030 * step(t, -.1, .95)); u = np.clip((t - .70) / .30, 0, 1); p = 2.5 if up else 2.05
+        z = self.END + (z - self.END) * (1 - u ** p) ** (1 / p); c = .006 * np.clip(1 - t * self.L / .010, 0, 1) ** 2; z = z - c if up else z + c
+        return np.stack([self.s0 + self.L * t + self.LEAN * (z - .71) * (1 - t) ** 2, z], -1)
+    def at(self, t, v): return self.edge(t, False) * (1 - np.asarray(v))[..., None] + self.edge(t, True) * np.asarray(v)[..., None]
+    def outline(self, inset=0.0):
+        """Closed outline, grille end first along the bottom, back along the top, moved inward."""
+        t = self.t; f = inset / self.L; c = .006 * np.clip(1 - t * self.L / .010, 0, 1) ** 2; out = []
+        for up in (False, True):
+            p = self.edge(f + t * (1 - f), up) if f > 0 else self.edge(t, up); g = np.gradient(p, axis=0); g[-1] = (0, 1 if not up else -1); g[:3] = g[3]; g /= np.linalg.norm(g, axis=1)[:, None]; k = -1 if up else 1
+            p = p + np.stack([-g[:, 1], g[:, 0]], -1) * k * inset
+            if f < 0: p[:, 0] += inset * (1 - step(t, 0, .05))
+            if f > 0: p[:, 1] += k * c
+            out.append(p)
+        return np.concatenate([out[0], out[1][-2::-1]])
+    def pt(self, s, z, d=0.0):
+        """Point d outside the body surface, and the surface normal there."""
+        s, z, d = np.broadcast_arrays(*(np.asarray(v, float) for v in (s, z, d))); th = np.interp(s.ravel(), self.W.s, self.W.th); z = z.ravel(); lo, hi = 0 * th + .1, 0 * th + 1.2
+        P = lambda r: np.stack([self.W.c[0] + r * np.cos(th), r * np.sin(th), z], -1)
+        for _ in range(26): m = (lo + hi) / 2; i = field(P(m)) < 0; lo, hi = np.where(i, m, lo), np.where(i, hi, m)
+        p = P(lo); n = slope(p, field, .035); h = n * (1, 1, .25); h /= np.linalg.norm(h, axis=1)[:, None]
+        return p + h * d.ravel()[:, None], n
+
 
 def features(bm, lay):
     """Every cut line on the car."""
@@ -446,12 +477,11 @@ def features(bm, lay):
     # ---- nose
 
     W = WN; nose_ = lambda c, n: (c[:, 0] > 3.32) & (c[:, 2] < LIP_N(c[:, 1]) + .0005)
-    ys = [0, .12, .24, .36, .46, .56, .66, .74, .80]
-    lamp = [W.y(y, LIP_N(y) - .010) if y else (-.04, .790) for y in ys] + [W.x(*q) for q in TIP_X] + [W.y(y, BUMP_N(y) + .015) for y in (.82, .76, .70, .63, .56, .49, .44)]
-    cut(np.array(lamp + [(-.04, .601)]), W.uv, nose_, "Lamp")
+
     G = lambda pts, r=.02, d=.09: dense(round_poly([W.y(*q) if q[0] > 0 else q for q in pts], r), d, True)
-    cut(G([(-.05, .615), (.480, .615), (.505, .600), (.420, .520), (.368, .362), (-.05, .362)]), W.uv, nose_, "Front")
-    cut(G([(-.05, .785), (.482, .779), (.440, .605), (-.05, .605)], .025), W.uv, nose_, "Grille")
+    cut(G([(-.05, .791), (.535, .791), (.535, .70), (.640, .645), (.505, .600), (.420, .520), (.368, .362), (-.05, .362)], .035), W.uv, nose_, "Front")
+    cut(Lamp(W).outline(), W.uv, lambda c, n: (c[:, 0] > 3.30) & (c[:, 1] > .40) & (c[:, 2] < LIP_N(c[:, 1]) + .0005 + .030 * step(c[:, 1], .70, .80)), "Lamp")
+    cut(G([(-.05, .785), (.468, .781), (.431, .605), (-.05, .605)], .025), W.uv, nose_, "Grille")
     cut(G([(-.05, .560), (.416, .560), (.392, .505), (.350, .377), (-.05, .377)], .025), W.uv, nose_, "Grille")
     cut(G([(.500, .430), (.745, .418), (.800, .395), (.768, .369), (.515, .368)], .018), W.uv, nose_, "Slot")
     # ---- tail
@@ -474,7 +504,7 @@ def features(bm, lay):
     g(spline([(.176, EDGE(.176) - .005), (.196, .93), (.212, .83), (.250, .745), (.300, .672)], 9), xz, flank, 9)
     g([(.455, .282), (2.60, .282)], xz, flank, .14)
     g(np.array([(x, LEDGE(x) + .010) for x in np.linspace(-.770, -.352, 8)]), xz, flank, 9)
-    g(spline([(3.495, .735), (3.470, .700), (3.440, .655), (3.405, .618)], 7), xz, flank, 9)
+    g(spline([(3.496, .736), (3.470, .712), (3.440, .668), (3.394, .606)], 7), xz, flank, 9)
     g(spline([(2.47, .800), (2.9, .785), (3.25, .757), (3.45, .725), (3.575, .675)] + [(float(nose(np.array(v), np.array(.83))) - .052 - .025 * float(step(v, .4, .6)), v) for v in (.58, .46, .30, .15, 0)] + [(3.84, -.15)], 26)[:-1], xy, above, 9)
     g([(-.470, .690), (-.75, .680), (-1.10, .668)], xy, above)
     tr = [WT.y(.668, 1.064), WT.y(.668, 1.030), WT.y(.668, .90), WT.y(.655, .835), WT.y(.60, .800), WT.y(.50, .7845), WT.y(.35, .782), WT.y(.18, .781), (-.04, .781)]
@@ -491,10 +521,29 @@ def put(name, material, P, N, F):
     b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS"); b.to_mesh(me); b.free()
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(S.mat(material)); o = bpy.data.objects.new(name, me); S.COL.objects.link(o); return o
 
+def untwist(bm, lay):
+    """Slivers left by the cutting can face backward: turn their long edge, or leave them if that does not help."""
+    for _ in range(3):
+        bm.normal_update(); fs = list(bm.faces); N = slope(np.array([f.calc_center_median()[:] for f in fs]), field, .012); bad = [(f, Vector(n)) for f, n in zip(fs, N) if f.normal.dot(Vector(n)) < 0 and len(f.verts) == 3]
+        for f, n in bad:
+            if not f.is_valid: continue
+            for e in sorted(f.edges, key=lambda e: -e.calc_length()):
+                if len(e.link_faces) != 2: continue
+                g = next(k for k in e.link_faces if k != f)
+                if g[lay] != f[lay] or len(g.verts) != 3: continue
+                a, b = next(v for v in f.verts if v not in e.verts), next(v for v in g.verts if v not in e.verts); l = next(l for l in f.loops if l.edge == e); u, v = l.vert, l.link_loop_next.vert
+                if bm.edges.get((a, b)): continue
+                X = lambda p, q, r: (q.co - p.co).cross(r.co - p.co).dot(n)
+                if min(X(a, u, b), X(a, b, v)) < 0: continue
+                t = f[lay]; bmesh.ops.delete(bm, geom=[e], context="EDGES")
+                for q in ((a, u, b), (a, b, v)): h = bm.faces.new(q); h.smooth = True; h[lay] = t
+                break
+
 def build_body():
     global WN, WT
     bm, lay = shell(); V.SKIN["tree"] = BVHTree.FromBMesh(bm); WN, WT = Wrap(3.20, 1, .72), Wrap(-.35, -1, .93)
-    features(bm, lay); bm.verts.index_update(); bm.normal_update()
+    features(bm, lay); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0008); untwist(bm, lay); bm.verts.index_update(); bm.normal_update()
+
     co = np.array([v.co[:] for v in bm.verts]); nb = slope(co, field); ns = slope(co, field, .022); c = (nb * ns).sum(1)
     w = step(c, .93, .985)[:, None] * .8; nb = nb * (1 - w) + ns * w; nb /= np.linalg.norm(nb, axis=1)[:, None]    # soften only where there is no crease
     nl = slope(co, field, .04); w = step((nb * nl).sum(1), .95, .99)[:, None] * .85
@@ -515,7 +564,9 @@ def build_body():
     def at(v, t):
         d, way = PARTS[t][2], PARTS[t][4]; return co[v] + (np.array(way) * -d if way else nb[v] * d)
     for f in bm.faces:
-        t = TAGS[f[lay]]; P, N, F, ix = part(t); q = []
+        t = TAGS[f[lay]]
+        if t == "Lamp": continue                # an open hole: build_headlamp fills it
+        P, N, F, ix = part(t); q = []
         for v in f.verts:
             k = (v.index, t)
             if k not in ix: ix[k] = len(P); P.append(at(v.index, t)); N.append(ng[v.index] if t in ("Glass", "Gloss") and co[v.index][2] > .95 and co[v.index][0] > -.6 else nb[v.index])
@@ -525,7 +576,7 @@ def build_body():
     for e in bm.edges:                          # one wall wherever two depths meet
         if len(e.link_faces) != 2: continue
         l0 = e.link_loops[0]; a, b = TAGS[l0.face[lay]], TAGS[l0.link_loop_radial_next.face[lay]]
-        if a == b or (PARTS[a][2] == PARTS[b][2] and PARTS[a][4] == PARTS[b][4]): continue
+        if a == b or "Lamp" in (a, b) or (PARTS[a][2] == PARTS[b][2] and PARTS[a][4] == PARTS[b][4]): continue
         u, v = l0.vert.index, l0.link_loop_next.vert.index; hi, lo = (a, b) if PARTS[a][2] > PARTS[b][2] else (b, a)
         if hi == b: u, v = v, u                # u to v runs the way the high face winds
         m = PARTS[lo][3]; walls.setdefault((("Body" if m == "Paint" else {"Gap": "Panel_Gaps"}.get(lo, "Pillars_Black" if m == "Gloss" else "Lower_Valance" if lo in ("Valance", "Pipe") else "Cowl")), m), []).append((u, v, hi, lo))
@@ -620,20 +671,68 @@ def blob(name, material, size, loc, power=3.2, nu=16, nv=8, shape=None):
             k = (i + 1) % nu; f = [u[i % len(u)], u[k % len(u)], v[k % len(v)], v[i % len(v)]]; b.faces.new(list(dict.fromkeys(f)))
     bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); return S.add(name, material, b, 50)
 
+def sheet(name, material, K, rows, closed=False, floor=False, smooth=35):
+    """Skin through rows of (s, z, depth) inside the headlamp, facing out."""
+    b = bmesh.new(); R = [np.array(r, float) for r in rows]; V_ = [[b.verts.new(p) for p in K.pt(r[:, 0], r[:, 1], r[:, 2])[0]] for r in R]; n = len(V_[0])
+    for u, v in zip(V_, V_[1:]):
+        for i in range(n if closed else n - 1): b.faces.new((u[i], u[(i + 1) % n], v[(i + 1) % n], v[i]))
+    if floor:                                   # close the last ring with strips from side to side
+        v = V_[-1]
+        for i in range((n - 1) // 2): b.faces.new(list(dict.fromkeys((v[i], v[i + 1], v[n - 2 - i], v[n - 1 - i]))))
+    b.normal_update(); m = np.concatenate(R).mean(0); o = Vector(K.pt(m[0], m[1])[1][0])
+    if sum(f.normal.dot(o) * f.calc_area() for f in b.faces) < 0: bmesh.ops.reverse_faces(b, faces=b.faces[:])
+    return S.add(name, material, b, smooth)
+
+def build_headlamp(K):
+    """Smoked cover flush with the body over a deep black housing: ribbed bar projector, hooded lens in a swept bowl, light blade round the lower edge."""
+    d3 = lambda p, d: np.column_stack([p, np.broadcast_to(d, len(p))])
+    # cover, in its own thin black seam
+    e = K.outline(.0045); n = len(K.t); lo, up = e[:n], np.concatenate([e[n:][::-1][:], e[n - 1:n]]); rows = [lo * (1 - v) + up * v for v in (0, .25, .5, .75, 1)]; q = np.concatenate(rows); P, N = K.pt(q[:, 0], q[:, 1], -.0025); N = slope(P, field, .06) * (1, 1, .5); N /= np.linalg.norm(N, axis=1)[:, None]
+
+    F = [(i + n * k, i + 1 + n * k, i + 1 + n * (k + 1), i + n * (k + 1)) for k in range(4) for i in range(n - 1)]; F = [f if i % (n - 1) < n - 2 else f[:1] + f[1:2] + f[3:] for i, f in enumerate(F)]; a, b, c = (P[j] for j in F[0][:3])
+    if np.cross(b - a, c - a) @ N[0] < 0: F = [f[::-1] for f in F]
+    put("Headlight_Lens", "LampGlass", P, N, F)
+    sheet("Lamp_Housings", "Gloss", K, [d3(K.outline(-.0015), -.0015), d3(K.outline(.0060), -.0045), d3(K.outline(.0075), -.018), d3(K.outline(.012), -.068)], True, True)
+    v = np.linspace(-.04, 1.0, 5); q = K.at(0 * v, v); sheet("Lamp_Housings", "Gloss", K, [d3(q + (.001, 0), -.0012), d3(q - (.004, 0), -.004), d3(q - (.024, 0), -.045)])      # side wall down to the grille
+    j = len(K.outline()); i = np.array([*range(n - 8, -1, -1), *range(j - 1, j - n + 8, -1)])
+    a, b = K.outline(.024)[i], K.outline(.034)[i]; w = np.interp(a[:, 0], [K.at(.42, .5)[0], K.at(.60, .5)[0]], [1, .08])[:, None]; b = a + (b - a) * w; sheet("Headlight_Shroud", "LampTrim", K, [d3(a, -.026), d3(b, -.030), d3(b, -.060)])      # stepped inner frame round the projector
+    # projector: rounded slot in a stepped frame, upright ribs across its lens
+    H = .145; c = K.at(.235, .50); tilt = (K.at(.40, .5) - K.at(.08, .5)); tilt = tilt[1] / tilt[0]
+    def slot(a, b, r, m=4):
+        p = np.concatenate([[(sx * (a - r) + r * math.cos(w + o), sy * (b - r) + r * math.sin(w + o)) for w in np.linspace(0, math.pi / 2, m)] for sx, sy, o in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, math.pi * 1.5))]); return c + np.stack([p[:, 0] + .22 * p[:, 1], p[:, 1] + tilt * p[:, 0]], -1)
+    A, B = .098, .0225
+    sheet("Headlight_Bezels", "LampTrim", K, [d3(slot(A + .016, B + .016, .016), -.066), d3(slot(A + .013, B + .013, .015), -.030), d3(slot(A + .007, B + .007, .012), -.030), d3(slot(A + .006, B + .006, .012), -.036), d3(slot(A + .001, B + .001, .009), -.036), d3(slot(A, B, .009), -.046)], True)
+    g = np.linspace(-A, A, 33); sheet("Headlight_Projectors", "LampLens", K, [[(c[0] + u + .22 * v, c[1] + v + tilt * u, -.040 - .004 * (i % 2)) for i, u in enumerate(g)] for v in (-B, B)], smooth=10)
+    # bowl round the outer end, with a lens under a hood
+    m = K.at(.69, .47); o = K.outline(.026); o = o[o[:, 0] > K.at(.55, .5)[0]]; k = int(o[:, 0].argmax()); a, b = o[0], o[-1]
+    if a[1] > b[1]: a, b = b, a
+    o = np.concatenate([o, [(b + a) / 2 + (b - a) / 2 * math.cos(w) - (.040 * math.sin(w), 0) for w in np.linspace(0, math.pi, 8)[1:-1]]])       # rounded on the side facing the projector
+    sheet("Headlight_Reflector", "LampChrome", K, [d3(m + (o - m) * f, d) for f, d in ((1, -.026), (.84, -.047), (.62, -.060), (.40, -.066))], True)
+    r = .036; ring = lambda k, d: [(m[0] + r * k * math.cos(w), m[1] + r * k * math.sin(w), d) for w in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+    sheet("Headlight_Bezels", "LampTrim", K, [ring(1.22, -.066), ring(1.18, -.040), ring(1.02, -.040), ring(1.0, -.050)], True)
+    sheet("Headlight_Projectors", "LampLens", K, [ring(1.0, -.048), ring(.86, -.037), ring(.55, -.029), ring(.01, -.026)], True)
+    t = np.linspace(.46, .90, 11); u = K.at(t, 1) - (0, .022); f = -.014 * step(t, .56, .46); lid = np.minimum(m[1] + .017 + .020 * step(t, .68, .90) + .022 * step(t, .64, .50), u[:, 1] - .004)
+    sheet("Headlight_Shroud", "LampTrim", K, [d3(u, f - .024), np.column_stack([u[:, 0], lid, f - .026]), np.column_stack([u[:, 0], lid + .004, 0 * t - .058])])
+    # light blade: along the bottom and round the outer end
+    i = slice(2, n + 6); a, b = K.outline(.0135)[i], K.outline(.0215)[i]; b[-1] = a[-1] + (b[-1] - a[-1]) * .1
+
+    sheet("Headlight_DRL", "HeadLED", K, [d3(a, -.024), d3(a, -.014), d3(b, -.014), d3(b, -.030)])
+    # amber turn signal tucked inside the outer end
+    a, i = K.outline(.026), slice(n - 5, n + 4); b = a + (m - a) * .17; sheet("Headlight_Amber", "LightAmber", K, [d3(a[i], -.030), d3(a[i], -.022), d3(b[i], -.030), d3(b[i], -.044)])
+
+def glass_look():
+    """Smoked cover for the renders: see-through, with a hard reflection."""
+    m = S.mat("LampGlass"); t = m.node_tree; o = next(k for k in t.nodes if k.type == "OUTPUT_MATERIAL"); a, g, f, x = (t.nodes.new("ShaderNode" + k) for k in ("BsdfTransparent", "BsdfGlossy", "Fresnel", "MixShader"))
+    a.inputs[0].default_value = (.80, .82, .85, 1); g.inputs["Roughness"].default_value = .02; f.inputs[0].default_value = 1.55
+    for p, q in ((f.outputs[0], x.inputs[0]), (a.outputs[0], x.inputs[1]), (g.outputs[0], x.inputs[2]), (x.outputs[0], o.inputs["Surface"])): t.links.new(p, q)
+
 def build_lamps():
     made = set(S.COL.objects)
-    # ---- head lamps: brow light over two square projectors, plain reflector on the fender
-    W = WN; y, x = W.y, W.x; fl = -.016
-    V.line("Headlight_DRL", "HeadLED", W, [y(v, LIP_N(v) - .022) for v in np.linspace(.500, .80, 6)] + [x(3.600, DRL_Z[0]), x(3.535, DRL_Z[1])], .012, -.006, -.030, corner=.0)
-    for v, r in ((.575, .054), (.700, .045)):   # round projectors, facing straight ahead
-        z = float(BUMP_N(v) + LIP_N(v)) / 2 - .008; at = float(land([[float(nose(np.array(v), np.array(z))), v, z]], "x")[0, 0]); T = Matrix.Translation((at, v, z)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")
-        for name, m, prof in (("Headlight_Bezels", "LampTrim", [(r * .74, -.036), (r * .82, -.021), (r * .95, -.021), (r, -.070)]), ("Headlight_Projectors", "LampLens", [(.0005, -.020), (r * .42, -.023), (r * .76, -.037)])):
-            g = S.lathe(prof, 15); g.transform(T); S.add(name, m, g, 40)
+    W = WN; y, x = W.y, W.x; K = Lamp(W); RECESS[0] = 0.; build_headlamp(K); RECESS[0] = 1.
 
-    V.panel("Headlight_Trim", "LampTrim", W, [y(.775, BUMP_N(.775) + .034), x(3.555, .712), x(3.560, .728), y(.770, LIP_N(.770) - .040)], -.018, -.040, n=4)
     # ---- grille bars
     bar = lambda z, a, c, n, d: V.slab("Grille_Bars", "Gloss", W, [[(y(v, z)[0] if v else 0, z - .0045), (y(v, z)[0] if v else 0, z + .0045)] for v in np.linspace(a, c, n)], -.010, d)
-    for z in (.640, .675, .710, .745): bar(z, 0, .428 + (z - .605) * .24, 5, -.044)
+    for z in (.640, .675, .710, .745): bar(z, 0, .424 + (z - .605) * .21, 5, -.044)
     for z in (.414, .451, .488, .525): bar(z, 0, .350 + (z - .377) * .33, 5, -.044)
     bar(.397, .508, .785, 4, -.034)
     # ---- tail lamps: one thin line across the car that hooks back under each lamp
@@ -641,7 +740,9 @@ def build_lamps():
     V.line("Taillight_LED", "TailLED", W, [(0, 1.016)] + [y(v, LIP_T(v) - .030) for v in (.15, .30, .45, .58, .70, .80)] + [x(-.872, .950), x(-.822, .900), x(-.818, .874)] + [y(v, BUMP_T(v) + .040) for v in (.80, .72, .655)], .017, -.001, fl, corner=.022)
     V.panel("Taillight_Lens", "TailLens", W, [y(.695, BUMP_T(.695) + .062), x(-.860, .902), x(-.885, .938), y(.695, LIP_T(.695) - .052)], -.004, fl, n=6)
     V.panel("Reverse_Light", "LampClear", W, [y(.560, .926), y(.648, .908), y(.648, LIP_T(.65) - .058), y(.520, LIP_T(.52) - .058)], -.004, fl, n=4)
-    for o in [o for o in S.COL.objects if o not in made]: twin(o)
+    for o in [o for o in S.COL.objects if o not in made and o.name != "Headlight_Lens"]: twin(o)
+    glass_look()
+
 
 def build_details():
     for x, z in HANDLES:                        # pull bar over a dark cup
@@ -683,8 +784,8 @@ def build_all():
     for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
     S.COL = c
     S.MATS.update({"Paint": ((.88, .88, .88), 0, .20), "Glass": ((.022, .027, .032), 0, .06), "Gloss": ((.009, .009, .010), 0, .22), "Reflector": ((.55, .012, .012), 0, .18),
-                   "LampTrim": ((.10, .10, .105), .5, .34), "LampLens": ((.30, .32, .34), .3, .08), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
-                   "PlateWhite": ((.72, .74, .78), 0, .35), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .25, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
+                   "LampTrim": ((.16, .16, .17), .7, .28), "LampLens": ((.62, .65, .68), .2, .10), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
+                   "PlateWhite": ((.72, .74, .78), 0, .35), "LampGlass": ((.05, .05, .055), 0, .03), "LampChrome": ((.60, .61, .63), 1, .20), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .55, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
     build_body(); build_lamps(); build_details(); join_parts(); build_wheels()
     S.rbox("Underbody", "Trim", (4.2, 1.3, .05), (1.55, 0, .25), bevel=0)
     return V.report()
@@ -728,7 +829,7 @@ def studio(dark=False):
         b.inputs["Roughness"].default_value = .05
     return cam
 
-VIEWS = {"cu_c": ((6.0, 2.6, 1.15), (3.60, .62, .66), 110, (1200, 800)), "cu_q": ((-2.9, 3.6, 1.9), (-.40, .72, 1.04), 100, (1200, 800)), "side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),
+VIEWS = {"lamp34": ((9.1, 3.45, 1.55), (3.70, .66, .705), 250, (1000, 560)),     "inner": ((7.2, 1.5, 1.0), (3.82, .47, .66), 420, (1000, 560)), "lip": ((6.4, 1.6, 1.5), (3.70, .70, .80), 260, (1000, 560)), "lamp_front": ((9.7, .70, .95), (3.7, .70, .705), 260, (1000, 560)), "lamp_side": ((3.60, 7.0, 1.0), (3.60, .9, .70), 260, (1000, 560)), "cu_c": ((6.0, 2.6, 1.15), (3.60, .62, .66), 110, (1200, 800)), "cu_q": ((-2.9, 3.6, 1.9), (-.40, .72, 1.04), 100, (1200, 800)), "side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),
          "front34": ((9.0, 4.6, 1.75), (1.75, 0, .66), 60, (1200, 660)), "rear34": ((-5.6, 5.2, 1.85), (1.0, 0, .66), 47, (1200, 660)),
          "high": ((7.6, 7.6, 5.2), (1.5, 0, .6), 62, (1200, 720)), "top": ((1.45, 0, 24), (1.451, 0, 0), 150, (1200, 560)), "cu_tail": ((-3.9, 2.4, 1.35), (-.85, .35, .75), 62, (1200, 800)), "cu_nose": ((6.9, 2.6, 1.25), (3.4, .42, .60), 62, (1200, 800)), "cu_door": ((3.6, 5.0, 1.5), (1.9, .8, .8), 80, (1200, 700)),
          "low_side": ((1.5, 9.5, 1.15), (1.5, 0, .72), 58, (1200, 560))}
