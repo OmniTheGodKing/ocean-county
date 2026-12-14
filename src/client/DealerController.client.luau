@@ -387,11 +387,14 @@ local function renderDetails(v: any)
 
 	local nameLabel = UI.label(detail, v.name, 18, UI.TEXT)
 	nameLabel.Font = Enum.Font.GothamBold
+	if typeof(v.role) == "string" then
+		UI.label(detail, v.role, 14)
+	end
 	local state = UI.label(detail, "", 14)
 	state.RichText = true
 	state.Text = if v.owned then (if v.price > 0 then "You own this." else "Free to use.") else `Price <font color="{GOLD}">{UI.money(v.price)}</font>`
 
-	UI.label(detail, "Package", 15, UI.TEXT)
+	UI.label(detail, if v.lightbar then "Livery" else "Package", 15, UI.TEXT)
 	local picked: any = nil
 	for _, p in v.packages do
 		if p.id == draft.package then
@@ -449,7 +452,7 @@ local function renderDetails(v: any)
 		end
 	else
 		local ready = v.owned and packageOwned and data.atPad
-		local spawnButton = UI.button(detail, "Spawn Vehicle", function()
+		local spawnButton = UI.button(detail, if data.usesDesk then "Take it out" else "Spawn Vehicle", function()
 			if ready then
 				act("spawn", v.id, draft.package, draft.lights)
 				if messageOk then
@@ -461,7 +464,7 @@ local function renderDetails(v: any)
 			spawnButton.TextColor3 = UI.MUTED
 		end
 		if not data.atPad then
-			UI.label(detail, "Spawning needs one of your vehicle pads. You can still browse and set up anywhere.", 13)
+			UI.label(detail, if data.usesDesk then "Talk to the fleet officer at your station to take one out. You can still browse and set up anywhere." else "Spawning needs one of your vehicle pads. You can still browse and set up anywhere.", 13)
 		elseif not packageOwned then
 			UI.label(detail, "Buy that package first.", 13)
 		end
@@ -480,6 +483,7 @@ function render()
 	if not data then
 		return
 	end
+	title.Text = if data.usesDesk then "Fleet Vehicles" else "Vehicle Dealer"
 	cashLabel.Text = UI.money(data.cash)
 	for _, name in TABS do
 		tabButtons[name].BackgroundColor3 = if name == tab then UI.ACCENT else UI.DARK

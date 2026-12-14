@@ -677,6 +677,67 @@ local function padAllows(pad: BasePart, player: Player, teamId: string): boolean
 	return false
 end
 
+-- Fleet desks (FleetService): agency vehicles are handed out by the officer at the team's own station.
+local DESK_RANGE = 22 -- how close to the officer you must be
+local DESK_PADS = 200 -- a desk uses its team's pads within this distance
+
+local function isAgency(config: Vehicles.VehicleConfig): boolean
+	return not Vehicles.allowed(config, "Civilian")
+end
+
+local function teamHasDesk(teamId: string): boolean
+	for _, desk in CollectionService:GetTagged("FleetDesk") do
+		if desk:GetAttribute("Team") == teamId then
+			return true
+		end
+	end
+	return false
+end
+
+local function deskNear(position: Vector3, teamId: string): BasePart?
+	return nearestTagged("FleetDesk", position, DESK_RANGE, function(desk)
+		return desk:GetAttribute("Team") == teamId
+	end)
+end
+
+-- The team's pads around a point, closest first
+local function teamPads(teamId: string, from: Vector3): { BasePart }
+	local pads: { BasePart } = {}
+	for _, pad in CollectionService:GetTagged("VehicleSpawn") do
+		local teams = pad:GetAttribute("Teams")
+		if pad:IsA("BasePart") and pad:IsDescendantOf(workspace) and typeof(teams) == "string" and (pad.Position - from).Magnitude <= DESK_PADS then
+			for id in string.gmatch(teams, "[^,%s]+") do
+				if id == teamId then
+					table.insert(pads, pad)
+					break
+				end
+			end
+		end
+	end
+	table.sort(pads, function(a, b)
+		return (a.Position - from).Magnitude < (b.Position - from).Magnitude
+	end)
+	return pads
+end
+
+-- Puts the player who just got this car behind the wheel
+local function seatDriver(player: Player, model: Model)
+	task.delay(0.25, function()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = model:FindFirstChild("DriverSeat", true)
+		if not humanoid or humanoid.Health <= 0 or not model.Parent or owned[player] ~= model or not seat or not seat:IsA("VehicleSeat") or seat.Occupant then
+			return
+		end
+		if player:GetAttribute("Cuffed") or CustodyState.isJailed(player) then
+			return
+		end
+		humanoid.Sit = false
+		task.wait()
+		seat:Sit(humanoid)
+	end)
+end
+
 -- True if another car (not `except`) is sitting on the pad
 local function padBlocked(pad: BasePart, except: Model?): boolean
 	local params = OverlapParams.new()
@@ -727,7 +788,21 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 	end
 	local atRepair = existing ~= nil and existing.towedTo == "repair"
 	local found: BasePart?
-	if atRepair then
+	local fromDesk = isAgency(config) and teamHasDesk(teamId)
+	if fromDesk then
+		local desk = deskNear(root.Position, teamId)
+		if not desk then
+			notify:FireClient(player, "Talk to the fleet officer at your station to get a vehicle.")
+			return false
+		end
+		for _, candidate in teamPads(teamId, desk.Position) do
+			found = found or candidate
+			if not padBlocked(candidate, owned[player]) then
+				found = candidate
+				break
+			end
+		end
+	elseif atRepair then
 		-- Towed to Greenville Auto Repair: it waits there, free to take back
 		found = nearestTagged("RepairBay", root.Position, 80)
 	else
@@ -746,7 +821,7 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 
 	-- Don't spawn on top of another car
 	if padBlocked(pad, owned[player]) then
-		notify:FireClient(player, "The pad is blocked. Move the car that's on it.")
+		notify:FireClient(player, if fromDesk then "Every pickup spot outside is taken. Move the car that's on it." else "The pad is blocked. Move the car that's on it.")
 		return false
 	end
 
@@ -792,7 +867,12 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 		model:SetAttribute("Health", saved.health)
 	end
 	applyMods(player, model)
-	notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
+	if fromDesk then
+		seatDriver(player, model)
+		notify:FireClient(player, `{config.name} is yours. Plate {model:GetAttribute("Plate")}.`)
+	else
+		notify:FireClient(player, `{config.name} ready. Plate {model:GetAttribute("Plate")}. Press F at a door.`)
+	end
 	return true
 end
 
@@ -1124,12 +1204,48 @@ function VehicleService.trySpawn(player: Player, vehicleId: string): boolean
 	return spawnVehicle(player, vehicleId)
 end
 
--- True if the player is close enough to a vehicle pad their team (or home) may use
+-- The player's team, and whether they are standing at this desk (or any of their team's desks)
+function VehicleService.deskTeam(player: Player): string?
+	return teamIdOf(player)
+end
+
+function VehicleService.atFleetDesk(player: Player, desk: BasePart): boolean
+	local root = rootOf(player)
+	return root ~= nil and desk:GetAttribute("Team") == teamIdOf(player) and (root.Position - desk.Position).Magnitude <= DESK_RANGE
+end
+
+function VehicleService.usesDesk(player: Player): boolean
+	local teamId = teamIdOf(player)
+	return teamId ~= nil and teamId ~= "Civilian" and teamHasDesk(teamId)
+end
+
+function VehicleService.teamPadNear(teamId: string, from: Vector3): boolean
+	return #teamPads(teamId, from) > 0
+end
+
+-- True if this pad belongs to a team that gets its vehicles from a fleet officer
+function VehicleService.padHasDesk(pad: Instance): boolean
+	local teams = pad:GetAttribute("Teams")
+	if typeof(teams) ~= "string" then
+		return false
+	end
+	for id in string.gmatch(teams, "[^,%s]+") do
+		if id ~= "Civilian" and teamHasDesk(id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- True if the player is where their team gets vehicles: the fleet officer, or a pad their team (or home) may use
 function VehicleService.nearPad(player: Player): boolean
 	local teamId = teamIdOf(player)
 	local root = rootOf(player)
 	if not teamId or not root then
 		return false
+	end
+	if VehicleService.usesDesk(player) then
+		return deskNear(root.Position, teamId) ~= nil
 	end
 	return nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
 		return padAllows(candidate, player, teamId)

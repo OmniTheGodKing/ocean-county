@@ -172,6 +172,16 @@ local function defsFor(config: Vehicles.VehicleConfig): { Def }
 	return out
 end
 
+-- What each agency calls its liveries in the menus. Ids stay the same (saves use them).
+local LIVERY_NAMES: { [string]: { [string]: string } } = {
+	GPD = { regular = "City Navy", unmarked = "Plain White", ghost = "White Ghost", supervisor = "Watch Supervisor", k9 = "K-9 Unit", traffic = "Traffic Unit", slicktop = "City Slicktop" },
+	OCSO = { regular = "County Black and White", unmarked = "Plain White", ghost = "White Ghost", supervisor = "Shift Sergeant", k9 = "K-9 Deputy", traffic = "Traffic Deputy", slicktop = "County Slicktop" },
+	CSHP = { regular = "Trooper Black and Silver", unmarked = "Plain Black", ghost = "Black Ghost", supervisor = "Troop Supervisor", k9 = "K-9 Trooper", traffic = "Highway Traffic", slicktop = "Trooper Slicktop" },
+	SBI = { regular = "Field Grey", ghost = "Grey Ghost", slicktop = "Grey Slicktop" },
+	OCFD = { regular = "Engine Red", command = "Fire Chief", reserve = "Reserve Engine" },
+	OCEMS = { regular = "Ocean Blue", command = "EMS Supervisor", reserve = "Reserve Ambulance" },
+}
+
 local function defById(config: Vehicles.VehicleConfig, id: string): Def?
 	for _, d in defsFor(config) do
 		if d.id == id then
@@ -191,8 +201,9 @@ end
 
 function Packages.list(config: Vehicles.VehicleConfig): { Package }
 	local out: { Package } = {}
+	local names = if config.lightbar then LIVERY_NAMES[config.teams[1]] else nil
 	for _, d in defsFor(config) do
-		table.insert(out, { id = d.id, name = d.name, price = d.price, blurb = d.blurb })
+		table.insert(out, { id = d.id, name = names and names[d.id] or d.name, price = d.price, blurb = d.blurb })
 	end
 	return out
 end
@@ -261,6 +272,85 @@ function Packages.effective(config: Vehicles.VehicleConfig, look: Look): Vehicle
 	eff.livery = look.livery
 	eff.decal = if look.decalText then { text = look.decalText, color = look.decalColor } else nil
 	return eff
+end
+
+-- The county mark: a sun over ocean waves in a round seal. Goes on county vehicles (never GPD, it is a city agency).
+function Packages.countySeal(parent: Instance, blue: Color3): CanvasGroup
+	local function shape(to: Instance, x: number, y: number, w: number, h: number, color: Color3, round: boolean, z: number)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(w, h)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+		f.Parent = to
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = f
+		end
+	end
+	-- A round CanvasGroup clips what is inside it
+	local function disc(to: Instance, scale: number, color: Color3): CanvasGroup
+		local g = Instance.new("CanvasGroup")
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.fromScale(0.5, 0.5)
+		g.Size = UDim2.fromScale(scale, scale)
+		g.BackgroundColor3 = color
+		g.BorderSizePixel = 0
+		g.Parent = to
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = g
+		return g
+	end
+	local seal = disc(parent, 1, blue)
+	seal.Name = "CountySeal"
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = seal
+	shape(seal, 0.5, 0.5, 0.9, 0.9, Color3.new(1, 1, 1), true, 1)
+	local sky = disc(seal, 0.82, Color3.fromRGB(196, 226, 240))
+	sky.ZIndex = 2
+	shape(sky, 0.5, 0.42, 0.42, 0.42, Color3.fromRGB(244, 190, 66), true, 1)
+	-- Two swells across the whole disc, round crests with the sea filled in under them
+	for row, color in { blue:Lerp(Color3.new(1, 1, 1), 0.4), blue } do
+		local y = 0.4 + row * 0.17
+		for i = 0, 4 do
+			shape(sky, i * 0.26 - (row - 1) * 0.13, y, 0.3, 0.2, color, true, 1 + row)
+		end
+		shape(sky, 0.5, y + 0.5, 1.2, 1, color, false, 1 + row)
+	end
+	return seal
+end
+
+-- County branding panel: the seal with lines of text beside it
+function Packages.fillCountyMark(gui: SurfaceGui, lines: { string }, color: Color3, share: number)
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 1)
+	row.Parent = gui
+	local seal = Packages.countySeal(row, color)
+	seal.AnchorPoint = Vector2.zero
+	seal.Position = UDim2.new()
+	seal.Size = UDim2.fromScale(1, 1)
+	local left = share + 0.02
+	local y = 0
+	for i, text in lines do
+		local h = if #lines == 1 then 0.8 elseif i == 1 then 0.58 else 0.34
+		local label = Instance.new("TextLabel")
+		label.Name = "DecalText" .. i
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.TextScaled = true
+		label.Font = if i == 1 then Enum.Font.GothamBlack else Enum.Font.GothamBold
+		label.TextColor3 = color
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Position = UDim2.fromScale(left, if #lines == 1 then 0.1 else y)
+		label.Size = UDim2.fromScale(1 - left, h)
+		label.Parent = row
+		y += h + 0.06
+	end
 end
 
 -- Door text with an optional shield. Used by the code-built cars and by VehicleDressing's mesh decals.

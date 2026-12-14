@@ -54,10 +54,14 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 	DecalHood = Enum.NormalId.Top,
 }
 
+-- at = center (height above the ground), size = width and height on the body
+export type CountyMark = { face: Enum.NormalId, at: Vector3, size: Vector2, lines: { string } }
+
 -- Per-model looks and fit that don't belong in the generated VehicleModels.luau. Heights are above the ground.
 export type Style = {
 	glassColor: Color3?, -- near-black glass for models with a simple interior
 	glassTransparency: number?,
+	county: { CountyMark }?, -- county branding panels
 	dash: Vector2?, -- trucks: height above the ground and z of the dash lights (cars get a computed spot)
 	lampClear: boolean?, -- clear lamp covers (trucks); cars keep the smoked ones
 	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
@@ -102,6 +106,11 @@ local STYLES: { [string]: Style } = {
 		grillePlain = true,
 		lampClear = true,
 		rearTrack = 2.721 * K,
+		county = {
+			{ face = Enum.NormalId.Right, at = Vector3.new(3.6, 6.3, 6.05) * K, size = Vector2.new(4.7, 1.05) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
+			{ face = Enum.NormalId.Left, at = Vector3.new(-3.6, 6.3, 6.05) * K, size = Vector2.new(4.7, 1.05) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
+			{ face = Enum.NormalId.Back, at = Vector3.new(0, 2.95, 11.24) * K, size = Vector2.new(2.9, 0.62) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
+		},
 		dash = Vector2.new(4.15, -5) * K,
 		seatY = 2.5 * K,
 		plateY = 1.61 * K,
@@ -571,6 +580,28 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		panel:Destroy()
 	end
 	clone:Destroy()
+
+	-- County branding, in the livery color
+	local marks: { CountyMark } = style.county or {}
+	for _, mark in marks do
+		local part = Instance.new("Part")
+		part.Name = "CountyMark"
+		part.Size = if mark.face == Enum.NormalId.Back then Vector3.new(mark.size.X, mark.size.Y, 0.05) else Vector3.new(0.05, mark.size.Y, mark.size.X)
+		part.CFrame = at * CFrame.new(mark.at + Vector3.new(0, groundY, 0))
+		part.Transparency = 1
+		part.CanCollide = false
+		part.CanTouch = false
+		part.Massless = true
+		part.Parent = model
+		weld(chassis, part)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "DecalGui"
+		gui.Face = mark.face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 80
+		gui.Parent = part
+		VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X)
+	end
 
 	-- Invisible collision proxy in the lower body (the old "Body" part, so ramming and tow code still work)
 	local bodyHeight = meta.height * 0.45

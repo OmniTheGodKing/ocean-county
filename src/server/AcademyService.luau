@@ -34,7 +34,7 @@ local common: { Question } = {
 	{ text = "The radio preset '10-8' means...", choices = { "Unavailable", "On scene", "Available for calls", "Need backup" }, answer = 3 },
 	{ text = "Which channel do all agencies share?", choices = { "GPD Dispatch", "Fire Ops", "Countywide", "SBI" }, answer = 3 },
 	{ text = "When you arrive at a call you should mark yourself...", choices = { "Transporting", "On scene", "Unavailable", "Nothing" }, answer = 2 },
-	{ text = "Emergency vehicles spawn at...", choices = { "Any road", "Your agency's vehicle pads", "The dealership", "The beach" }, answer = 2 },
+	{ text = "Where do you get an emergency vehicle?", choices = { "Any road", "The fleet officer at your station", "The dealership", "The beach" }, answer = 2 },
 }
 
 local law: { Question } = {

@@ -534,6 +534,18 @@ local function nearPad(): boolean
 	if not root or not root:IsA("BasePart") or not teamId then
 		return false
 	end
+	local deskExists = false
+	for _, desk in CollectionService:GetTagged("FleetDesk") do
+		if desk:IsA("BasePart") and desk:GetAttribute("Team") == teamId then
+			deskExists = true
+			if (desk.Position - root.Position).Magnitude < 22 then
+				return true
+			end
+		end
+	end
+	if deskExists then
+		return false -- agency vehicles come from the fleet officer only
+	end
 	for _, pad in CollectionService:GetTagged("VehicleSpawn") do
 		if pad:IsA("BasePart") and (pad.Position - root.Position).Magnitude < Vehicles.SPAWN_RANGE then
 			if pad:GetAttribute("Owner") == player.UserId then
@@ -577,7 +589,7 @@ local function openSpawnMenu()
 	UI.clear(spawnList)
 	local atPad = nearPad()
 	if not atPad then
-		UI.label(spawnList, "Go to one of your team's yellow vehicle pads to spawn.", 14)
+		UI.label(spawnList, if teamId == "Civilian" then "Go to one of your team's yellow vehicle pads to spawn." else "Talk to the fleet officer at your station to get a vehicle.", 14)
 	end
 	for _, config in Vehicles.list do
 		if not Vehicles.allowed(config, teamId) or (config.job and player:GetAttribute("Job") ~= config.job) then

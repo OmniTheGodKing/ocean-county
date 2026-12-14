@@ -6,7 +6,8 @@
 --   ("setup", vehicleId, packageId, lights)    -> { ok, message }   saves profile.vehicleSetup
 --   ("spawn", vehicleId, packageId?, lights?)  -> { ok, message }   saves the setup if sent, then the normal spawn rules
 -- The client never sends prices, ownership or positions. Packages only change looks (Shared/VehiclePackages).
--- Also puts the two 0.8 second hold prompts on agency vehicle pads: Spawn Vehicle and Select Weapons.
+-- Also puts the 0.8 second hold prompts on agency vehicle pads: Select Weapons, and Spawn Vehicle where the
+-- station has no fleet officer (FleetService).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,6 +142,7 @@ local function listFor(player: Player): { [string]: any }
 		table.insert(vehicles, {
 			id = config.id,
 			name = config.name,
+			role = config.role,
 			price = config.price,
 			owned = ownsVehicle(player, config),
 			lightbar = config.lightbar,
@@ -153,6 +155,7 @@ local function listFor(player: Player): { [string]: any }
 		ok = true,
 		cash = DataService.cash(player),
 		atPad = VehicleService.nearPad(player),
+		usesDesk = VehicleService.usesDesk(player),
 		atDealer = nearDealer(player),
 		last = lastVehicle(player),
 		vehicles = vehicles,
@@ -276,17 +279,20 @@ local function addPrompts(pad: BasePart)
 		return p
 	end
 
-	prompt("Spawn Vehicle", Enum.KeyCode.E, 0).Triggered:Connect(function(player)
-		if not RateLimit.allow(player, "DealerPrompt", 2, 2) or not closeEnough(pad, player) or not VehicleService.padUsable(pad, player) then
-			return
-		end
-		local vehicleId = lastVehicle(player)
-		if vehicleId then
-			VehicleService.trySpawn(player, vehicleId)
-		else
-			openMenu:FireClient(player, "Dealer", "Spawn") -- nothing saved yet: pick a vehicle first
-		end
-	end)
+	-- Teams with a fleet officer get vehicles from them, not from the pad
+	if not VehicleService.padHasDesk(pad) then
+		prompt("Spawn Vehicle", Enum.KeyCode.E, 0).Triggered:Connect(function(player)
+			if not RateLimit.allow(player, "DealerPrompt", 2, 2) or not closeEnough(pad, player) or not VehicleService.padUsable(pad, player) then
+				return
+			end
+			local vehicleId = lastVehicle(player)
+			if vehicleId then
+				VehicleService.trySpawn(player, vehicleId)
+			else
+				openMenu:FireClient(player, "Dealer", "Spawn") -- nothing saved yet: pick a vehicle first
+			end
+		end)
+	end
 
 	prompt("Select Weapons", Enum.KeyCode.Q, 70).Triggered:Connect(function(player)
 		if not RateLimit.allow(player, "DealerPrompt", 2, 2) or not closeEnough(pad, player) or not VehicleService.padUsable(pad, player) then
