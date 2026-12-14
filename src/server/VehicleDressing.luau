@@ -23,6 +23,8 @@ export type Dressed = {
 	tireRot: CFrame, -- their rotation relative to the aligned vehicle frame
 	rimRot: CFrame,
 	hubRot: CFrame,
+	rear: { { part: MeshPart, name: string, rot: CFrame } }, -- WheelRear, WheelRimRear, WheelHubRear: one finished dual assembly per side (trucks)
+	rearTrack: number?,
 }
 -- Where the lights go, in chassis space (relative to the `at` CFrame the car was built at)
 export type Rig = {
@@ -63,6 +65,7 @@ export type Style = {
 	plateY: number?, -- plate center height and size, to sit in the model's plate recess
 	plateSize: Vector2?,
 	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
+	rearTrack: number?, -- x of the middle of a dual rear pair, when it differs from the front wheels
 	seatY: number?, -- seat height above the ground, for cars too low for the default
 	fixed: { [string]: Color3 }?, -- colors for this model's Fixed_<Name> meshes
 }
@@ -362,6 +365,18 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	local tire = findMesh(clone, "Wheel")
 	local rim = findMesh(clone, "WheelRim")
 	local hub = findMesh(clone, "WheelHub")
+	local rearWheels: { { part: MeshPart, name: string, rot: CFrame } } = {}
+	local rearNames: { [string]: string } = { WheelRear = "WheelVisual", WheelRimRear = "RimVisual", WheelHubRear = "HubVisual" }
+	for source, visualName in rearNames do
+		local part = findMesh(clone, source)
+		if part then
+			local isTire = source == "WheelRear"
+			local color = if isTire then Color3.fromRGB(25, 25, 27) elseif source == "WheelHubRear" then CHROME else style.rimColor or Color3.fromRGB(170, 170, 175)
+			setLook(part, color, if isTire then PLASTIC elseif source == "WheelHubRear" then METAL else style.rimMaterial or METAL)
+			table.insert(rearWheels, { part = part, name = visualName, rot = target:ToObjectSpace(part.CFrame).Rotation })
+			part.Parent = nil
+		end
+	end
 	local tireRot = CFrame.identity
 	local rimRot = CFrame.identity
 	local hubRot = CFrame.identity
@@ -421,6 +436,9 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			part.CastShadow = false
 		elseif name == "Trim" then
 			setLook(part, Color3.fromRGB(22, 22, 24), PLASTIC)
+		elseif name == "Plate" then -- diamond plate
+			setLook(part, Color3.fromRGB(168, 171, 176), Enum.Material.DiamondPlate)
+			part.Name = "TreadPlate" -- "Plate" is the license plate
 		elseif name == "Chrome" or name == "Silver" then
 			setLook(part, if name == "Chrome" then Color3.fromRGB(190, 190, 195) else Color3.fromRGB(176, 179, 186), METAL)
 		elseif name == "SilverDark" then
@@ -556,7 +574,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		frontZ = meta.frontZ,
 	}, config)
 
-	return { groundY = groundY, tire = tire, rim = rim, hub = hub, tireRot = tireRot, rimRot = rimRot, hubRot = hubRot }
+	return { groundY = groundY, tire = tire, rim = rim, hub = hub, tireRot = tireRot, rimRot = rimRot, hubRot = hubRot, rear = rearWheels, rearTrack = style.rearTrack }
 end
 
 -- Visual tires and rims on the physics wheels (they spin with them); the physics wheels turn invisible.
@@ -580,6 +598,14 @@ function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMet
 	end
 
 	for _, w in wheels do
+		if w.rear and #dressed.rear > 0 then
+			local x = if dressed.rearTrack then w.side * dressed.rearTrack else w.position.X
+			for _, piece in dressed.rear do
+				visual(piece.part, piece.name, piece.rot, Vector3.new(x, w.position.Y, w.position.Z), w.side, w.part)
+			end
+			w.part.Transparency = 1
+			continue
+		end
 		local positions = { w.position }
 		if meta.dualRear and w.rear then
 			table.insert(positions, w.position - Vector3.new(w.side * (meta.wheelWidth + 0.05 * K), 0, 0))
@@ -601,6 +627,9 @@ function Dressing.addWheelVisuals(model: Model, dressed: Dressed, meta: ModelMet
 	end
 	if hub then
 		hub:Destroy()
+	end
+	for _, piece in dressed.rear do
+		piece.part:Destroy()
 	end
 end
 
