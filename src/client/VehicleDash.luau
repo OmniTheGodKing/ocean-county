@@ -327,11 +327,12 @@ function VehicleDash.new(parent: Instance, onAction: (id: string, down: boolean)
 			grid.Position = UDim2.new(1, -(16 + size + 8), 1, -130)
 			grid.Size = UDim2.fromOffset(4 * 52, 0)
 		else
-			root.Position = UDim2.new(1, -20, 1, -20)
-			hint2.Position = UDim2.new(1, -20, 1, -(20 + size + extra + 4))
-			hint1.Position = UDim2.new(1, -20, 1, -(20 + size + extra + 22))
+			-- Above the button bar. The key hints go beside the dial: there's no room over it on a short screen.
+			root.Position = UDim2.new(1, -20, 1, -60)
+			hint2.Position = UDim2.new(1, -(20 + size + 10), 1, -(60 + extra + 36))
+			hint1.Position = UDim2.new(1, -(20 + size + 10), 1, -(60 + extra + 54))
 			if desktopExit then
-				desktopExit.Position = UDim2.new(1, -(20 + size + 10), 1, -(20 + extra))
+				desktopExit.Position = UDim2.new(1, -(20 + size + 10), 1, -(60 + extra))
 			end
 		end
 		root.Size = UDim2.fromOffset(size, size + extra)

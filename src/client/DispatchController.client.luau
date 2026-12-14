@@ -318,7 +318,7 @@ local function applyBarMode()
 		barLayout.Parent = bar
 		bar.BackgroundTransparency = 1
 		bar.ScrollingDirection = Enum.ScrollingDirection.X
-		bar.AutomaticCanvasSize = Enum.AutomaticSize.X
+		bar.AutomaticCanvasSize = Enum.AutomaticSize.None -- no scrolling: the buttons shrink to fit
 		bar.ScrollBarThickness = 0
 		bar.Visible = true
 		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -345,6 +345,10 @@ local function hookBarChild(child: Instance)
 	if child:IsA("TextButton") and not hookedButtons[child] then
 		hookedButtons[child] = true
 		child.TextWrapped = true
+		-- On the desktop row, buttons get narrower (two lines of text) rather than run off the screen
+		local flex = Instance.new("UIFlexItem")
+		flex.FlexMode = Enum.UIFlexMode.Shrink
+		flex.Parent = child
 		child.Activated:Connect(function()
 			if UI.isCompact() and menuOpen then
 				setMenuOpen(false)
