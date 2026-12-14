@@ -1,0 +1,34 @@
+OCEAN COUNTY: BERKELEY COUNTY FEATURE SET
+Kendrick's spec, 2026-12-13, word for word. Later correction from Kendrick: SWAT, SERT and ERT are special outfits within their team, not separate teams.
+
+New feature specs based on watching Berkeley County gameplay directly (Dec 13). Build these systems for Ocean County. Follow CLAUDE.md and the Addendum throughout, with one explicit reversal noted below (arrest cash). Other standing rules: no overhead WANTED markers or replicated suspect state, player freedom on manual controls, every job works solo.
+
+1. JOBS / TEAM SELECT MENU
+Single menu, "Choose a team to play as." Left column lists every job (agency and civilian) with a live slot count ("Greenville Police Department 2/5 players" etc). Right column shows the selected job: name, slot count, one-line description, and for emergency-service jobs a 4-digit callsign field (pre-filled with a suggested number, editable). "Choose This Job" button confirms both the job and callsign together. Callsign uniqueness is server-wide: no two players on the whole server can hold the same 4-digit number, regardless of agency. Some jobs show a locked "Requirements not met" state until unlocked.
+
+Progression: gate SWAT, SERT, ERT and SBI behind a server-tracked arrest count (and/or duty hours/training), per officer. A valid, completed arrest (cuffed suspect teleported to jail) pays the arresting officer cash and counts toward unlocking those teams. This reverses the "no cash for arrests" line in the current Addendum, update docs/Addendum v1.txt to reflect it and log the change with reasoning in docs/DESIGN_DECISIONS.md before building this. Never surface a WANTED tag over a suspect's head or replicate suspicion/warrant state to clients, the arrest-cash/progression counter is tracked server-side only. Agencies: CSHP, OCSO, GPD, SBI, Fire, EMS. Civilian jobs: trucker, bus driver, taxi driver, mechanic, construction worker, farmer, logger, store stocker, tow truck driver, plus plain Civilian (free roam).
+
+2. MOBILE DATA TERMINAL (MDT)
+Tabs: Queries, Map, Bolos, Active Units. Queries tab splits into two panes:
+- Records (left): search box (name, username, plate or callsign), results list, selected-result detail pane. Lookups only return what the officer could legitimately know, no hidden suspicion/wanted state leaking through.
+- Dispatch (right): Active 911 Calls list (call type, unit count "0/6 Units", age counting up live, e.g. "Vault Alarm 1/6 Units 36s ago"). Click a call to attach/self-assign, it drops a marker on the minimap and flips the button to a red Detach. Call Details pane once attached shows: Initiator (e.g. "Alarm Company"), Title, Information (flavor text), Approximate Location (explicitly labeled as approximate, not exact). Units on Call list shows every officer attached (callsign + username). Request Units row: Law Enforcement / Fire Department / Medical Service / Public Works buttons.
+
+3. CRIME-TO-CALL PIPELINE
+Crime triggers (store alarm, vault alarm, structure fire, room breach) fire instantly, no delay. On trigger: (a) a toast notification appears, e.g. "NEW 911 CALL at [location] ([address]): '[call type].' Check your MDT for information!" and (b) the same event adds the entry to the MDT's Active 911 Calls list. Also support system-generated non-crime radio announcements for things like "Requesting Public Works units for a traffic light outage on [street] in [county]," separate from the 911 call system.
+
+4. RADIO / PROXIMITY VOICE
+Single toggle key (bind to N, matching Berkeley County) switches voice between radio broadcast and proximity chat, it's the same mic input either way, not a separate channel. Radio ON: voice broadcasts to everyone on your selected channel. Radio OFF: voice only reaches nearby players, shown as a speech bubble over the player's head, never reaches radio. Radio panel has channel tabs: Primary, Alt, Team, Watchlist. Default state is "No Channel" with a prompt to pick one. Controls: Mic toggle (N), Send Location, VC Radio, Deafen, Panic (hold). Include onboarding tips and a misuse/moderation warning in the panel.
+
+5. ARREST / CUFFING FLOW
+Officer can cuff a suspect who is still mobile (walk up, equip handcuffs, hold E) or one who's been ragdolled by a taser/less-lethal hit first (easier, since a mobile suspect can run or fight). Once cuffed, the suspect is locked in place directly in front of the officer, escorted when the officer walks, cannot move or fight independently. An "Arrest" action teleports the cuffed suspect directly to jail and pays the officer per point 1 above.
+
+6. CLOTHING LOCKER
+Per-job menu, separate from Jobs: list of outfits/kits (e.g. Class A/B/C uniforms, short sleeve, long sleeve, parka, polo, bulletproof kit variants), each with a price (free or paid), a Selected Item panel with description, and an Equip button. Pick-then-equip, not auto-worn on job select.
+
+7. VEHICLE DEALER
+Tabs: Browse / Purchase / Spawn. Vehicle list shows per-car state: Owned, Free, or priced. Each vehicle has multiple trim/marking "packages" (e.g. Regular, Unmarked, Ghost/stealth). Options column has individual light-component toggles (grille lights, side window lights, dash lights) rather than one fixed lightbar. Selected vehicle shows a live preview render. Spawn Vehicle and Select Weapons are world-space hold-to-charge prompts (progress bar fills on hold, not instant). Rate-limit vehicle actions server-side.
+
+8. WEAPON / EQUIPMENT STORE
+Single Store menu with a left item list and a right Selected Item detail pane (image, real descriptive flavor text, live price, Purchase button). Items are tagged by tier: Firearm (regular), Equipment (tools, some free like Traffic Cone/Flare/Evidence Marker/Clipboard, some priced like Spike Strip/Stop Stick/Riot Shield). Keep Ocean County's own monetization tiers separate from Berkeley County's gamepass-locked "Extras" tier, that's a business-model decision for Kendrick to make deliberately, don't copy it by default.
+
+Build incrementally, confirm each menu/system works in Studio before moving to the next, update PROJECT_STATUS.md and TASKS.md as you go.
