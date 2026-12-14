@@ -104,6 +104,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Keystone Guardian fire engine from photos, uploaded, solo play tested as OCFD
 - [x] Forge Medix ambulance from photos, uploaded, solo play tested as OCEMS
 - [ ] Calder Sentinel (Tahoe) and Ridgeback (Silverado) from photos
+- [x] Fleet officer NPCs, spawn outside and seat the driver, vehicle and livery names (play tested solo; SBI owed)
+- [x] Ambulance in county blue with county branding (play tested solo)
+- [ ] County seal on the fire engine and sheriff cars, EMS uniforms off orange (ask Kendrick first)
 - [ ] Siren, passengers and night look on the three new vehicles; two-player check
 - [ ] Dealer preview and the 3D package browser still show the code-built sedan, use the real model there
 - [ ] Silver upper half for the highway patrol sedan

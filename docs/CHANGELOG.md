@@ -1,7 +1,9 @@
 # Changelog
 
 ## 2026-12-14
-- New ambulance, modeled from real photos: white and orange, warning lights all around, side compartments and rear doors.
+- Agency vehicles come from the fleet officer at your station now. Talk to them, pick one, and you're in the driver's seat outside.
+- Every vehicle has a real name, like GPD Danton Striker or OCFD Keystone Guardian, and each agency has its own livery names.
+- New ambulance, modeled from real photos: white and ocean blue with the Ocean County seal, warning lights all around, side compartments and rear doors.
 - New fire engine, modeled from real pumper photos: gauge panel, ladders, hoses, diamond plate, double rear wheels, red and white lights.
 - New police sedan, modeled from real patrol car photos: proper headlights, lightbar, push bumper, spotlight, prisoner cage and steel wheels. GPD, highway patrol and SBI all drive it.
 - Emergency lights no longer turn the whole car pink at night.

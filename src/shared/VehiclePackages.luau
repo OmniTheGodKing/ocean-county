@@ -275,8 +275,15 @@ function Packages.effective(config: Vehicles.VehicleConfig, look: Look): Vehicle
 end
 
 -- The county mark: a sun over ocean waves in a round seal. Goes on county vehicles (never GPD, it is a city agency).
-function Packages.countySeal(parent: Instance, blue: Color3): CanvasGroup
-	local function shape(to: Instance, x: number, y: number, w: number, h: number, color: Color3, round: boolean, z: number)
+-- SurfaceGuis don't clip to round corners, so the sea is thin columns cut to the circle.
+function Packages.countySeal(parent: Instance, blue: Color3, pixels: number): Frame
+	local white = Color3.new(1, 1, 1)
+	local seal = Instance.new("Frame")
+	seal.Name = "CountySeal"
+	seal.BackgroundTransparency = 1
+	seal.Size = UDim2.fromOffset(pixels, pixels)
+	seal.Parent = parent
+	local function shape(x: number, y: number, w: number, h: number, color: Color3, round: boolean, z: number): Frame
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Position = UDim2.fromScale(x, y)
@@ -284,56 +291,49 @@ function Packages.countySeal(parent: Instance, blue: Color3): CanvasGroup
 		f.BackgroundColor3 = color
 		f.BorderSizePixel = 0
 		f.ZIndex = z
-		f.Parent = to
+		f.Parent = seal
 		if round then
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0.5, 0)
-			c.Parent = f
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = f
+		end
+		return f
+	end
+	local function ring(size: number, thick: number, color: Color3, z: number)
+		local f = shape(0.5, 0.5, size, size, color, true, z)
+		f.BackgroundTransparency = 1
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = thick * pixels
+		stroke.Color = color
+		stroke.Parent = f
+	end
+	shape(0.5, 0.5, 0.86, 0.86, Color3.fromRGB(196, 226, 240), true, 1)
+	shape(0.5, 0.45, 0.4, 0.4, Color3.fromRGB(244, 190, 66), true, 2)
+	local radius, columns = 0.42, 36
+	local width = 2 * radius / columns
+	for row, color in { blue:Lerp(white, 0.45), blue } do
+		local waterline = if row == 1 then 0 else 0.14
+		for i = 0, columns - 1 do
+			local x = -radius + (i + 0.5) * width
+			local bottom = math.sqrt(math.max(radius * radius - x * x, 0))
+			local top = waterline + 0.028 * math.sin(x * 26 + row * 2)
+			if bottom > top then
+				shape(0.5 + x, 0.5 + (top + bottom) / 2, width + 0.004, bottom - top, color, false, 2 + row)
+			end
 		end
 	end
-	-- A round CanvasGroup clips what is inside it
-	local function disc(to: Instance, scale: number, color: Color3): CanvasGroup
-		local g = Instance.new("CanvasGroup")
-		g.AnchorPoint = Vector2.new(0.5, 0.5)
-		g.Position = UDim2.fromScale(0.5, 0.5)
-		g.Size = UDim2.fromScale(scale, scale)
-		g.BackgroundColor3 = color
-		g.BorderSizePixel = 0
-		g.Parent = to
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = g
-		return g
-	end
-	local seal = disc(parent, 1, blue)
-	seal.Name = "CountySeal"
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.Parent = seal
-	shape(seal, 0.5, 0.5, 0.9, 0.9, Color3.new(1, 1, 1), true, 1)
-	local sky = disc(seal, 0.82, Color3.fromRGB(196, 226, 240))
-	sky.ZIndex = 2
-	shape(sky, 0.5, 0.42, 0.42, 0.42, Color3.fromRGB(244, 190, 66), true, 1)
-	-- Two swells across the whole disc, round crests with the sea filled in under them
-	for row, color in { blue:Lerp(Color3.new(1, 1, 1), 0.4), blue } do
-		local y = 0.4 + row * 0.17
-		for i = 0, 4 do
-			shape(sky, i * 0.26 - (row - 1) * 0.13, y, 0.3, 0.2, color, true, 1 + row)
-		end
-		shape(sky, 0.5, y + 0.5, 1.2, 1, color, false, 1 + row)
-	end
+	ring(0.84, 0.035, white, 6)
+	ring(0.9, 0.05, blue, 7)
 	return seal
 end
 
 -- County branding panel: the seal with lines of text beside it
-function Packages.fillCountyMark(gui: SurfaceGui, lines: { string }, color: Color3, share: number)
+function Packages.fillCountyMark(gui: SurfaceGui, lines: { string }, color: Color3, share: number, pixels: number)
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.fromScale(1, 1)
 	row.Parent = gui
-	local seal = Packages.countySeal(row, color)
-	seal.AnchorPoint = Vector2.zero
-	seal.Position = UDim2.new()
-	seal.Size = UDim2.fromScale(1, 1)
+	Packages.countySeal(row, color, pixels)
 	local left = share + 0.02
 	local y = 0
 	for i, text in lines do

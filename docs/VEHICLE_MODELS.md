@@ -91,7 +91,7 @@ Fictional brands: Calder (Chevy-like), Forge (Ford-like), Danton (Dodge-like), G
 | CSHP | black lower, silver upper (`twotone`), STATE TROOPER |
 | SBI | dark grey `slick`, grille and deck lights only |
 | OCFD | red with a white band, FIRE RESCUE |
-| OCEMS | white with an orange band, AMBULANCE |
+| OCEMS | white with an ocean blue band, county seal, OCEAN COUNTY EMERGENCY MEDICAL SERVICES, AMBULANCE |
 
 ## Rules for spec authors
 - Real dimensions from the reference sheet. `front_overhang` = front bumper to front axle.

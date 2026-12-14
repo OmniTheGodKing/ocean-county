@@ -600,7 +600,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 80
 		gui.Parent = part
-		VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X)
+		VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X, mark.size.Y * gui.PixelsPerStud)
 	end
 
 	-- Invisible collision proxy in the lower body (the old "Body" part, so ramming and tow code still work)

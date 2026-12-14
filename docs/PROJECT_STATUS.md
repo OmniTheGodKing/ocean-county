@@ -2,13 +2,20 @@
 
 Updated: 2026-12-14
 
+## Fleet officers, vehicle names, county ambulance (2026-12-14, evening)
+Kendrick asked for all three. In `src/` and solo play tested.
+- **Fleet officers** (`FleetService.luau`): one standing NPC per agency at its station. E or click opens the Spawn tab. The server only hands out agency vehicles within 22 studs of your own officer. The vehicle comes out on that station's first free pad and you're put in the driver's seat. Pads keep Select Weapons. Civilian pads, home pads, job vehicles and the repair bay work as before.
+- **Where they stand:** GPD patrol garage, sheriff front desk, highway patrol front desk, fire station front desk, hospital front desk, SBI outside by its pad (no interior yet).
+- **Names:** every vehicle is agency + make and model with its role under it. Ids didn't change, so saves are fine. Liveries have agency names (`LIVERY_NAMES` in `VehiclePackages`).
+- **Ambulance:** ocean blue (0, 98, 155), a county seal (sun over waves) with OCEAN COUNTY EMERGENCY MEDICAL SERVICES on both sides and the rear doors. Drawn in code, no new upload. `docs/previews/medix_county_blue.jpg`.
+- **Tested:** spawn and seat at GPD, OCSO, CSHP, OCFD, OCEMS. Refused away from the desk and at another agency's desk. A blocked pad sends the car to the next one. Civilian pad spawn unchanged.
+- **Not tested:** SBI (locked behind hours and arrests for the test account), clicking instead of E, the repair bay, home pads, all pads full, two players.
+- **Open:** EMS uniforms and the EMS team color are still orange. The fire engine and sheriff cars have no county name or seal yet. The dealer preview still shows the blocky stand-in. Uniform hats looked odd on the default head the officers use, so they wear short sleeves with no hat; check hats on real avatars.
+
 ## Wake-up briefing for Kendrick (2026-12-14, 1:40pm ET)
 **Done:** the police sedan, fire engine and ambulance are modeled from real photos, uploaded to your account and drive in the game. Pictures: `docs/previews/striker_*`, `guardian_*`, `medix_*`. Nothing was published or pushed.
 
-**Want your opinion on:**
-1. The sedan's rebuilt headlights, after you turned down the first ones.
-2. The ambulance: plain white with an orange band, no medical symbols.
-3. Whether the Tahoe and Silverado should be next.
+Answered by Kendrick: headlights good, Tahoe and Silverado next, ambulance must be county blue with county branding (done, see above).
 
 **Known flaws:** the driver's forearm pokes through the sedan door, the dealer preview still shows the old blocky sedan, highway patrol has no silver upper half, rear amber lamps on the trucks don't blink.
 
