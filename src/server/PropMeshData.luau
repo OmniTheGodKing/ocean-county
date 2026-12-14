@@ -79,6 +79,26 @@ local assets: { Asset } = {
 			{ name = "Fixtures", kind = "lobby", size = { 40.2, 36.6065, 45.7 }, mid = { 0, 18.3032, 16.95 }, at = { { 0, 0, 0, 0 } } },
 		},
 	},
+	{
+		asset = 105141756752581,
+		meshes = {
+			{ name = "gun_rack", kind = "piece", size = { 4.42, 7.495, 1.35 }, mid = { 0, 3.7475, 0.125 } },
+			{ name = "evidence_table", kind = "piece", size = { 7, 3.6, 3 }, mid = { 0, 1.8, 0 } },
+			{ name = "radio_charger", kind = "piece", size = { 6, 3.0934, 1.4002 }, mid = { 0, 4.4306, -0.0001 } },
+			{ name = "booking_desk", kind = "piece", size = { 14.5, 4.59, 3.65 }, mid = { 0, 2.295, -0.475 } },
+			{ name = "height_chart", kind = "piece", size = { 5, 7.1, 0.13 }, mid = { 0, 3.8, 0.025 } },
+			{ name = "interview_table", kind = "piece", size = { 6, 3.38, 3.4 }, mid = { 0, 1.69, 0 } },
+			{ name = "cell_bunk", kind = "piece", size = { 3.32, 5.7, 6.8 }, mid = { 0, 2.85, 0 } },
+			{ name = "cell_toilet", kind = "piece", size = { 1.6, 3.775, 2.4024 }, mid = { 0, 1.8875, 0.0212 } },
+			{ name = "table", kind = "piece", size = { 6, 2.91, 3.2 }, mid = { 0, 1.455, 0 } },
+			{ name = "podium", kind = "piece", size = { 2.5, 4.8842, 1.9342 }, mid = { 0, 2.4421, -0.05 } },
+			{ name = "sofa", kind = "piece", size = { 6.42, 3.1588, 2.715 }, mid = { 0, 1.5794, -0.0875 } },
+			{ name = "kitchen_run", kind = "piece", size = { 13.84, 8.1, 2.4447 }, mid = { -1.38, 4.05, 0.1223 } },
+			{ name = "workbench", kind = "piece", size = { 9, 7.8, 2.8 }, mid = { 0, 3.9, 0.2 } },
+			{ name = "tool_chest", kind = "piece", size = { 4.299, 4.45, 2.05 }, mid = { 0.1495, 2.225, 0.075 } },
+			{ name = "extinguisher", kind = "piece", size = { 0.785, 1.9284, 0.7556 }, mid = { 0.0775, 3.7642, 0.0178 } },
+		},
+	},
 }
 
 return assets

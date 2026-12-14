@@ -14,15 +14,16 @@ Kendrick said the police station rooms were low poly. The lobby they approved an
 
 **Play tested solo in Studio:** lobby, lockers, briefing, patrol office, sergeant, break room, hall and evidence looked at beside a player. Walked through all four lobby doors. Sat in lobby, briefing, office and break room seats.
 
-**Waiting for a yes to upload:** 15 more pieces in `assets/map/blocks/gpd_custody.glb` (gun rack, evidence table, radio charger, booking desk, height chart, interview table, cell bunk and toilet, tables, podium, sofa, kitchen, workbench, tool chest, extinguisher). Seen in the real rooms from memory with `tools/studio/preview_swap.js`, in Edit mode only. With them 371 of 492 pieces have a model. Without them it's 279.
+- The second set, 15 pieces (`police_set2.py`, asset 105141756752581): gun rack, evidence table, radio charger, booking desk, height chart, interview table, cell bunk and toilet, tables, podium, sofa, kitchen, workbench, tool chest, extinguisher. Armory, booking, break room and garage looked at in play. Interview room and inside the cells were only seen in an Edit mode preview. 371 of 492 pieces now have a model.
 
-**After the yes:** upload once, add `"gpd_custody": "<id>"` to gpd_assets.json, run `node tools/map/build_props.js`, play test armory, booking, cells, interview, break room and garage.
+**Upload rule changed (Kendrick, 2026-12-14):** finished models go up without asking. Details in `ART_RULES.md`.
 
 **Not done:**
 - The new furniture in the other five buildings hasn't been looked at in play.
 - Walls are plain plaster, doors, window frames and cell bars are plain parts.
 - Still plain: hospital gear, beds, dayroom tables, sinks and showers, gym, turnout racks, wall screens, the other buildings' front desks.
 - The vending machine is 17,820 triangles, trim it.
+- In Studio the console can say "Failed to upload TexturePack ... Rate limit exceeded" when many textured models load at once. Studio bundles textures on its own, and everything still showed up. Check textures on a published test server before relying on it.
 - The console says "asset 203785492 type does not match". Source not found, nothing looks broken.
 
 ## Wake-up briefing, overnight build (2026-12-14)
@@ -54,7 +55,7 @@ Several scripts remembered objects in weak tables, and Roblox was dropping those
 - No upper floors. Other shops are still closed shells.
 
 ### Needs your yes
-Uploads, all listed in `UPLOAD_QUEUE.md`: the second GPD furniture set, 85 clothing textures, the patrol SUV.
+Uploads, all listed in `UPLOAD_QUEUE.md`: 85 clothing textures.
 
 ### Where the night stands
 At about 3:15am ET the 5-hour usage window was at 87%, so I paused the big work until it resets at 7:20am ET. After that: the sedan and ambulance models, then phone screen checks.

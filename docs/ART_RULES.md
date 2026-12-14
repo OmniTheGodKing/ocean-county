@@ -39,5 +39,5 @@ Opus agents do the modeling. Cheaper models do small things around it (Kendrick,
 - Real room layouts and furniture, not shells.
 
 ## Never
-- No uploads to Roblox without Kendrick's yes. Queue them in `UPLOAD_QUEUE.md`.
+- No uploading anything unfinished: uploads are permanent. **Finished models go up without asking** (Kendrick, 2026-12-14). Finished means it passed its review passes and was seen in the real room or beside a player. Upload once, log the id, tell Kendrick what went up. Clothing textures and audio still need a yes, and so does publishing the game.
 - No copied or ripped assets. Log anything third party in `DEPENDENCIES.md`.

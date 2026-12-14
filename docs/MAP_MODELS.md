@@ -92,4 +92,4 @@ Stand-ins are made by `tools/map/furniture.js` and tagged with a `PropId`. `Prop
 3. `node tools/studio/export_props.js assets/map/blocks/<set>.glb <bake folder>`. 20 MB at most per file.
 4. Add the PropId to `RULES` in `PropMeshes.luau`.
 5. Look before uploading: `node tools/studio/preview_swap.js <temp folder> <bake folder> <set>`, build that folder with rojo, run the swap in Edit mode (line at the top of the file).
-6. Ask Kendrick, upload once, put the id in `gpd_assets.json`, run `node tools/map/build_props.js`.
+6. Upload once (finished models don't need a yes, see ART_RULES), put the id in `gpd_assets.json`, run `node tools/map/build_props.js`.

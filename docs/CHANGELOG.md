@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 - Police HQ has its real lobby, with the front desk, seal, flags and waiting area.
+- The armory, booking, cells, break rooms and garage got detailed furniture: gun racks, a booking desk, bunks, kitchens, tool benches.
 - Detailed desks, chairs, lockers, cabinets, shelves and vending machines in every building you can walk into. Police HQ offices got carpet and tiled ceilings.
 - New MDT: look up people and plates, live map, BOLOs and active units. 911 calls show up right away.
 - Radio has four channels with voice. Hold N to talk. 911 is on the ; key now.
