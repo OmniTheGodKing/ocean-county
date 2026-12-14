@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-14
+- New ambulance, modeled from real photos: white and orange, warning lights all around, side compartments and rear doors.
 - New fire engine, modeled from real pumper photos: gauge panel, ladders, hoses, diamond plate, double rear wheels, red and white lights.
 - New police sedan, modeled from real patrol car photos: proper headlights, lightbar, push bumper, spotlight, prisoner cage and steel wheels. GPD, highway patrol and SBI all drive it.
 - Emergency lights no longer turn the whole car pink at night.

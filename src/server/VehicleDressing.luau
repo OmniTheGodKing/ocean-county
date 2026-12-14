@@ -58,6 +58,7 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 export type Style = {
 	glassColor: Color3?, -- near-black glass for models with a simple interior
 	glassTransparency: number?,
+	dash: Vector2?, -- trucks: height above the ground and z of the dash lights (cars get a computed spot)
 	lampClear: boolean?, -- clear lamp covers (trucks); cars keep the smoked ones
 	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
 	rimColor: Color3?, -- default rims are light grey
@@ -101,6 +102,7 @@ local STYLES: { [string]: Style } = {
 		grillePlain = true,
 		lampClear = true,
 		rearTrack = 2.721 * K,
+		dash = Vector2.new(4.15, -5) * K,
 		seatY = 2.5 * K,
 		plateY = 1.61 * K,
 		plateSize = Vector2.new(0.9, 0.45) * K,
@@ -118,10 +120,11 @@ local STYLES: { [string]: Style } = {
 		grillePlain = true,
 		lampClear = true,
 		rearTrack = 2.603 * K,
+		dash = Vector2.new(5.75, -10.7) * K,
 		seatY = 4 * K,
-		plateY = 1.456 * K,
+		plateY = 1.42 * K,
 		plateSize = Vector2.new(0.971, 0.485) * K,
-		plateZ = 13.93 * K,
+		plateZ = 13.97 * K,
 		fixed = {
 			Gold = Color3.fromRGB(206, 162, 69),
 			Chevron = Color3.fromRGB(206, 237, 48),
@@ -318,7 +321,7 @@ function Dressing.addLightRig(model: Model, chassis: BasePart, at: CFrame, rig: 
 		glow.Name = "Glow"
 		glow.Color = color
 		glow.Range = 30 -- up and out from the bar and weak, so it washes the street instead of painting the car
-		glow.Brightness = 0.3
+		glow.Brightness = 0.2
 		glow.Enabled = false
 		glow.Parent = glowPart
 	end
@@ -522,7 +525,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		elseif name == "BrakeL" or name == "BrakeR" or name == "TailLight" then
 			setLook(part, LC.brakeOff, PLASTIC)
 		elseif name == "SignalFL" or name == "SignalFR" then
-			setLook(part, LC.signalOff, PLASTIC)
+			setLook(part, if style.lampClear then LC.signalAmber else LC.signalOff, PLASTIC)
+			if style.lampClear then
+				part:SetAttribute("Amber", true)
+			end
 		elseif name == "ReverseLight" then
 			setLook(part, LC.reverseOff, PLASTIC)
 			Dressing.addReverseGlow(part)
@@ -584,6 +590,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		local belt = groundY + meta.height * 0.55
 		local rowA = meta.seatRowsZ[1] or 0
 		local rowB = meta.seatRowsZ[2] or rowA + 3 * K
+		local spots = table.clone(opts)
+		if style.dash then
+			spots.side = false -- truck models bring their own side lamps
+		end
 		VehiclePackages.addInteriorLights(model, function(p: Part, _collide: boolean)
 			p.Massless = true
 			p.CanCollide = false
@@ -595,9 +605,9 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			roof = groundY + (meta.roofY or meta.height),
 			zf = rowA - 1.5 * K,
 			zr = rowB + 1.5 * K,
-			dashZ = rowA - 1.8 * K,
-			dashY = belt + 0.1 * K,
-		}, config, opts)
+			dashZ = if style.dash then style.dash.Y else rowA - 1.8 * K,
+			dashY = if style.dash then groundY + style.dash.X else belt + 0.1 * K,
+		}, config, spots)
 	end
 
 	-- Real lights: headlight beams, and for emergency vehicles scene floods, a spotlight and the red / blue glow

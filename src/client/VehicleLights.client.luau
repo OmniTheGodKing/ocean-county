@@ -27,6 +27,7 @@ type Entry = {
 	info: VehicleLighting.PartInfo,
 	state: number, -- last look written (-1 = nothing yet)
 	onColor: Color3, -- lit color of a flashing zone
+	amber: boolean, -- turn lamp with its own amber lens: no white running light
 	offColor: Color3,
 	glows: { Light }, -- old maps: a PointLight inside the lamp itself
 }
@@ -75,6 +76,7 @@ local function addPart(car: Car, part: BasePart)
 	local entry: Entry = {
 		part = part,
 		info = info,
+		amber = part:GetAttribute("Amber") == true,
 		state = -1,
 		onColor = onColor,
 		offColor = onColor:Lerp(LC.zoneOffMix, VehicleLighting.ZONE_OFF_MIX),
@@ -302,12 +304,12 @@ local function draw(car: Car, now: number)
 				if blink then
 					look(e, 3, NEON, LC.signalOn)
 				else
-					look(e, 0, PLASTIC, LC.signalOff)
+					look(e, 0, PLASTIC, if e.amber then LC.signalAmber else LC.signalOff)
 				end
-			elseif level > 0 then
+			elseif level > 0 and not e.amber then
 				look(e, 1, NEON, LC.signalRun)
 			else
-				look(e, 0, PLASTIC, LC.signalOff)
+				look(e, 0, PLASTIC, if e.amber then LC.signalAmber else LC.signalOff)
 			end
 		elseif role == "brakeL" or role == "brakeR" or role == "tail" then
 			local mine = if role == "brakeL" then leftBlink elseif role == "brakeR" then rightBlink else false
