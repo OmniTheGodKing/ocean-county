@@ -2,6 +2,14 @@
 
 Updated: 2026-12-14
 
+## Emergency vehicles redo (in progress, started 2026-12-14 about 8:15am ET)
+Kendrick asked for the emergency vehicles to be modeled from real reference photos with several check passes: Charger-class for police, a fire engine for FD, an ambulance for EMS, then the rest. Finished models get uploaded without asking.
+- **Photos:** `refs/charger` and `refs/pumper` done, each with an INDEX.md (dimensions, best angles, notes). Ambulance, Tahoe and Silverado being collected by a Sonnet agent. Photos stay out of git.
+- **Check tool:** `tools/blender/photo_check.py` lines a render up with a photo.
+- **Danton Striker sedan:** an Opus agent is on Group A (shape and proportions) in `tools/blender/danton_striker.py`. Next: review it against the photos, then Group B (front, rear, lamps, seams, handles, mirrors), then Group C (wheels, lightbar, push bumper, interior, part names, export).
+- **Keystone Guardian fire engine and Forge Medix ambulance:** not started. One modeler at a time, because two at once ran out the usage limit last night.
+- After each one passes: upload, import into the game through `VehicleDressing`, look at it beside a player, drive it.
+
 ## GPD rooms rebuild (2026-12-14)
 Kendrick said the police station rooms were low poly. The lobby they approved and detailed furniture are now in the game, in all six interiors.
 
