@@ -9,6 +9,7 @@
 local ServerStorage = game:GetService("ServerStorage")
 
 local MeshBlocks = require(script.Parent.MeshBlocks)
+local PropMeshes = require(script.Parent.PropMeshes)
 
 export type Kit = {
 	setMap: (Folder) -> (),
@@ -92,6 +93,10 @@ function DowntownMap.build(kit: Kit): boolean
 		task.spawn(function()
 			local done, total = MeshBlocks.run(map)
 			print(`[DowntownMap] {done} of {total} mesh blocks in place`)
+		end)
+		task.spawn(function()
+			local done, plain = PropMeshes.run(map)
+			print(`[DowntownMap] {done} pieces of furniture have their model, {plain} are still plain`)
 		end)
 	end
 	return ok

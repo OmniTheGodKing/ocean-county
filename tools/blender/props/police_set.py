@@ -248,7 +248,9 @@ def cut(o, n):
 
 if "bake" in args:
     world().light_settings.distance = 2.5; meta = {}
-    for g, o in SET.items(): unwrap(g, o); bake_maps(g, o)
+    for g, o in SET.items():
+        for k, q in SET.items(): q.hide_render = k != g  # the sets share the same spots, so they would shade each other
+        unwrap(g, o); bake_maps(g, o)
     if not only:
         for tex in ("CarpetTile", "AcousticTile"):
             quads("sheet", None, [([(0, 0, -50), (10, 0, -50), (10, 10, -50), (0, 10, -50)], [(0, 0), (1, 0), (1, 1), (0, 1)])], tex); o = GROUPS.pop("sheet")[0]; scene.render.bake.margin = 0; bake_maps(tex, o, False); scene.render.bake.margin = 6; bpy.data.objects.remove(o); TILED.pop("sheet")
@@ -260,10 +262,11 @@ if "bake" in args:
 if "render" in args:
     world(.7); cols = {g: i for i, g in enumerate(SET)}
     floor = box("F", "F", (-60, 200), (-30, 200), (-.2, 0), "Plaster", 0)
+    for o in SET.values(): o.hide_render = True  # the sets share the same spots
     for g, o in SET.items():
         names = [(n, p) for p, (s, n) in PROPS.items() if s == g]; made = []; x = 0
         for n, p in names:
-            c = cut(o, n); w = max(v.co.x for v in c.data.vertices) - min(v.co.x for v in c.data.vertices); z = {"cork_board": 5, "whiteboard": 5, "troffer": 3}.get(p, 0); c.matrix_world = T(x + w / 2, 60 * cols[g], z) @ Rz(180 if p.startswith("office_desk") else 0); x += w + 1.1; made.append(c)
+            c = cut(o, n); w = max(v.co.x for v in c.data.vertices) - min(v.co.x for v in c.data.vertices); z = {"cork_board": 5, "whiteboard": 5, "troffer": 3}.get(p, 0); c.matrix_world = T(x + w / 2, 60 * cols[g], z) @ Rz(180 if p.startswith("office_desk") else 0); x += w + 1.1; c.hide_render = False; made.append(c)
         for a, b, d, e in ((-.45, .45, 0, 2), (-1, 1, 2, 4), (-.6, .6, 4, 5.2)): box("Man", "Man", (x + 1 + a, x + 1 + b), (60 * cols[g] - .4, 60 * cols[g] + .4), (d, e), "PlasticLight", .08, 2)
         mid = x / 2 + .8; y = 60 * cols[g]; area((mid - 8, y - 10, 14), (mid, y, 2), 7, 2600); area((mid + 9, y - 6, 10), (mid, y, 3), 5, 900, (.85, .92, 1)); o.hide_render = True
         shoot(((g, (mid + x * .12, y - x * .95 - 4, 6.5), (mid, y, 2.6), 36),), 40)

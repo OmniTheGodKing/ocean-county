@@ -1,5 +1,6 @@
 # GPD lobby around the approved front desk: tall stone hall at the entrance, low walnut ceiling over the desk and waiting area.
-# blender -b --factory-startup --python tools/blender/props/lobby.py -- <outdir> [bake] [render]
+# blender -b --factory-startup --python tools/blender/props/lobby.py -- <outdir> [bake] [render] [game]
+# game = the version that goes in the station: openings for the working side doors, no painted-on doors or entrance frame.
 # x is right as you walk in, +y is toward the back wall (y 6), z up. The desk (front_desk.py) sits at x 11.5.
 # In the building: building z = -x, building x = 37.9 - y.
 import sys, os
@@ -12,6 +13,7 @@ HW, BW = 20.1, 5.9       # side walls, stone face of the back wall
 RY, RH = -12.0, 14.2     # where the low ceiling ends, how high it is
 FY, TOP = -29.9, 36.6    # front wall, high ceiling
 PW, GY = 16.67, -39.8    # entrance opening half width, glass line
+GAME = "game" in args; SIDE = (-25.15, 2.5, 8.4)  # garage and briefing doors: middle, half width, top (interiors/gpd.js)
 
 # ------------------------------------------------------------------ extra materials
 def blocks(name, w, h, joint, stops, rough, grout, bump=.4, speck=(.95, 1.05), vein=0.0):
@@ -85,7 +87,9 @@ P = lambda x, y, z, f: slab("ShellPlaster", "PlasterT", "PlasterT", x, y, z, f)
 for x, z in (((-HW, -2.75), (0, RH + .4)), ((-2.75, 2.75), (8.35, RH + .4)), ((2.75, 5.25), (0, RH + .4)), ((17.75, HW), (0, RH + .4)), ((5.25, 17.75), (9.7, RH + .4))): S(x, (BW, BW + .3), z, "yxXz")
 for s, f in ((-1, "X"), (1, "x")):
     x = (-HW - .3, -HW) if s < 0 else (HW, HW + .3)
-    S(x, (FY, BW), (0, RH + .4), f); P(x, (FY, RY + .01), (RH + .4, TOP), f)
+    if GAME: d0, d1 = SIDE[0] - SIDE[1], SIDE[0] + SIDE[1]; S(x, (FY, d0), (0, RH + .4), f); S(x, (d1, BW), (0, RH + .4), f); S(x, (d0, d1), (SIDE[2], RH + .4), f)
+    else: S(x, (FY, BW), (0, RH + .4), f)
+    P(x, (FY, RY + .01), (RH + .4, TOP), f)
     S((s * PW, s * HW) if s > 0 else (-HW, -PW), (FY - .3, FY), (0, TOP), "Y")          # front wall each side of the entrance
     S((PW, PW + .3) if s > 0 else (-PW - .3, -PW), (GY - .4, FY), (0, TOP), f)
     for y in (RY - .55, (RY + FY) / 2, FY + .55):  # stone piers up the side walls of the hall
@@ -112,7 +116,8 @@ MATS["GlowM"] = N("GlowM"); MATS["GlowM"].set((1, .9, .75), 1.0)
 def skirt(x, y, d):  box(g, "Skirting", x, y, (0, .55), "Bronze", .02, 1, d)
 skirt((-HW, -2.95), (BW - .1, BW), ("+y", "-z")); skirt((2.95, HW), (BW - .1, BW), ("+y", "-z"))
 for s in (-1, 1):
-    a, b = sorted((s * (HW - .1), s * HW)); skirt((a, b), (FY, BW), ("+x" if s > 0 else "-x", "-z"))
+    a, b = sorted((s * (HW - .1), s * HW)); 
+    for c, d in (((FY, SIDE[0] - SIDE[1] - .15), (SIDE[0] + SIDE[1] + .15, BW)) if GAME else ((FY, BW),)): skirt((a, b), (c, d), ("+x" if s > 0 else "-x", "-z"))
     a, b = sorted((s * PW, s * (PW - .1))); skirt((a, b), (GY, FY), ("+x" if s > 0 else "-x", "-z"))
     a, b = sorted((s * (HW - .42), s * HW)); box(g, "Belt", (a, b), (FY, RY - .35), (RH + .15, RH + .6), "Brass", .04, 2, ("+x" if s > 0 else "-x",))
     for y in (-16.9, -25.2):  # tall slot lights between the piers
@@ -135,27 +140,29 @@ CANS = [(x, y) for y in (3.2, -2.6, -8.6) for x in (-16.2, -9.8, -3.2, 3.2, 9.8,
 for x, y in CANS:
     add(g, "Can", lathe([(.3, .12), (.3, .0), (.42, -.03), (.45, .0), (.45, .12)], 24), "Brass", T(x, y, RH - .06)); add(GL, "CanGlow", lathe([(0, .03), (.3, .03)], 20), "GlowM", T(x, y, RH - .06))
 # staff door, shut. Walnut leaf, narrow window, kick plate
-for s in (-1, 1): box(g, "DoorJamb", (s * 2.6 - .17, s * 2.6 + .17), (BW - .14, BW + .5), (0, 8.5), "Bronze", .03, 2, ("-z",))
-box(g, "DoorHead", (-2.76, 2.76), (BW - .14, BW + .5), (8.2, 8.52), "Bronze", .03, 2); y = BW + .24
-for a, b, c, d in ((-2.43, .75, .03, 8.2), (1.55, 2.43, .03, 8.2), (.75, 1.55, .03, 3.2), (.75, 1.55, 7.2, 8.2)): box(g, "DoorLeaf", (a, b), (y, y + .2), (c, d), "Walnut", 0, 1, ("+y",))
-box(g, "DoorGlass", (.75, 1.55), (y + .08, y + .12), (3.2, 7.2), "Glass", 0)
-for a, b, c, d in ((.68, .78, 3.13, 7.27), (1.52, 1.62, 3.13, 7.27), (.68, 1.62, 3.12, 3.22), (.68, 1.62, 7.18, 7.28)): box(g, "DoorBead", (a, b), (y - .04, y + .02), (c, d), "Brass", .012, 1)
-box(g, "Kick", (-2.35, 2.35), (y - .02, y + .02), (.1, 1.0), "Steel", .008, 1); add(g, "Rosette", lathe([(0, 0), (.14, 0), (.14, .05), (0, .07)], 24), "Steel", T(2.0, y, 3.5) @ Rx(90))
-add(g, "Lever", tube([(0, 0, 0), (0, -.2, 0), (-.06, -.25, 0), (-.5, -.26, 0)], [.05, .05, .05, .04], 10), "Steel", T(2.0, y, 3.5))
+if not GAME:
+    for s in (-1, 1): box(g, "DoorJamb", (s * 2.6 - .17, s * 2.6 + .17), (BW - .14, BW + .5), (0, 8.5), "Bronze", .03, 2, ("-z",))
+    box(g, "DoorHead", (-2.76, 2.76), (BW - .14, BW + .5), (8.2, 8.52), "Bronze", .03, 2); y = BW + .24
+    for a, b, c, d in ((-2.43, .75, .03, 8.2), (1.55, 2.43, .03, 8.2), (.75, 1.55, .03, 3.2), (.75, 1.55, 7.2, 8.2)): box(g, "DoorLeaf", (a, b), (y, y + .2), (c, d), "Walnut", 0, 1, ("+y",))
+    box(g, "DoorGlass", (.75, 1.55), (y + .08, y + .12), (3.2, 7.2), "Glass", 0)
+    for a, b, c, d in ((.68, .78, 3.13, 7.27), (1.52, 1.62, 3.13, 7.27), (.68, 1.62, 3.12, 3.22), (.68, 1.62, 7.18, 7.28)): box(g, "DoorBead", (a, b), (y - .04, y + .02), (c, d), "Brass", .012, 1)
+    box(g, "Kick", (-2.35, 2.35), (y - .02, y + .02), (.1, 1.0), "Steel", .008, 1); add(g, "Rosette", lathe([(0, 0), (.14, 0), (.14, .05), (0, .07)], 24), "Steel", T(2.0, y, 3.5) @ Rx(90))
+    add(g, "Lever", tube([(0, 0, 0), (0, -.2, 0), (-.06, -.25, 0), (-.5, -.26, 0)], [.05, .05, .05, .04], 10), "Steel", T(2.0, y, 3.5))
 box(g, "Reader", (3.1, 3.5), (BW - .1, BW), (3.7, 4.4), "Plastic", .03, 2, ("+y",)); box(GL, "ReaderLed", (3.2, 3.4), (BW - .11, BW - .09), (4.2, 4.24), "GlowM", 0)
 text("Signs", "DoorSign", "POLICE ONLY", .46, .06, "Bronze", T(0, BW - .05, 9.1) @ FACE, 1.1, 3)
 # entrance: bronze frame and four glass doors (the panes are real Roblox glass)
-fr = lambda x, z, d=.45: box(g, "Frame", x, (GY - d / 2, GY + d / 2), z, "Bronze", .025, 1)
-for x in (-PW + .2, -11.6, 11.6, PW - .2): fr((x - .16, x + .16), (0, TOP - .05))
-for x in (-6.5, 6.5): fr((x - .2, x + .2), (0, TOP - .05), .6)
-fr((-.16, .16), (0, TOP - .05))
-for z in (14.7, 21.4, 28): fr((-PW, PW), (z - .14, z + .14), .4)
-fr((-6.5, 6.5), (8.55, 8.95), .6); fr((-PW, -6.6), (.0, .3), .5); fr((6.6, PW), (.0, .3), .5); fr((-PW, PW), (TOP - .35, TOP), .5)
-for s in (-1, 1):
-    for k in (0, 1):
-        x0 = s * (.2 + k * 3.08); x1 = s * (.2 + (k + 1) * 3.03); a, b = sorted((x0, x1)); q = lambda x, z: box(g, "DoorFrame", x, (GY - .09, GY + .09), z, "Bronze", .02, 1)
-        q((a, a + .24), (.05, 8.5)); q((b - .24, b), (.05, 8.5)); q((a, b), (.05, .62)); q((a, b), (8.2, 8.5)); xh = (b - .5) if (k == 0) == (s > 0) else (a + .5)
-        for e in (-1, 1): add(g, "PullBar", tube([(xh, GY + e * .1, 3.1), (xh, GY + e * .34, 3.1), (xh, GY + e * .36, 3.2), (xh, GY + e * .36, 5.6), (xh, GY + e * .34, 5.7), (xh, GY + e * .1, 5.7)], .05, 8), "Brass")
+if not GAME:
+    fr = lambda x, z, d=.45: box(g, "Frame", x, (GY - d / 2, GY + d / 2), z, "Bronze", .025, 1)
+    for x in (-PW + .2, -11.6, 11.6, PW - .2): fr((x - .16, x + .16), (0, TOP - .05))
+    for x in (-6.5, 6.5): fr((x - .2, x + .2), (0, TOP - .05), .6)
+    fr((-.16, .16), (0, TOP - .05))
+    for z in (14.7, 21.4, 28): fr((-PW, PW), (z - .14, z + .14), .4)
+    fr((-6.5, 6.5), (8.55, 8.95), .6); fr((-PW, -6.6), (.0, .3), .5); fr((6.6, PW), (.0, .3), .5); fr((-PW, PW), (TOP - .35, TOP), .5)
+    for s in (-1, 1):
+        for k in (0, 1):
+            x0 = s * (.2 + k * 3.08); x1 = s * (.2 + (k + 1) * 3.03); a, b = sorted((x0, x1)); q = lambda x, z: box(g, "DoorFrame", x, (GY - .09, GY + .09), z, "Bronze", .02, 1)
+            q((a, a + .24), (.05, 8.5)); q((b - .24, b), (.05, 8.5)); q((a, b), (.05, .62)); q((a, b), (8.2, 8.5)); xh = (b - .5) if (k == 0) == (s > 0) else (a + .5)
+            for e in (-1, 1): add(g, "PullBar", tube([(xh, GY + e * .1, 3.1), (xh, GY + e * .34, 3.1), (xh, GY + e * .36, 3.2), (xh, GY + e * .36, 5.6), (xh, GY + e * .34, 5.7), (xh, GY + e * .1, 5.7)], .05, 8), "Brass")
 # wall screen frame, left wall
 M = T(-HW, -3.9, 8.2) @ Rz(90); add(g, "Tv", cube((6.4, .22, 3.7), .04, 2), "Plastic", M @ T(0, -.13, 0)); add(g, "TvGlass", cube((6.24, .02, 3.54), 0), "Glass", M @ T(0, -.245, 0))
 
@@ -280,11 +287,12 @@ def hide(on):
 if "bake" in args:
     world().light_settings.distance = 4.5
     # repeating textures, baked off a flat 10 x 10 stud sheet out of everyone's way
-    for tex, mat in (("Lime", "Lime"), ("PlasterT", "PlasterT"), ("Floor", "Floor"), ("WoodStrip", "WalnutX")):
+    for tex, mat in (("Lime", "Lime"),) if GAME else (("Lime", "Lime"), ("PlasterT", "PlasterT"), ("Floor", "Floor"), ("WoodStrip", "WalnutX")):
         rows = 20 if tex == "WoodStrip" else 1; quads("sheet", None, [([(0, 10 * k / rows, -50), (10, 10 * k / rows, -50), (10, 10 * (k + 1) / rows, -50), (0, 10 * (k + 1) / rows, -50)], [(0, k / rows), (1, k / rows), (1, (k + 1) / rows), (0, (k + 1) / rows)]) for k in range(rows)], mat)
         o = GROUPS.pop("sheet")[0]; scene.render.bake.margin = 0; bake_maps(tex, o, False); scene.render.bake.margin = 6; bpy.data.objects.remove(o)
     TILED.pop("sheet"); meta = {"groups": {}}
     for g, o in SET.items():
+        if GAME and g not in ("Fixtures", "ShellStone"): continue
         pl = [[round(M.translation.x, 4), round(M.translation.z, 4), round(-M.translation.y, 4), round(math.degrees(M.to_euler().z), 3)] for M in INST.get(g, [Matrix()])]
         if g in DESKSET: meta["groups"][g] = {"at": pl, "tex": g}; continue
         if g == "Glow": meta["groups"][g] = {"at": pl, "neon": [255, 226, 186]}

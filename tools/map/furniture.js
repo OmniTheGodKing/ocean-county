@@ -55,7 +55,7 @@ module.exports = (it) => {
 		for (let i = 0; i < n; i++) monitor(b, -w / 2 + ((i + 0.5) * w) / n, 2.8, 1.2);
 	});
 	P.table = (x, z, d, w = 6, dp = 3.2, o = {}) => it.piece(o.id || "table", x, z, d, (b) => { b("Top", [w, 0.22, dp], [0, 2.8, 0], o.top || C.wood, o.mat || "Wood"); legs(b, w, dp, 2.7); });
-	P.coffeeTable = (x, z, d) => it.piece("coffee_table", x, z, d, (b) => { b("Top", [4.4, 0.2, 2.2], [0, 1.4, 0], C.walnut, "Wood"); legs(b, 4.4, 2.2, 1.3); b("Magazine", [0.9, 0.05, 1.2], [0.8, 1.53, 0.1], C.blue, "SmoothPlastic", { ...G, r: rot("y", 20) }); });
+	P.coffeeTable = (x, z, d, id = "coffee_table") => it.piece(id, x, z, d, (b) => { b("Top", [4.4, 0.2, 2.2], [0, 1.4, 0], C.walnut, "Wood"); legs(b, 4.4, 2.2, 1.3); b("Magazine", [0.9, 0.05, 1.2], [0.8, 1.53, 0.1], C.blue, "SmoothPlastic", { ...G, r: rot("y", 20) }); });
 	P.sofa = (x, z, d, w = 6.4, color = [70, 78, 92]) => it.piece("sofa", x, z, d, (b) => {
 		for (let i = 0; i < 3; i++) b("Seat", [(w - 1.2) / 3 - 0.05, 0.7, 2.2], [((i - 1) * (w - 1.2)) / 3, 1.4, -0.1], color, "Fabric", { cls: "Seat" });
 		b("Frame", [w, 1, 2.8], [0, 0.55, 0.1], color, "Fabric");

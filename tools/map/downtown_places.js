@@ -36,7 +36,7 @@ K.state.xf=B.layout;const put=(x,z,...o)=>[...B.P(x,z),...o];
     face(part(g,"BadgeCity",[W0*.86,1.4,.1],at(E,[0,top-1.45,-6.85]),NAVY,"SmoothPlastic",{clear:1,ghost:true}),"GREENVILLE",[20,28,52]);
     face(part(g,"BadgeName",[5.2,3,.1],at(E,[0,top-4.1,-6.85]),NAVY,"SmoothPlastic",{clear:1,ghost:true}),"GPD",[240,214,130],{glow:true});}
   part(g,"Step",[34,.34,11],at(E,[0,-.04,-12.1]),[200,194,180],"Concrete");
-  for(const s of[-1,1]){part(g,"WallLight",[1.2,2.4,1],at(E,[s*14.6,8,-6.6]),[255,240,200],"Neon",{ghost:true});const l=part(g,"BlueLamp",[1.8,1.8,1.8],at(E,[s*19.5,9.2,-2]),[60,120,255],"Neon",{shape:"Ball",ghost:true,tags:["BuildingLight"]});K.child(l,{Name:"Glow",ClassName:"PointLight",Properties:{Range:18,Brightness:1.4,Color:[.35,.55,1]}});part(g,"LampArm",[.4,.4,2],at(E,[s*19.5,8.2,-1]),FR,"Metal");}
+  for(const s of[-1,1]){part(g,"WallLight",[1.2,2.4,1],at(E,[s*14.6,8,-6.6]),[255,240,200],"Neon",{ghost:true});const l=part(g,"BlueLamp",[1.8,1.8,1.8],at(E,[s*19.5,9.2,-2]),[60,120,255],"Neon",{shape:"Ball",ghost:true,tags:["BuildingLight"]});K.child(l,{Name:"Glow",ClassName:"PointLight",Properties:{Range:8,Brightness:1.4,Color:[.35,.55,1]}});part(g,"LampArm",[.4,.4,2],at(E,[s*19.5,8.2,-1]),FR,"Metal");}
   // front yard on Main: planters, flags, monument sign (sidewalk ends at x = -48)
   for(const s of[-1,1]){part(g,"PlanterWall",[9.5,2,22],{p:[-54.25,1.4,z+s*31],r:I},BR,"Brick");part(g,"PlanterCap",[10.5,.5,23],{p:[-54.25,2.5,z+s*31],r:I},LS,"Limestone");part(g,"Hedge",[8,2.2,20],{p:[-54.25,3.6,z+s*31],r:I},[62,96,50],"Grass");}
   face(part(g,"Monument",[18,5,1.6],look([-48.7,3.4,z+31],[1,0]),LS,"Limestone"),"GREENVILLE POLICE\nHEADQUARTERS",NAVY,{max:300});

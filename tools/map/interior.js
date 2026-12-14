@@ -33,6 +33,7 @@ function interior(spec) {
 	const groups = {};
 	const G = (n) => groups[n] || (groups[n] = K.group(n, group));
 	const base = look([spec.at[0], FLOOR, spec.at[1]], spec.dir);
+	group.attributes = { ...group.attributes, Center: { Vector3: base.p } };
 	const rooms = {}, openings = [], doors = [], furniture = [];
 	const bounds = { x: [1e9, -1e9], z: [1e9, -1e9] };
 	// The map generator scales layout coordinates. Interiors are already in world studs
@@ -103,11 +104,16 @@ function interior(spec) {
 			if (r.lid !== false) box(id, "Ceiling", r.x, [r.h, r.h + 0.4], r.z, r.bare ? [[150, 152, 152], "Concrete"] : [[232, 232, 226], "Plaster"]);
 			const [nx, nz] = r.lights || [1, 1], w = r.x[1] - r.x[0], d = r.z[1] - r.z[0];
 			for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-				const x = r.x[0] + ((i + 0.5) * w) / nx, z = r.z[0] + ((j + 0.5) * d) / nz, half = r.bare ? [0.5, 4] : w / nx > d / nz ? [2, 1] : [1, 2];
-				box(id, "LightFrame", [x - half[0] - 0.15, x + half[0] + 0.15], [r.h - 0.12, r.h], [z - half[1] - 0.15, z + half[1] + 0.15], [COL.white, "Metal"], { ghost: true });
-				const n = box(id, "CeilingLight", [x - half[0], x + half[0]], [r.h - 0.2, r.h - 0.1], [z - half[1], z + half[1]], [[250, 250, 244], "Neon"], { ghost: true });
+				let x = r.x[0] + ((i + 0.5) * w) / nx, z = r.z[0] + ((j + 0.5) * d) / nz;
+				if (r.grid) { // ceiling tiles: the panel sits in the 2.5 stud grid and PropMeshes drops a light fitting over it
+					if (spec.dir[0] !== 1) throw Error("grid ceilings only work for buildings that face +x");
+					z = spec.at[0] - (Math.round((spec.at[0] - z - 1.25) / 2.5) * 2.5 + 1.25); x = Math.round((spec.at[1] + x) / 2.5) * 2.5 - spec.at[1];
+				}
+				const half = r.grid ? [2.4, 1.15] : r.bare ? [0.5, 4] : w / nx > d / nz ? [2, 1] : [1, 2];
+				if (!r.grid) box(id, "LightFrame", [x - half[0] - 0.15, x + half[0] + 0.15], [r.h - 0.12, r.h], [z - half[1] - 0.15, z + half[1] + 0.15], [COL.white, "Metal"], { ghost: true });
+				const n = box(id, "CeilingLight", [x - half[0], x + half[0]], r.grid ? [r.h - 0.05, r.h - 0.01] : [r.h - 0.2, r.h - 0.1], [z - half[1], z + half[1]], [[250, 250, 244], "Neon"], { ghost: true, attrs: r.grid && { Troffer: true } });
 				// Real lights cost frames, so only every other panel gets one
-				if ((i + j) % 2 === 0) K.child(n, { Name: "Glow", ClassName: "PointLight", Properties: { Color: r.warm ? [1, 0.9, 0.76] : [1, 0.97, 0.92], Range: r.glow || Math.min(34, Math.max(16, r.h * 1.7)), Brightness: 0.55, Shadows: false } });
+				if ((i + j) % 2 === 0) K.child(n, { Name: "Glow", ClassName: "PointLight", Properties: { Color: r.warm ? [1, 0.9, 0.76] : [1, 0.97, 0.92], Range: r.glow || Math.min(34, Math.max(16, r.h * 1.7)), Brightness: r.bright || (r.grid ? 0.32 : 0.55), Shadows: false } });
 			}
 		}
 	}
