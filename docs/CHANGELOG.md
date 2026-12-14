@@ -3,7 +3,7 @@
 ## 2026-12-13
 - New Jobs menu (M): every agency, special unit and civilian job in one list with live player counts. Pick one, set your callsign, hit Choose This Job.
 - Callsigns: four digits, and nobody else on the server can have yours. Your last one is remembered.
-- GPD SWAT, OCSO SERT and CSHP ERT are playable. They unlock with the academy, duty hours and arrests. SBI unlocks the same way now instead of being whitelisted.
+- SBI unlocks with an academy, duty hours and arrests now instead of being whitelisted. SWAT, SERT and ERT outfits will unlock the same way once the Clothing Locker is in.
 - Valid arrests pay the officer $100 and count toward those unlocks. Booking the same person over and over doesn't.
 - Admin commands typed in chat all work now (most were being ignored).
 - Everything is a third bigger next to the player: downtown buildings, blocks, sidewalks, parking, houses and all vehicles. Road widths and top speeds are the same. Main St sidewalks went from 10 to 24 studs.

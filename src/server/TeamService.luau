@@ -1,5 +1,5 @@
 --!strict
--- Creates the teams, handles the Jobs menu (agencies, units, civilian jobs), spawning, loadouts and respawns.
+-- Creates the teams, handles the Jobs menu (agencies, civilian jobs), spawning, loadouts and respawns.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,30 +20,21 @@ local SWITCH_COOLDOWN = 10 -- seconds between team changes
 
 local TeamService = {}
 
-local teamObjects: { [string]: Team } = {} -- by team id or unit id
+local teamObjects: { [string]: Team } = {}
 local lastSwitch: { [Player]: number } = {}
-
-local function makeTeam(id: string, name: string, color: BrickColor, teamId: string, unitId: string?)
-	local team = Instance.new("Team")
-	team.Name = name
-	team.TeamColor = color
-	team.AutoAssignable = false
-	team:SetAttribute("TeamId", teamId)
-	team:SetAttribute("UnitId", unitId)
-	team.Parent = Teams
-	teamObjects[id] = team
-end
 
 local function createTeams()
 	for _, config in TeamConfig.list do
-		if config.enabled then
-			makeTeam(config.id, config.name, config.color, config.id, nil)
+		if not config.enabled then
+			continue
 		end
-	end
-	for _, unit in TeamConfig.units do
-		if TeamConfig.byId[unit.agency].enabled then
-			makeTeam(unit.id, unit.name, unit.color, unit.agency, unit.id)
-		end
+		local team = Instance.new("Team")
+		team.Name = config.name
+		team.TeamColor = config.color
+		team.AutoAssignable = false
+		team:SetAttribute("TeamId", config.id)
+		team.Parent = Teams
+		teamObjects[config.id] = team
 	end
 end
 
@@ -78,34 +69,6 @@ local function ensureSpawns()
 			pad.Duration = 0
 			pad.Parent = folder
 			warn(`[TeamService] No spawn in the map for {config.id}, using a placeholder pad`)
-		end
-	end
-
-	-- Units spawn where their agency does. Roblox matches spawns by team color, so give each one an
-	-- invisible copy of the agency's spawns.
-	for _, unit in TeamConfig.units do
-		local agencyColor = TeamConfig.byId[unit.agency].color
-		local agencySpawns: { SpawnLocation } = {}
-		for _, descendant in workspace:GetDescendants() do
-			if descendant:IsA("SpawnLocation") and not descendant.Neutral and descendant.TeamColor == agencyColor then
-				table.insert(agencySpawns, descendant)
-			end
-		end
-		for _, original in agencySpawns do
-			local pad = Instance.new("SpawnLocation")
-			pad.Name = unit.id .. "Spawn"
-			pad.Anchored = true
-			pad.Transparency = 1
-			pad.CanCollide = false
-			pad.CanQuery = false
-			pad.CanTouch = false
-			pad.Size = original.Size
-			pad.CFrame = original.CFrame
-			pad.TeamColor = unit.color
-			pad.Neutral = false
-			pad.AllowTeamChangeOnTouch = false
-			pad.Duration = original.Duration
-			pad.Parent = folder
 		end
 	end
 end
@@ -147,7 +110,7 @@ end
 -- Everything up to LoadCharacter runs without yielding, so slots and callsigns can't be double-booked.
 function TeamService.assign(player: Player, entry: JobList.Entry, callsign: string?)
 	lastSwitch[player] = os.clock()
-	player.Team = teamObjects[entry.unitId or entry.teamId]
+	player.Team = teamObjects[entry.teamId]
 	player.Neutral = false
 	if entry.emergency then
 		CallsignService.claim(player, callsign or CallsignService.suggest(player))

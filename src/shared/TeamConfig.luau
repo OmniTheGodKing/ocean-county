@@ -17,20 +17,18 @@ export type TeamConfig = {
 	requires: Requirements?,
 }
 
--- What an officer needs before a team opens up. Checked on the server (ProgressionService.requirements).
+-- What an officer needs before a team or a special unit's outfit opens up. Checked on the server (ProgressionService.requirements).
 -- agency set: academy and duty hours in that agency. nil: academy in any law agency, hours across all of them.
 -- Arrests always count from every law agency.
 export type Requirements = { arrests: number, hours: number, agency: string? }
 
--- A specialized unit inside an agency. It gets its own Roblox team and slots, but the team carries the
--- agency's TeamId (plus a UnitId), so ranks, pay, vehicles, radio and loadouts all follow the agency.
+-- A special unit inside an agency. Not a team: members stay on the agency's team and wear the unit's outfit.
+-- The Clothing Locker offers it once the requirements are met (ProgressionService.requirements).
 export type UnitConfig = {
 	id: string,
 	agency: string,
 	name: string,
-	color: BrickColor,
 	description: string,
-	slots: number,
 	requires: Requirements,
 }
 
@@ -39,27 +37,21 @@ local units: { UnitConfig } = {
 		id = "SWAT",
 		agency = "GPD",
 		name = "GPD SWAT",
-		color = BrickColor.new("Deep blue"),
 		description = "Greenville's tactical team. High-risk warrants, barricades and armed robberies.",
-		slots = 4,
 		requires = { arrests = 10, hours = 3, agency = "GPD" },
 	},
 	{
 		id = "SERT",
 		agency = "OCSO",
 		name = "OCSO SERT",
-		color = BrickColor.new("Reddish brown"),
 		description = "Sheriff's Emergency Response Team. Tactical calls out in the county and at the jail.",
-		slots = 4,
 		requires = { arrests = 10, hours = 3, agency = "OCSO" },
 	},
 	{
 		id = "ERT",
 		agency = "CSHP",
 		name = "CSHP ERT",
-		color = BrickColor.new("Smoky grey"),
 		description = "Highway Patrol's Emergency Response Team. Backs up any agency on high-risk calls.",
-		slots = 4,
 		requires = { arrests = 10, hours = 3, agency = "CSHP" },
 	},
 }

@@ -1,6 +1,5 @@
 --!strict
--- Everything on the Jobs menu in one list: agencies, their specialized units, plain Civilian and the
--- civilian jobs. Built from TeamConfig and Jobs, so add a team or a job there, not here.
+-- Everything on the Jobs menu in one list: agencies, plain Civilian and the civilian jobs. Built from TeamConfig and Jobs, so add a team or a job there, not here.
 -- Both sides read it. Slot counts come from Team and Job, which already replicate.
 
 local Players = game:GetService("Players")
@@ -9,12 +8,11 @@ local Jobs = require(script.Parent.Jobs)
 local TeamConfig = require(script.Parent.TeamConfig)
 
 export type Entry = {
-	id: string, -- team id, unit id or civilian job id
+	id: string, -- team id or civilian job id
 	name: string,
 	description: string,
 	color: Color3,
-	teamId: string, -- the agency this plays as ("GPD" for SWAT, "Civilian" for a trucker)
-	unitId: string?,
+	teamId: string, -- "Civilian" for every civilian job
 	jobId: string?,
 	slots: number?, -- nil = no limit
 	emergency: boolean, -- gets a callsign
@@ -43,21 +41,6 @@ for _, team in TeamConfig.list do
 		emergency = true,
 		requires = team.requires,
 	})
-	for _, unit in TeamConfig.units do
-		if unit.agency == team.id then
-			add({
-				id = unit.id,
-				name = unit.name,
-				description = unit.description,
-				color = unit.color.Color,
-				teamId = team.id,
-				unitId = unit.id,
-				slots = unit.slots,
-				emergency = true,
-				requires = unit.requires,
-			})
-		end
-	end
 end
 
 local civilian = TeamConfig.byId.Civilian
@@ -90,7 +73,7 @@ function JobList.entryOf(player: Player): Entry?
 	if not team then
 		return nil
 	end
-	local id: any = team:GetAttribute("UnitId") or team:GetAttribute("TeamId")
+	local id: any = team:GetAttribute("TeamId")
 	if id == "Civilian" then
 		id = player:GetAttribute("Job") or id
 	end

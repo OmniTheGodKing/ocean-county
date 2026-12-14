@@ -3,7 +3,7 @@
 Updated: 2026-12-13
 
 ## State
-- Berkeley County feature set (Kendrick's Dec 13 spec, 8 systems, order and status in `TASKS.md`). **System 1 is in:** Jobs menu (M) with live slot counts, 4-digit callsigns unique across the server, SWAT/SERT/ERT as units of GPD/OCSO/CSHP, locks that show which requirements are met, and arrest pay ($100, same pair once per 20 min, 12 an hour) that also counts toward unlocks. Save schema v13 (`arrestCredits`). Play tested solo in Studio on PC and phone sizes. Owed: two real players booking, callsign clash, full slots (R71, R72).
+- Berkeley County feature set (Kendrick's Dec 13 spec, 8 systems, order and status in `TASKS.md`). **System 1 is in:** Jobs menu (M) with live slot counts, 4-digit callsigns unique across the server, SBI locked until its requirements are met (the menu shows which ones are), and arrest pay ($100, same pair once per 20 min, 12 an hour) that also counts toward unlocks. Save schema v13 (`arrestCredits`). SWAT, SERT and ERT are outfits within GPD, OCSO and CSHP, not teams; their unlock rules wait in `TeamConfig.units` for the Clothing Locker. Play tested solo in Studio on PC and phone sizes. Owed: two real players booking, callsign clash, full slots (R71, R72).
 - Admin chat used to drop most commands typed in chat (only 12 were forwarded). All of them go through now.
 - All systems from before the blueprint still in place (teams, cuffs, jail, tickets, jobs, robbery, guns/downed/revive, dispatch, fire, vehicles, admin, placeholder map).
 - Foundation security pass done: rate limits on every remote, reward-farming fixes, AFK paychecks, 20s spawn cooldown.

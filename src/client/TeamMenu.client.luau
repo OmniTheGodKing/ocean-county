@@ -1,5 +1,5 @@
 --!strict
--- The Jobs menu: every agency, unit and civilian job on the left, the selected one on the right with its
+-- The Jobs menu: every agency and civilian job on the left, the selected one on the right with its
 -- callsign and the Choose button. Shows on join, and again from the Jobs button or M.
 -- The server decides everything (TeamService). Slot counts here are just for show.
 

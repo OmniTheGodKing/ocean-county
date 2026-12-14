@@ -9,7 +9,7 @@
 --   :unwant name (or :clear name)           :fire (start a fire)     :announce message
 --   :rank name Rank Name      :cert name academy
 --   :hours name minutes       (adjust their duty minutes in their current agency, can be negative; logged)
---   :arrests name count       (set their arrest count for team unlocks)
+--   :arrests name count       (set their arrest count for unlocks)
 --   :stats name               (per-agency duty hours, rank, certs and service stats)
 --   :log (last 10 admin actions on this server)
 --   :weather kind             :time hour               :medical (spawn an NPC call)
@@ -232,7 +232,7 @@ local function run(admin: Player, message: string)
 			character:PivotTo(a.CFrame * CFrame.new(0, 0, -5))
 		end
 	elseif command == "team" and need() then
-		-- Any id from the Jobs menu (GPD, SWAT, Trucker...). Skips requirements and agency slot limits.
+		-- Any id from the Jobs menu (GPD, SBI, Trucker...). Skips requirements and agency slot limits.
 		for _, entry in JobList.list do
 			if string.lower(entry.id) == string.lower(args[2] or "") then
 				TeamService.assign(target :: Player, entry, nil)

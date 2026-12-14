@@ -24,7 +24,7 @@ MapBuilder, DataService, CuffService, JailService, DispatchService, CrimeService
 | Dispatch calls, spawned cars, job targets | Service tables | no |
 
 ## Jobs menu
-`JobList` (shared) merges `TeamConfig` (agencies and units) with `Jobs` (civilian jobs). `TeamService` checks and assigns, `CallsignService` owns callsigns, `ProgressionService` owns requirements and arrest credit. A unit's Team carries its agency's `TeamId` plus a `UnitId`, so anything keyed by team id treats SWAT as GPD.
+`JobList` (shared) merges `TeamConfig` (agencies) with `Jobs` (civilian jobs). `TeamService` checks and assigns, `CallsignService` owns callsigns, `ProgressionService` owns requirements and arrest credit. SWAT, SERT and ERT aren't teams: `TeamConfig.units` holds their unlock rules for the Clothing Locker, which isn't built yet.
 
 ## Incidents
 `IncidentService` owns every emergency (in memory only). `DispatchService` is the view: it shows incidents to the right teams and handles 911, respond, status, clear and panic. Systems open incidents with `DispatchService.open({...})` and close them with `IncidentService.resolve(id, text, cancelled?)`. Rewards should check `IncidentService.claimReward(id, player)` so each player is paid once per incident.
