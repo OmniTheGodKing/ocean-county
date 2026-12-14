@@ -7,6 +7,8 @@ Kendrick rejected the look of the first 21 models. They're still in `assets/vehi
 
 **Danton Striker Pursuit is done and in the game (2026-12-14)**, modeled from `refs/charger` photos. New part names: `LampGlass` and `BarGlass` (clear covers over the lamps), `Fixed_<Name>` (a color from `fixed` in `STYLES`). Uploaded models load through `src/server/VehicleAssets.luau`, no Studio import needed.
 
+**Keystone Guardian Pumper is done and in the game (2026-12-14)**, from `refs/pumper`. Trucks add `Plate` (Roblox diamond plate) and `WheelRear`, `WheelRimRear`, `WheelHubRear` (one finished dual per side, x set by `rearTrack` in `STYLES`).
+
 **Forge Vanguard Utility is the first redo, OK'd "fine for now" in Blender.** Exported, not imported into Studio yet.
 - Files: `tools/blender/forge_vanguard.py` (build script), `forge_vanguard.blend`, `patrol_suv.py` (shared helpers), `textures/` (original, from `make_textures.js`). Reference photos stay local in `refs/`, not in git.
 - 39,688 tris, body 10,512, one wheel mesh used four times. White slick look only, no liveries yet.
