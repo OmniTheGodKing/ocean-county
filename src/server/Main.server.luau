@@ -41,6 +41,7 @@ local TrafficStopService = require(script.Parent.TrafficStopService)
 local TeamService = require(script.Parent.TeamService)
 local TutorialService = require(script.Parent.TutorialService)
 local TowService = require(script.Parent.TowService)
+local VehicleAssets = require(script.Parent.VehicleAssets)
 local VehicleCareService = require(script.Parent.VehicleCareService)
 local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
@@ -62,6 +63,7 @@ local function start(name: string, fn: () -> ())
 	end
 end
 
+start("VehicleAssets", VehicleAssets.start) -- downloads in the background
 start("MapBuilder", MapBuilder.start)
 start("WeatherService", WeatherService.start)
 start("DataService", DataService.start)

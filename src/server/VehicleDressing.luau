@@ -74,6 +74,13 @@ local STYLES: { [string]: Style } = {
 		plateSize = Vector2.new(0.84, 0.4) * K,
 		plateZ = 7.65 * K,
 	},
+	danton_striker = {
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.25,
+		rimColor = Color3.fromRGB(24, 24, 26),
+		rimMaterial = METAL,
+		grillePlain = true,
+	},
 }
 
 local warned: { [string]: boolean } = {}
@@ -390,6 +397,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		elseif name == "Glass" then
 			setLook(part, style.glassColor or Color3.fromRGB(40, 55, 70), Enum.Material.Glass)
 			part.Transparency = style.glassTransparency or 0.35
+		elseif name == "LampGlass" or name == "BarGlass" then -- clear covers: the lamps inside must show through
+			setLook(part, if name == "LampGlass" then Color3.fromRGB(70, 75, 80) else Color3.fromRGB(210, 215, 220), Enum.Material.Glass)
+			part.Transparency = if name == "LampGlass" then 0.7 else 0.75
+			part.CastShadow = false
 		elseif name == "Trim" then
 			setLook(part, Color3.fromRGB(22, 22, 24), PLASTIC)
 		elseif name == "Chrome" or name == "Silver" then
