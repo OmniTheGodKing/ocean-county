@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-14
+- GPD rooms: detailed office, storage and seating furniture modeled and checked in the patrol office. Not in the game until it's uploaded.
 - New MDT: look up people and plates, live map, BOLOs and active units. 911 calls show up right away.
 - Radio has four channels with voice. Hold N to talk. 911 is on the ; key now.
 - You can arrest someone anywhere if you have grounds. New taser, baton and a surrender pose.

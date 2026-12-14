@@ -85,7 +85,7 @@ def desk(name, flip, second):
         for i in range(3): paper(g, Q @ T(0, 0, .066 + k * .3 + i * .015), .86, 1.14, ("Paper", "Cream", "Paper")[i], i == 2, (2, -3, 1)[i])
     paper(g, D @ T(s_ * 1.75, .75, 0), .95, 1.22, "Paper", True, -s_ * 8); add(g, "Pen", lathe([(0, 0), (.02, .05), (.026, .08), (.026, .66), (0, .7)], 10), "Navy", D @ T(s_ * 1.9, .9, .045) @ Rz(40) @ Rx(90))
     Q = D @ T(-s_ * 2.6, .45, 0); add(g, "Folder", cube((.98, 1.28, .03), .008, 1), "Navy", Q @ T(0, 0, .015) @ Rz(5)); add(g, "Folder", cube((.98, 1.28, .03), .008, 1), "Cream", Q @ T(.02, 0, .047) @ Rz(-4))
-    Q = D @ T(-s_ * 2.85, -.7 + (.1 if second else 0), 0) if not second else D @ T(-s_ * 2.7, 1.25, 0)
+    Q = D @ T(s_ * 1.35, -.75, 0) if not second else D @ T(-s_ * 2.7, 1.25, 0)
     add(g, "Mug", lathe([(0, 0), (.15, 0), (.17, .02), (.175, .38), (.17, .4), (.155, .39), (.15, .32), (0, .315)], 24), "Ceramic" if flip else "Navy", Q); add(g, "Handle", tube([(.165 + .13 * math.sin(a), 0, .2 - .11 * math.cos(a)) for a in [i * math.pi / 7 for i in range(8)]], .024, 6), "Ceramic" if flip else "Navy", Q @ Rz(70))
     if not second:  # phone
         Q = D @ T(-s_ * 2.45, -.75, 0) @ Rz(s_ * 18); bm = cube((1.1, .95, .2), .035, 3)

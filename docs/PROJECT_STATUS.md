@@ -2,6 +2,14 @@
 
 Updated: 2026-12-14
 
+## GPD rooms rebuild (2026-12-14, started 5am ET)
+Kendrick said the police station rooms are low poly. They're right: the rooms still use Part stand-ins, because nothing modeled has been uploaded (the approved lobby included).
+- Done: 14 detailed props in `tools/blender/props/police_set.py`, baked to the lobby standard, plus carpet and ceiling tile. Patrol office looked at in Studio beside a player. The other rooms have the same props placed but have not been looked at.
+- To see it: bake, then `tools/studio/stage_rooms.js` (steps are at the top of both files). It shows from memory in Edit mode, nothing uploaded.
+- **The game itself has not changed yet.** It needs Kendrick's yes to upload, then a service that swaps the stand-ins by PropId and keeps their invisible boxes for collision and seats.
+- Still stand-ins: table, podium, gun rack, evidence table, radio charger, kitchen, sofa, interview table, booking desk, height chart, cell bunk and toilet, workbench, tool chest, extinguisher, wall screens. Walls are still plain plaster, doors and window frames still plain parts.
+- Trim later: the vending machine is 17,820 triangles.
+
 ## Wake-up briefing, overnight build (2026-12-14)
 All 8 systems from `Feature Spec v1.txt` are in the game, and six buildings have real rooms with working doors. Everything is committed locally. Nothing was pushed, uploaded or published, and no live data was touched.
 
