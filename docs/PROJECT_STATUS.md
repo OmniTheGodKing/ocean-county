@@ -1,6 +1,13 @@
 # Project status
 
-Updated: 2026-12-13
+Updated: 2026-12-14
+
+## Handoff, overnight build (2026-12-14, 2:30am)
+Kendrick's brief: build systems 2 to 8 of `Feature Spec v1.txt`, plus interiors and vehicles, all night. No pushes, no uploads, no live data.
+- **Plan and file ownership:** `BC_SYSTEMS_DESIGN.md`. Decisions and prices: the 2026-12-14 rows in `DESIGN_DECISIONS.md`. Looks: `ART_RULES.md`. Things waiting on an upload yes: `UPLOAD_QUEUE.md`.
+- **Committed:** remotes, save v14, and stub services for voice, less-lethal, locker, dealer, store and equipment (they start but do nothing yet).
+- **Mid-flight:** one agent per system, at most three at a time. Nine at once hit the 5-hour limit within minutes. Uncommitted files in the tree belong to them.
+- **Next step if this stops here:** run `bash scripts/check.sh`, look at `git status`, finish the systems in contract order (A to F), then interiors.
 
 ## State
 - Berkeley County feature set (Kendrick's Dec 13 spec, 8 systems, order and status in `TASKS.md`). **System 1 is in:** Jobs menu (M) with live slot counts, 4-digit callsigns unique across the server, SBI locked until its requirements are met (the menu shows which ones are), and arrest pay ($100, same pair once per 20 min, 12 an hour) that also counts toward unlocks. Save schema v13 (`arrestCredits`). SWAT, SERT and ERT are outfits within GPD, OCSO and CSHP, not teams; their unlock rules wait in `TeamConfig.units` for the Clothing Locker. Play tested solo in Studio on PC and phone sizes. Owed: two real players booking, callsign clash, full slots (R71, R72).
@@ -37,10 +44,10 @@ Updated: 2026-12-13
 - Mesh downtown (2026-12-13): **in the game** (Studio play tests only, published servers still get the old map). 45 buildings, 12 blocks, 776,368 tris, 418 meshes. Uploaded to crazy_hair6578, ids in `assets/map/blocks/assets.json`. `MeshBlocks.luau` loads each block at server start, swaps out the Part buildings and keeps them if a block fails. Play tested: 12 of 12 blocks load, all 418 meshes within 0.002 studs, walls solid, power tags kept. Owed: the old buildings staying when a block fails to load, a published server, frame rate on a phone. GPD HQ, the town square, the outer lots and the south bank are still Parts.
 - Scale x1.33 (2026-12-13, Kendrick's call, judged beside a player): buildings, blocks, sidewalks, lots, houses and vehicles are 4/3 bigger, road widths and speeds unchanged. Map: `S` in `tools/map/build_downtown.js` (also `PLOT_SCALE` and the river in `DowntownMap.luau`). Vehicles: `SCALE` in `Vehicles.luau`. Tested in Studio: downtown loads, river water and 12 houses in place, code-built GPD SUV spawns, drives straight, reaches its 110 cap, brakes and turns. Owed: the other vehicles, mesh vehicles under the new scale, rear seats and head room, towing, repair bay, ambulance loading, the full autopilot route, the old placeholder map with bigger cars.
 - GPD HQ interior (2026-12-13, uncommitted, not in the game): the box-built version (`tools/map/gpd_interior.js`, facade changes in `downtown_places.js`) was **rejected on looks**, keep it as a floor plan only. **Front desk approved by Kendrick, it sets the standard for the whole station.** Lobby built around it to the same standard (`tools/blender/props/lobby.py`, shared tools in `propkit.py`): stone hall, walnut ceiling, floor seal, ring lights, waiting area, flags, staff door, glass entrance. About 118k tris with the desk, 29 mesh parts, 16 full texture sets and 2 shadow sheets. Seen in Studio from memory beside a player with `tools/studio` (nothing uploaded), under Realistic lighting (looks right) and the game's current lighting (holds up, but walls wash out too bright with shadows off). Kendrick likes the lobby; the badge became a GPD city shield (no star, no Ocean County, those are for the sheriff). Poly count gets trimmed later (Kendrick). The outside of the building still has the old star badge. Owed: collision parts, seats you can sit on, fitting it into the real building (door header height differs from the facade), play test, phone frame rate and texture memory, upload (needs an OK), a call on turning shadows on game-wide.
-- Everything since the baseline is **statically checked only** (Rojo build, Selene, luau-lsp). Nothing has been run in Studio yet.
+- Studio play testing started 2026-12-13. Anything not marked play tested above is statically checked only.
 
 ## Blockers (need Kendrick)
-1. **Roblox Studio MCP**: Studio side done (MCP server on, shows MCP Ready; Rojo serving) and `Roblox_Studio` is in `~/.claude.json` pointing at StudioMCP.exe. The server answers by hand but the tools didn't load in the old chat; a new Claude session should pick them up.
+1. **Roblox Studio MCP**: solved, the tools work.
 2. **Vehicle model import**: on hold. Don't import the first 21. The new Forge Vanguard (`assets/vehicles/fbx/forge_vanguard.fbx`) is the pilot: importing uploads its meshes to Kendrick's account, so it needs a yes first.
 3. **Save to Roblox** (Kendrick OK'd creating the game on his account), then Security > Enable Studio Access to API Services for real DataStore tests.
 
@@ -49,7 +56,7 @@ System 2 of the Berkeley County set: the MDT (Queries with Records and Dispatch 
 
 Older queue: Finish the x1.33 tests owed above, starting with the other vehicles. Studio runtime testing (R1-R70) is now the bottleneck: most of the addendum build order exists as static-checked code. Held until tested: supply chains, used car market, NPC traffic, performance tuning. Without Studio, only low-risk polish and fixes.
 
-**Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT. Blocked on the Studio MCP.
+**Studio runtime testing is required** before anything is called working: R1-R49 in `TESTING.md`, starting with join, the v7-v11 save migrations, pay, dispatch, jail and the MDT.
 
 ## Tests run this session
 Static integration audit (2026-12-09): no require cycles, every service started once, all injected hooks have safe defaults, 32 remotes match default.project.json, no stale attribute reads, migrate chain v1-v11 consistent, no keybind conflicts. Static only; not a substitute for Studio.
