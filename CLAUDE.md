@@ -20,7 +20,7 @@ Roblox police/civilian roleplay game. Kendrick is owner and creative director; C
 - Writing style for docs: concise, casual, no em dashes.
 
 ## Addendum rules (confirmed by Kendrick)
-- Emergency services are paid for active duty time only. Never add cash for arrests, calls, tickets, treatments, fires or other outcomes.
+- Emergency services are paid for active duty time, plus cash for a valid completed arrest (Kendrick, 2026-12-13, reverses the old rule). Never add cash for calls, tickets, treatments, fires or other outcomes. Arrest pay and the arrest count always go through the grounds check and the farming guards, and the count stays on the server.
 - No overhead WANTED markers. Never replicate hidden suspect/warrant state to other clients (player attributes replicate to everyone). Lookups only return what the officer could legitimately know.
 - Civilians can refuse ID unless the server has real grounds (stop or incident-linked detention). Clients can't assign suspicion.
 - Player freedom first: never gate manual controls or ordinary RP actions (lights, siren, tones, horn, attempting a stop). Server checks go at the enforcement step (compulsory ID, detention, citations, charges). An ungrounded encounter can be refused or left with no wanted level or charges.
