@@ -144,6 +144,9 @@ function render()
 				keyLine(control)
 			end
 		end
+		section("Credits")
+		-- Needed by the map data's license (ODbL): downtown's building footprints come from OpenStreetMap
+		UI.label(list, "Map data © OpenStreetMap contributors (openstreetmap.org/copyright)", 14, UI.MUTED)
 	elseif currentTab == "police" then
 		drawKeys("police", if ctx.isLaw then nil else "These are for police. Join GPD, OCSO or CSHP with M.")
 	elseif currentTab == "fire" then

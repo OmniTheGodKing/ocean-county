@@ -40,7 +40,18 @@ Judged beside a Roblox player, not in real metres. Everything is laid out in the
 3. It writes the block's `.json` and `.glb` to `assets/map/blocks/`.
 4. Review it in Studio (below).
 
-Do not add it to `default.project.json` or `src/` until Kendrick has reviewed it and the meshes are uploaded.
+Upload it only after Kendrick has reviewed it (below).
+
+## Getting a block into the game
+
+1. Ask Kendrick first: uploads are permanent, on his account. Check `assets/map/blocks/assets.json` so nothing goes up twice.
+2. Upload the `.glb` with `open_cloud_invoke` (assetType Model) from a Studio window with "Ocean County: Prototype V1" open (place 84191191789298). Local files can't hold MCP permissions. `assets/map/blocks` is an approved folder there.
+3. Put the asset id in `assets.json`, then run `node tools/map/build_mesh_blocks.js`. It writes `src/server/MeshBlockData.luau`.
+4. Play test and look for "12 of 12 mesh blocks in place" in the output.
+
+If a `.glb` changes, it needs a new upload and a new id. The loader rejects a block whose mesh sizes don't match the data.
+
+The importer turns the whole model, stores every mesh facing backwards (180 degrees) and drops the colors. `MeshBlocks.luau` fixes all three.
 
 ## Reviewing in Studio
 
@@ -67,7 +78,7 @@ Checked in Studio on 2026-12-13: triangle count matches Blender, no building ove
 - Offices alone is 44,280 tris.
 - `window_bay`, `window_pair` and `window_wide` are slightly over the tri targets I set: 252, 312 and 212 against 220, 260 and 200.
 - Buildify's license terms are not checked yet. Only its node group is used, and its sample meshes are not exported.
-- The OpenStreetMap credit "© OpenStreetMap contributors" is not in the game yet. It must show somewhere players can find it before a map based on this data ships.
-- Nothing is uploaded and the game still loads the old block. Uploading needs the asset:read and asset:write toggles in Studio's Assistant Settings > MCP Permissions, plus an approved upload folder. Then DowntownMap/Rojo needs the asset ids.
+- The OpenStreetMap credit is at the bottom of Help (F1) > first tab. Keep it: the data license needs it.
+- Players see the old Part buildings for a moment at server start while the meshes download.
 
 Licenses are listed in `docs/DEPENDENCIES.md`.

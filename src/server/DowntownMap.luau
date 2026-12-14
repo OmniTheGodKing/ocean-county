@@ -8,6 +8,8 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 
+local MeshBlocks = require(script.Parent.MeshBlocks)
+
 export type Kit = {
 	setMap: (Folder) -> (),
 	spawnPad: (teamId: string, position: Vector3) -> (),
@@ -84,6 +86,13 @@ function DowntownMap.build(kit: Kit): boolean
 		end
 		map:Destroy()
 		workspace.Terrain:FillBlock(CFrame.new(RIVER_CENTER), RIVER_SIZE, Enum.Material.Air)
+	end
+	if ok then
+		-- The mesh buildings download from Roblox, so players start on the Part ones and each block swaps when it's ready
+		task.spawn(function()
+			local done, total = MeshBlocks.run(map)
+			print(`[DowntownMap] {done} of {total} mesh blocks in place`)
+		end)
 	end
 	return ok
 end
