@@ -461,6 +461,13 @@ local function piece(ctx: Ctx, name: string, accType: Enum.AccessoryType, attach
 		mine.CFrame = handleOffset:Inverse()
 		mine.Parent = h
 		h.CFrame = (anchor.Parent :: BasePart).CFrame * anchor.CFrame * handleOffset
+		-- Welds only move parts inside the workspace, and the locker preview isn't in it, so put each piece in place too
+		for _, p in acc:GetChildren() do
+			local own = p:FindFirstChild("GearWeld")
+			if p:IsA("BasePart") and own and own:IsA("Weld") then
+				p.CFrame = h.CFrame * own.C0
+			end
+		end
 		local weld = Instance.new("Weld")
 		weld.Name = "AccessoryWeld"
 		weld.Part0 = anchor.Parent :: BasePart

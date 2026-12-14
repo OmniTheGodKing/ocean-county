@@ -189,7 +189,7 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 	end
 
 	-- Plate
-	local plateOffset = Vector3.new(0, 0.5 * K + s.bodyH * 0.35, s.L / 2 + 0.12 * K)
+	local plateOffset = Vector3.new(0, VehiclePackages.BASE + s.bodyH * 0.35, s.L / 2 + 0.12 * K)
 	if meta and dressed then
 		plateOffset = Vector3.new(0, dressed.groundY + meta.height * 0.2, meta.rearZ + 0.1 * K)
 	end
@@ -219,7 +219,7 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 	surface.Parent = plate
 
 	-- Seats
-	local seatY = if meta and dressed then dressed.groundY + 1.7 * K else 1.2 * K
+	local seatY = if meta and dressed then dressed.groundY + 1.7 * K else VehiclePackages.BASE + 0.7 * K
 	local function seat(name: string, x: number, z: number, isDriver: boolean): Seat | VehicleSeat
 		local st: Seat | VehicleSeat = if isDriver then Instance.new("VehicleSeat") else Instance.new("Seat")
 		st.Name = name
@@ -257,8 +257,8 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 	seat("RearLeft", -seatX, rearZ, false)
 	seat("RearRight", seatX, rearZ, false)
 
-	-- Wheels: x outside the body, front at -Z
-	local wheelX = s.W / 2 + 0.7 * K
+	-- Wheels: tucked into the body, front at -Z
+	local wheelX = VehiclePackages.wheelX(s)
 	local wheelZ = s.L * 0.33
 	local axles = { -wheelZ, wheelZ }
 	local wheelR = s.wheelR
@@ -279,6 +279,18 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 			wheel.Shape = Enum.PartType.Cylinder
 			if not meta then
 				VehiclePackages.addRim(model, wheel, wheelR, wheelW) -- stand-in rim and hub (mesh cars bring their own)
+			end
+			if not meta then
+				-- The stand-in's wheels sit inside its collision boxes
+				for _, name in { "Chassis", "Body" } do
+					local other = model:FindFirstChild(name)
+					if other and other:IsA("BasePart") then
+						local pass = Instance.new("NoCollisionConstraint")
+						pass.Part0 = wheel
+						pass.Part1 = other
+						pass.Parent = wheel
+					end
+				end
 			end
 			wheel.CustomPhysicalProperties = PhysicalProperties.new(0.7 / K ^ 3, 2, 0, 100, 1)
 

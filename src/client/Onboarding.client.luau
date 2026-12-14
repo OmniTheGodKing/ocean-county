@@ -331,8 +331,8 @@ local function layoutCard()
 		card.AnchorPoint = Vector2.new(0.5, 0)
 		card.Position = UDim2.new(0.5, 0, 0, 56)
 	else
-		card.AnchorPoint = Vector2.new(1, 0)
-		card.Position = UDim2.new(1, -16, 0.12, 0)
+		card.AnchorPoint = Vector2.new(0, 0) -- left, since cash and the mic sit on the right
+		card.Position = UDim2.new(0, 16, 0.12, 0)
 	end
 end
 layoutCard()

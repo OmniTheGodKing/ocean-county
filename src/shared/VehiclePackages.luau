@@ -377,6 +377,12 @@ end
 -- finish(part, collides) is where the caller welds (server) or anchors (preview). Wheels are only built here
 -- when withWheels is true (the preview); the server builds real physics wheels and calls addRim on them.
 -- config must already carry the package look (use Packages.effective).
+-- Stand-in stance: where the bottom of the body sits above the chassis center, and how far in the wheels tuck
+Packages.BASE = -0.45 * K
+function Packages.wheelX(s: Shape): number
+	return s.W / 2 - 0.5 * K
+end
+
 function Packages.buildBody(model: Model, finish: Finish, at: CFrame, config: Vehicles.VehicleConfig, s: Shape, look: Look, opts: Options, withWheels: boolean)
 	local function piece(name: string, size: Vector3, where: Vector3 | CFrame, color: Color3, material: Enum.Material?, collide: boolean?): Part
 		local p = Instance.new("Part")
@@ -404,7 +410,7 @@ function Packages.buildBody(model: Model, finish: Finish, at: CFrame, config: Ve
 	end
 
 	local paint = look.color
-	local base = 0.5 * K
+	local base = Packages.BASE
 	local belt = base + s.bodyH
 	local lowH = s.bodyH * 0.62
 	local roofY = belt + s.cabH
@@ -495,7 +501,7 @@ function Packages.buildBody(model: Model, finish: Finish, at: CFrame, config: Ve
 		piece("Box", Vector3.new(s.W + 0.2 * K, s.box, boxLength), Vector3.new(0, belt + s.box / 2, boxStart + boxLength / 2), paint)
 	end
 	if config.id == "PlowTruck" then
-		piece("PlowBlade", Vector3.new(s.W + 2 * K, 2.4 * K, 0.6 * K), Vector3.new(0, 1.7 * K, -half - 0.7 * K), Color3.fromRGB(200, 200, 205), Enum.Material.Metal, true)
+		piece("PlowBlade", Vector3.new(s.W + 2 * K, 2.4 * K, 0.6 * K), Vector3.new(0, base + 1.2 * K, -half - 0.7 * K), Color3.fromRGB(200, 200, 205), Enum.Material.Metal, true)
 	end
 	local stripeH = s.bodyH * (if look.livery == "bw" then 0.5 else 0.22)
 	if look.accent and look.livery ~= "slick" and look.livery ~= "twotone" then
@@ -566,8 +572,16 @@ function Packages.buildBody(model: Model, finish: Finish, at: CFrame, config: Ve
 		}, config, opts)
 	end
 
+	-- Dark wheel openings, so the wheels sit in the body instead of outside it
+	for _, z in { -s.L * 0.33, s.L * 0.33 } do
+		for _, side in { -1, 1 } do
+			local arch = piece("Arch", Vector3.new(1.3 * K, s.wheelR * 2.3, s.wheelR * 2.3), Vector3.new(side * (s.W / 2 - 0.62 * K), -0.3 * K, z), BLACK)
+			arch.Shape = Enum.PartType.Cylinder
+		end
+	end
+
 	if withWheels then
-		local wheelX = s.W / 2 + 0.7 * K
+		local wheelX = Packages.wheelX(s)
 		for _, z in { -s.L * 0.33, s.L * 0.33 } do
 			for _, side in { -1, 1 } do
 				local pos = Vector3.new(side * wheelX, -0.3 * K, z)
@@ -582,7 +596,7 @@ end
 
 -- Where the light rig (floods, glows) goes for a code-built car; same numbers the old builder used
 function Packages.rigFor(s: Shape): { headX: number, headY: number, headZ: number, roofY: number, roofZ: number, frontZ: number }
-	local base = 0.5 * K
+	local base = Packages.BASE
 	return {
 		headX = s.W / 2 - K,
 		headY = base + s.bodyH * 0.6,
