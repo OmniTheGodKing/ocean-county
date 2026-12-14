@@ -94,6 +94,23 @@ local STYLES: { [string]: Style } = {
 		seatY = 1.08 * K, -- keeps hair and hats under the roof
 		fixed = { Amber = Color3.fromRGB(226, 120, 24) },
 	},
+	forge_medix = {
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.3,
+		glassMaterial = PLASTIC,
+		grillePlain = true,
+		lampClear = true,
+		rearTrack = 2.721 * K,
+		seatY = 2.5 * K,
+		plateY = 1.61 * K,
+		plateSize = Vector2.new(0.9, 0.45) * K,
+		plateZ = 11.2 * K,
+		fixed = {
+			Pinstripe = Color3.fromRGB(48, 53, 66),
+			Frost = Color3.fromRGB(188, 194, 197),
+			AmberLens = Color3.fromRGB(225, 129, 25),
+		},
+	},
 	keystone_guardian = {
 		glassColor = Color3.fromRGB(12, 14, 16),
 		glassTransparency = 0.3,
