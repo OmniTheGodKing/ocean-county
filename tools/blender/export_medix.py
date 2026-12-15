@@ -42,7 +42,7 @@ def collect():
 def measure(parts):
     """Chassis numbers in studs (front is -Z in Roblox, +y here)."""
     P = {n: np.array([v.co[:] for v in b.verts]) for n, b in parts.items()}; body = np.concatenate([p for n, p in P.items() if not n.startswith(("Wheel", "Decal"))]); r = lambda x: round(float(x), 3)
-    front, rear, w = body[:, 1].max(), body[:, 1].min(), P["Wheel"]; bar = np.concatenate([p for n, p in P.items() if "_Bar" in n]); ax = D.WB / 2 * S; cab = P["Paint"][P["Paint"][:, 1] > (D.CABX + .1 - D.WB / 2) * S]
+    front, rear, w = body[:, 1].max(), body[:, 1].min(), P["Wheel"]; bar = np.concatenate([p for n, p in P.items() if "_Bar" in n]); ax = D.WB / 2 * S; sk = np.concatenate([P["Paint"], P["Livery_stripe"]]); cab = sk[sk[:, 1] > (D.CABX + .1 - D.WB / 2) * S]      # cab sheet is all livery now
     return {"name": V.NAME, "length": r(front - rear), "width": r(2 * np.abs(P["Plate"][:, 0]).max()), "height": r(body[:, 2].max()), "frontAxleZ": r(-ax), "rearAxleZ": r(ax), "trackHalf": r(D.FY0 * S),
             "wheelRadius": r(w[:, 2].max()), "wheelWidth": r(np.ptp(w[:, 0])), "frontZ": r(-front), "rearZ": r(-rear), "seatRowsZ": [r((D.WB / 2 - x) * S) for x in SEATS], "dualRear": False,
             "roofY": r(cab[:, 2].max()), "lightbarZ": r(-(bar[:, 1].min() + bar[:, 1].max()) / 2), "liveries": ["stripe"]}

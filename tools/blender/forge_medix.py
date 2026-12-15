@@ -32,10 +32,10 @@ V = Vector
 pi = math.pi
 
 FIXED = {  # linear RGB, metallic, roughness
-    "Fixed_Pinstripe": ((.030, .036, .055), 0, .3), "Fixed_AmberLens": ((.75, .22, .01), 0, .25), "Fixed_Frost": ((.50, .54, .56), 0, .5),
+    "Fixed_Pinstripe": ((.004, .004, .005), 0, .3), "Fixed_Ghost": ((.035, .035, .037), 0, .35), "Fixed_ChevronGrey": ((.30, .30, .30), .3, .35), "Fixed_AmberLens": ((.75, .22, .01), 0, .25), "Fixed_Frost": ((.50, .54, .56), 0, .5),
 }
 LOOK = {  # preview only: color, metallic, roughness, alpha, glow
-    "Paint": ((.80, .81, .82), 0, .18, 1, 0), "Livery_stripe": ((.86, .16, .008), 0, .22, 1, 0), "Glass": ((.012, .016, .018), 0, .05, .62, 0),
+    "Paint": ((.007, .0075, .009), 0, .18, 1, 0), "Livery_stripe": ((0, .122, .33), 0, .22, 1, 0), "Glass": ((.012, .016, .018), 0, .05, .62, 0),
     "Trim": ((.018, .018, .019), 0, .6, 1, 0), "Gloss": ((.008, .008, .009), 0, .2, 1, 0), "Chrome": ((.80, .80, .82), 1, .07, 1, 0),
     "Silver": ((.60, .61, .62), .85, .34, 1, 0), "SilverDark": ((.20, .20, .21), .7, .42, 1, 0), "Plate": ((.66, .67, .68), .95, .30, 1, 0),
     "Interior": ((.035, .035, .038), 0, .8, 1, 0), "Grille": ((.008, .008, .009), 0, .8, 1, 0), "LampHousing": ((.010, .010, .011), 0, .45, 1, 0),
@@ -453,6 +453,7 @@ def well(cx, r, y0, depth, z0):
 
 # livery on the cab: band along the doors that ends in a forward slash on the fender, thin dark line over and under it
 BAND = (.90, 1.17)
+PIN = [(.655, .685), (.800, .850)]                                     # the two thin black lines low on the sides, cab and box
 def slash(z): return 4.17 + (z - 1.0) * .42
 def cab_band(z0, z1, cut=0.0): return [(CABX, z0), (slash(z0) - cut, z0), (slash(z1) - cut, z1), (CABX, z1)]
 WIN = rounded([(3.535, 1.405), (3.262, 1.840), (3.170, 1.882), (2.765, 1.890), (2.715, 1.405)], [.045, .10, .05, .06, .05], 4)
@@ -466,7 +467,7 @@ def build_cab():
     DOOR = DOOR_PTS[:]; rail_u = U(4.16); DOOR[4:6] = [tuple(cab(rail_u, v)[k] for k in (0, 2)) for v in (W(10.72), W(8.75))]; DOOR = rounded(DOOR, [.05, .25, .05, .05, .05, .05, .05], 3)
     win = [side(*p) for p in dense(WIN, .16)]; ring = [side(*p) for p in dense([tuple(p) for p in inset(ccw(WIN), -.022)], .16)]
     us = [0, .6, 1.2, 1.8, 2.3, 2.7, 3.0, 3.3, 3.6, 3.9, 4.4, 4.9, 5.3, 5.7, 6.1, 6.6, 7.2, 8, 9, 10]; vs = [0, .35, .7, 1.05, 1.45, 1.9, 2.5, 3.2, 4, 4.7, 5.2, 5.7, 6.2, 6.8, 7.4, 7.9, 8.3, 8.8, 9.4, 10.2, 11]
-    stripes = [cab_band(*BAND), cab_band(BAND[1] + .030, BAND[1] + .048, -.03), cab_band(BAND[0] - .048, BAND[0] - .030, -.03)]; st = [[side(*p) for p in dense(s, .12)] for s in stripes]
+    st = [[side(*p) for p in dense([(CABX - .02, z0), (3.80, z0), (3.80, z1), (CABX - .02, z1)], .12)] for z0, z1 in PIN]
     box = [(0, 0), (1, 0), (1, 1), (0, 1)]; hole = [side(x, z) for x, z in arch(WB, ARCH_F, 22, .435)[1:-1]]; hole = [(1.05, hole[0][1])] + hole + [(1.05, hole[-1][1])]
     L = [(box, True), (glass, True), (black, True), (win, True), (ring, True), (hole, True)] + [(s, True) for s in st]
     L += [([(U(u), 0), (U(u), 1)], False) for u in us[1:-1]] + [([(0, W(v)), (1, W(v))], False) for v in vs[1:-1]]
@@ -477,8 +478,7 @@ def build_cab():
         if inside(c, black): return ("Gloss", 0, None)
         if inside(c, win): return ("Glass", -.010, "Trim")
         if inside(c, ring): return ("Trim", 0, None)
-        if inside(c, st[0]): return ("Livery_stripe", 0, None)
-        return ("Fixed_Pinstripe" if inside(c, st[1]) or inside(c, st[2]) else "Paint", 0, None)
+        return ("Fixed_Pinstripe" if any(inside(c, s) for s in st) else "Livery_stripe", 0, None)
     def half():
         panel(cab, L, classify, cab_n)
         seam(cab, [side(*p) for p in dense(DOOR, .085)], closed=True)
@@ -487,10 +487,10 @@ def build_cab():
         path = [(k / 18, min(k / 18 * 3, 1)) for k in range(19)]; seam(past, [(U(4.02), -.006), (U(4.02), 0)] + [(U(4.02 - .18 * s + .20 * math.sin(s * pi) ** 2), W(5.5 * s)) for s, e in path[1:]], w=.019)      # hood gap
         # turned-in edge along the nose and the sill
         e = [(U(i / 3), 0) for i in range(31)]; vs_ = [q for p in e for q in (cab(*p), cab(*p) - cab_n(*p) * .004 - V((.0, 0, .0)) + V((-.035, 0, 0)))]
-        add("Paint", vs_, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(e) - 1)])
+        add("Livery_stripe", vs_, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(e) - 1)])
         well(WB, ARCH_F, .99, .52, .38)
         lip = arch(WB, ARCH_F, 22, .435)[1:-1]; S = [side(*p) for p in lip]; q = [cab(*p) for p in S]
-        add("Paint", [w for p in q for w in (p, p + V((0, -.05, 0)))], [(2 * i + 1, 2 * i, 2 * i + 2, 2 * i + 3) for i in range(len(q) - 1)])
+        add("Livery_stripe", [w for p in q for w in (p, p + V((0, -.05, 0)))], [(2 * i + 1, 2 * i, 2 * i + 2, 2 * i + 3) for i in range(len(q) - 1)])
     both(half)
 
 
@@ -656,18 +656,30 @@ RR = .062                                                             # roof edg
 RARCH = (.452, .385)                                                  # rear wheel opening: radius, center height
 KICK = .66                                                            # top of the diamond plate under the rear doors
 RDOOR = (0, .640, .705, 2.225)                                        # one rear door: y, z
-TIE = [(.852, .870), BAND, (1.200, 1.218)]
 DOORS = {  # x0, x1, z0, z1, hinge side (-1 rear, 1 front, 0 top), handle (x, z)
     "R": [(.985, 1.775, .465, 2.350, -1, (1.085, 1.275)), (1.850, 2.440, .905, 2.160, 1, (1.935, 1.275)), (1.850, 2.440, .465, .825, 0, (2.145, .645)), (-1.700, -1.110, .465, 2.225, -1, (-1.195, 1.275))],
     "L": [(1.850, 2.440, .465, 2.290, 1, (1.935, 1.275)), (1.180, 1.770, .465, 1.330, 1, (1.260, 1.035)), (.580, 1.170, .465, 1.330, -1, (1.090, 1.035)), (-1.700, -1.110, .465, 2.225, -1, (-1.195, 1.275))],
 }
 ENTRY_WIN = (1.175, 1.590, 1.455, 2.065)
-DECAL = (-.930, .770, 1.560, 1.910)
+BLUE = rounded([(BOXR - .3, BOXZ - .2), (BOXF + .3, BOXZ - .2), (BOXF + .3, 1.225), (.555, 1.225), (.090, 1.690), (-.790, 1.690), (-1.255, 1.225), (BOXR - .3, 1.225)], [0, 0, 0, .05, .05, .05, .05, 0], 3)
 
 
-def bars(d):  # raked bars at the back of the box: x offset of both edges at the band, and their width
-    return [((x + (z - 1.0) * .42), z) for x, z in d]
-BARS = [bars([(-1.72, BAND[1] - .001), (-1.52, BAND[1] - .001), (-1.52, 2.60), (-1.72, 2.60)]), bars([(-1.475, 1.2185), (-1.425, 1.2185), (-1.425, 2.60), (-1.475, 2.60)])]
+def star(c, L=1.40, w=.40, r=.045):
+    """Our star: three rounded bars, one upright and two at 60 degrees, with a staff and snake left open in the upright one."""
+    a, t, P = w / 2, L / 2, []
+    for k in range(6):
+        q = math.radians(90 + 60 * k); d, n = V((math.cos(q), math.sin(q))), V((-math.sin(q), math.cos(q))); m = math.radians(120 + 60 * k)
+        P += [c + d * t - n * a, c + d * t + n * a, c + V((math.cos(m), math.sin(m))) * a / math.sin(pi / 6)]
+    outline = rounded([tuple(p) for p in P], [r, r, .012] * 6, 3)
+    sx, sw, z0, z1 = c[0], .030, c[1] - t + .10, c[1] + t - .10
+    staff = rounded([(sx - sw, z0), (sx + sw, z0), (sx + sw, z1 - .02), (sx, z1 + .02), (sx - sw, z1 - .02)], .012, 2)
+    k, A, bw = 3.5, .085, .021; ts = [i / 40 for i in range(41)]; zz = lambda t: z0 + .12 + (z1 - z0 - .30) * t; xx = lambda t: sx + A * math.sin(2 * pi * k * t / 2) * (.55 + .45 * t)
+    up = [(xx(t) - bw, zz(t)) for t in ts]; dn = [(xx(t) + bw, zz(t)) for t in ts]; hx, hz = xx(1), zz(1)
+    head = [(hx + .045 * math.cos(2 * pi * i / 12) + .02, hz + .030 * math.sin(2 * pi * i / 12) + .03) for i in range(12)]
+    snake = dn + [(hx + .03, hz + .015)] + up[::-1] + [(xx(0), zz(0) - .03)]
+    return outline, staff, snake, head
+STAR = star(V((1.45, 2.00)), L=1.30, w=.37)
+TEXT_PANEL = (-1.70, .62, 1.755, 2.37)                                # clear black over the blue step, behind the star
 
 
 def warn(mp, c, w, h, part, nx=4, nz=2, depth=.030):
@@ -711,8 +723,8 @@ def build_box():
         outl = [rounded([(a, c), (b, c), (b, d), (a, d)], .030, 2) for a, b, c, d, *_ in dr]; leaf = [inset(ccw(o), gap) for o in outl]
         ew = rr(ENTRY_WIN[1] - ENTRY_WIN[0], ENTRY_WIN[3] - ENTRY_WIN[2], .085, 5, ((ENTRY_WIN[0] + ENTRY_WIN[1]) / 2, (ENTRY_WIN[2] + ENTRY_WIN[3]) / 2)) if sd == "R" else None
         rd = rounded([(BP(0) - .5, RDOOR[2]), (BP(RDOOR[1]), RDOOR[2]), (BP(RDOOR[1]), RDOOR[3]), (BP(0) - .5, RDOOR[3])], .030, 3); rl = inset(ccw(rd), gap); rw = rr(.415, .640, .075, 5, (BP(.330), 1.780))
-        L = [(dom, True), (rl, True), (rw, True)] + [(q, True) for q in leaf] + ([(ew, True)] if ew else []) + [(b, True) for b in BARS]
-        L += [([(p, BOXZ), (p, top)], False) for p in xs] + [([(q1 - .001, z), (pe, z)], False) for t in TIE for z in t]
+        L = [(dom, True), (rl, True), (rw, True)] + [(q, True) for q in leaf] + ([(ew, True)] if ew else []) + [(BLUE, True)] + [(q if k < 2 or sd == "R" else [(2 * 1.45 - a, b) for a, b in q], True) for k, q in enumerate(STAR)] + [([(BODY.q1, z), (BODY.p2 + .001, z)], False) for t in PIN for z in t]
+        L += [([(p, BOXZ), (p, top)], False) for p in xs]
         L += [([(x, BOXZ), (x, .84)], False) for x in (q1 + .03, p1 - .03)] + [([(x0, z), (x1, z)], False) for x0, x1, z in ((p1 - .03, pe, .84), (ps0, q1, KICK), (q1 - .02, q1 + .03, .84))]
         cw = .25; c0 = lambda p, z: (z - (p - ps0) * .9) / cw
         for k in range(-5, 12): L.append(([(BP(.70), k * cw + .70 * .9), (q1, k * cw + (q1 - ps0) * .9)], False))
@@ -724,10 +736,13 @@ def build_box():
             if (p > p1 - .03 or p < q1 + .03) and z < .84 and not (p < q1 - .001 and z > KICK): return ("Plate", h, w)
             if p < q1:
                 if z < KICK: return ("Plate", h, w)
-                if p > BP(.70) and z < 2.35 and int(math.floor(c0(p, z))) % 2 == 0: return ("Livery_stripe", h, w)
+                if p > BP(.70) and z < 2.35 and int(math.floor(c0(p, z))) % 2 == 0: return ("Fixed_ChevronGrey", h, w)
                 return ("Paint", h, w)
-            if TIE[1][0] < z < TIE[1][1] or inside(c, BARS[0]): return ("Livery_stripe", h, w)
-            return ("Fixed_Pinstripe" if TIE[0][0] < z < TIE[0][1] or TIE[2][0] < z < TIE[2][1] or inside(c, BARS[1]) else "Paint", h, w)
+            if p > p2: return ("Paint", h, w)
+            if inside(c, BLUE): return ("Fixed_Pinstripe" if any(a < z < b for a, b in PIN) else "Livery_stripe", h, w)
+            o, staff, snake, head = STAR; x = p if sd == "R" else 2 * 1.45 - p      # mirrored on the left so the snake reads the same way
+            if inside((p, z), o) and not (inside((p, z), staff) or inside((x, z), snake) or inside((x, z), head)): return ("Fixed_Ghost", h, w)
+            return ("Paint", h, w)
         ov = panel(body, L, cl, body_n)[0]
         # roof: rounded edge, then a slightly crowned deck
         ps = sorted({round(v.x, 5) for v in ov if abs(v.y - top) < 1e-4}); K = 3; W = K + 2; vs, fs = [], []
@@ -881,8 +896,6 @@ SEAT = .98                                                            # top of t
 
 
 def build_markers():
-    for s, n in ((1, "DecalDoorL"), (-1, "DecalDoorR")):
-        with xf(Matrix() if s > 0 else MIRROR): cap(n, rect(*DECAL, 0, 0), .008, side_at(BOXW))
     cap("DecalRear", rect(-.62, .62, 2.272, 2.418, 0, 0), .008, rear_at(BOXR))
 
 

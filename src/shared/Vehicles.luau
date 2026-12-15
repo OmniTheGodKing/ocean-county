@@ -47,7 +47,7 @@ local list: { VehicleConfig } = {
 	{ id = "SBI_Unmarked", name = "SBI Danton Striker", role = "Unmarked Sedan", teams = { "SBI" }, price = 0, body = "sedan", color = Color3.fromRGB(50, 50, 54), lightbar = true, maxSpeed = 130, model = "danton_striker", livery = "slick" },
 	-- Fire / EMS
 	{ id = "OCFD_Engine", name = "OCFD Keystone Guardian", role = "Fire Engine", teams = { "OCFD" }, price = 0, body = "engine", color = Color3.fromRGB(180, 25, 25), accent = WHITE, lightbar = true, maxSpeed = 85, model = "keystone_guardian", livery = "stripe", decal = { text = "FIRE RESCUE" }, altLight = WHITE },
-	{ id = "OCEMS_Ambulance", name = "OCEMS Forge Medix", role = "Ambulance", teams = { "OCEMS" }, price = 0, body = "box", color = WHITE, accent = OCEAN, lightbar = true, maxSpeed = 100, model = "forge_medix", livery = "stripe", decal = { text = "AMBULANCE" }, altLight = WHITE },
+	{ id = "OCEMS_Ambulance", name = "OCEMS Forge Medix", role = "Ambulance", teams = { "OCEMS" }, price = 0, body = "box", color = BLACK, accent = OCEAN, lightbar = true, maxSpeed = 100, model = "forge_medix", livery = "stripe", decal = { text = "AMBULANCE" }, altLight = WHITE },
 
 	-- Civilian: free
 	{ id = "Sedan", name = "Kaido Meridian", role = "Family Sedan", teams = { "Civilian" }, price = 0, body = "sedan", color = Color3.fromRGB(120, 130, 140), maxSpeed = 95, lightbar = false, model = "kaido_meridian" },

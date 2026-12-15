@@ -55,7 +55,9 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 }
 
 -- at = center (height above the ground), size = width and height on the body
-export type CountyMark = { face: Enum.NormalId, at: Vector3, size: Vector2, lines: { string } }
+-- kind: "lines" = crest with lines beside it, "crest" = crest alone, "title" = lines[1] over a big lines[2] with heartbeat,
+-- "white" = one line of white text
+export type CountyMark = { face: Enum.NormalId, at: Vector3, size: Vector2, lines: { string }, kind: string? }
 
 -- Per-model looks and fit that don't belong in the generated VehicleModels.luau. Heights are above the ground.
 export type Style = {
@@ -106,10 +108,15 @@ local STYLES: { [string]: Style } = {
 		grillePlain = true,
 		lampClear = true,
 		rearTrack = 2.721 * K,
+		-- Black and blue livery with a ghosted star (Kendrick, 2026-12-15). Spots come from the modeler's clear areas.
 		county = {
-			{ face = Enum.NormalId.Right, at = Vector3.new(3.6, 6.3, 6.05) * K, size = Vector2.new(4.7, 1.05) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
-			{ face = Enum.NormalId.Left, at = Vector3.new(-3.6, 6.3, 6.05) * K, size = Vector2.new(4.7, 1.05) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
-			{ face = Enum.NormalId.Back, at = Vector3.new(0, 2.95, 11.24) * K, size = Vector2.new(2.9, 0.62) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" } },
+			{ face = Enum.NormalId.Right, at = Vector3.new(3.6, 6.08, 6.43) * K, size = Vector2.new(4.9, 1.7) * K, lines = { "OCEAN COUNTY", "EMS" }, kind = "title" },
+			{ face = Enum.NormalId.Left, at = Vector3.new(-3.6, 6.08, 6.43) * K, size = Vector2.new(4.9, 1.7) * K, lines = { "OCEAN COUNTY", "EMS" }, kind = "title" },
+			{ face = Enum.NormalId.Right, at = Vector3.new(3.6, 3.7, 6.75) * K, size = Vector2.new(2.1, 0.42) * K, lines = { "PARAMEDIC" }, kind = "white" },
+			{ face = Enum.NormalId.Left, at = Vector3.new(-3.6, 3.7, 6.75) * K, size = Vector2.new(2.1, 0.42) * K, lines = { "PARAMEDIC" }, kind = "white" },
+			{ face = Enum.NormalId.Right, at = Vector3.new(3.0, 3.32, -3.55) * K, size = Vector2.new(1.25, 1.25) * K, lines = {}, kind = "crest" },
+			{ face = Enum.NormalId.Left, at = Vector3.new(-3.0, 3.32, -3.55) * K, size = Vector2.new(1.25, 1.25) * K, lines = {}, kind = "crest" },
+			{ face = Enum.NormalId.Back, at = Vector3.new(0, 2.95, 11.24) * K, size = Vector2.new(2.9, 0.62) * K, lines = { "OCEAN COUNTY", "EMERGENCY MEDICAL SERVICES" }, kind = "lines" },
 		},
 		dash = Vector2.new(4.15, -5) * K,
 		seatY = 2.5 * K,
@@ -117,7 +124,9 @@ local STYLES: { [string]: Style } = {
 		plateSize = Vector2.new(0.9, 0.45) * K,
 		plateZ = 11.2 * K,
 		fixed = {
-			Pinstripe = Color3.fromRGB(48, 53, 66),
+			Pinstripe = Color3.fromRGB(16, 17, 19),
+			ChevronGrey = Color3.fromRGB(138, 141, 146),
+			Ghost = Color3.fromRGB(44, 46, 51),
 			Frost = Color3.fromRGB(188, 194, 197),
 			AmberLens = Color3.fromRGB(225, 129, 25),
 		},
@@ -598,9 +607,26 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		gui.Name = "DecalGui"
 		gui.Face = mark.face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 150 -- sharp enough for the crest ring text up close
+		-- Crest ring text needs 150 to stay sharp; big titles need fewer, since scaled text stops at 100 px
+		gui.PixelsPerStud = if mark.kind == "title" or mark.kind == "white" then 40 else 150
 		gui.Parent = part
-		VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X, mark.size.Y * gui.PixelsPerStud)
+		local w, h = mark.size.X * gui.PixelsPerStud, mark.size.Y * gui.PixelsPerStud
+		if mark.kind == "crest" then
+			VehiclePackages.countySeal(gui, accent, math.min(w, h))
+		elseif mark.kind == "title" then
+			VehiclePackages.fillTitle(gui, mark.lines[1], mark.lines[2], accent, w, h)
+		elseif mark.kind == "white" then
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = mark.lines[1]
+			label.TextScaled = true
+			label.Font = Enum.Font.GothamBlack
+			label.TextColor3 = Color3.new(1, 1, 1)
+			label.Parent = gui
+		else
+			VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X, h)
+		end
 	end
 
 	-- Invisible collision proxy in the lower body (the old "Body" part, so ramming and tow code still work)

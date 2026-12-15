@@ -393,6 +393,53 @@ function Packages.fillCountyMark(gui: SurfaceGui, lines: { string }, color: Colo
 	end
 end
 
+-- Big box-side title: agency name in the livery color over a large white word with a heartbeat line
+-- through it on both sides (OCEAN COUNTY / -/\- EMS -/\-). w and h are the panel size in pixels.
+function Packages.fillTitle(gui: SurfaceGui, top: string, word: string, color: Color3, w: number, h: number)
+	local function label(text: string, y: number, height: number, font: Enum.Font, textColor: Color3, x: number?, width: number?)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Text = text
+		l.TextScaled = true
+		l.Font = font
+		l.TextColor3 = textColor
+		l.Position = UDim2.fromScale(x or 0, y)
+		l.Size = UDim2.fromScale(width or 1, height)
+		l.Parent = gui
+		return l
+	end
+	label(top, 0, 0.3, Enum.Font.GothamBlack, color)
+	local big = label(word, 0.34, 0.66, Enum.Font.GothamBlack, Color3.new(1, 1, 1), 0.3, 0.4)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(120, 126, 136)
+	stroke.Thickness = math.max(h * 0.012, 1)
+	stroke.Parent = big
+	-- Heartbeat: flat, a sharp spike up and down, flat again. Points are fractions of one side's box.
+	local beat = { { 0, 0.5 }, { 0.42, 0.5 }, { 0.5, 0.25 }, { 0.6, 0.85 }, { 0.7, 0.05 }, { 0.8, 0.7 }, { 0.86, 0.5 }, { 1, 0.5 } }
+	local thick = math.max(h * 0.035, 2)
+	for side = 0, 1 do
+		local x0, x1 = if side == 0 then 0.02 else 0.71, if side == 0 then 0.29 else 0.98
+		local y0, y1 = 0.38, 0.95
+		for i = 1, #beat - 1 do
+			local a, b = beat[i], beat[i + 1]
+			if side == 1 then
+				a, b = { 1 - beat[#beat - i + 1][1], beat[#beat - i + 1][2] }, { 1 - beat[#beat - i][1], beat[#beat - i][2] }
+			end
+			local ax, ay = (x0 + (x1 - x0) * a[1]) * w, (y0 + (y1 - y0) * a[2]) * h
+			local bx, by = (x0 + (x1 - x0) * b[1]) * w, (y0 + (y1 - y0) * b[2]) * h
+			local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+			local seg = Instance.new("Frame")
+			seg.AnchorPoint = Vector2.new(0.5, 0.5)
+			seg.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
+			seg.Size = UDim2.fromOffset(len + thick * 0.8, thick)
+			seg.Rotation = math.deg(math.atan2(by - ay, bx - ax))
+			seg.BackgroundColor3 = color
+			seg.BorderSizePixel = 0
+			seg.Parent = gui
+		end
+	end
+end
+
 -- Door text with an optional shield. Used by the code-built cars and by VehicleDressing's mesh decals.
 function Packages.fillDecal(gui: SurfaceGui, text: string, color: Color3, emblem: string?, accent: Color3?)
 	local label = Instance.new("TextLabel")

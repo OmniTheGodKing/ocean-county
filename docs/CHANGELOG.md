@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-15
+- Ambulance livery redone from Kendrick's reference: black box, county blue cab and lower band with angled kicks, ghosted star of life, grey rear chevrons, "OCEAN COUNTY / EMS" with heartbeat line, PARAMEDIC, crest on the cab doors. Model re-exported, not uploaded yet (game still loads the old mesh until it is).
 - Ocean County has its own crest: a sun over the waves with the county name around it. It's on the ambulance first.
 
 ## 2026-12-14
