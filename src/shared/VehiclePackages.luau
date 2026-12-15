@@ -274,8 +274,11 @@ function Packages.effective(config: Vehicles.VehicleConfig, look: Look): Vehicle
 	return eff
 end
 
--- The county mark: a sun over ocean waves in a round seal. Goes on county vehicles (never GPD, it is a city agency).
--- SurfaceGuis don't clip to round corners, so the sea is thin columns cut to the circle.
+-- The Ocean County crest (Kendrick picked it, 2026-12-15; drawing in docs/previews/crest_a.svg): a sun over
+-- waves in a blue ring that reads OCEAN COUNTY over the top and CAROLINA STATE upright along the bottom.
+-- Goes on county vehicles and buildings, never GPD (a city agency). Sizes are fractions of the diameter.
+-- SurfaceGuis don't clip to round corners, so the sea is thin columns cut to the circle and the ring
+-- text is one rotated label per letter.
 function Packages.countySeal(parent: Instance, blue: Color3, pixels: number): Frame
 	local white = Color3.new(1, 1, 1)
 	local seal = Instance.new("Frame")
@@ -303,27 +306,64 @@ function Packages.countySeal(parent: Instance, blue: Color3, pixels: number): Fr
 		local f = shape(0.5, 0.5, size, size, color, true, z)
 		f.BackgroundTransparency = 1
 		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = thick * pixels
+		stroke.Thickness = math.max(thick * pixels, 1)
 		stroke.Color = color
 		stroke.Parent = f
 	end
-	shape(0.5, 0.5, 0.86, 0.86, Color3.fromRGB(196, 226, 240), true, 1)
-	shape(0.5, 0.45, 0.4, 0.4, Color3.fromRGB(244, 190, 66), true, 2)
-	local radius, columns = 0.42, 36
+	shape(0.5, 0.5, 1, 1, blue, true, 1)
+	ring(0.958, 0.0104, white, 2)
+	shape(0.5, 0.5, 0.646, 0.646, white, true, 2)
+	shape(0.5, 0.5, 0.583, 0.583, Color3.fromRGB(196, 226, 240), true, 3)
+	shape(0.5, 0.458, 0.25, 0.25, Color3.fromRGB(244, 190, 66), true, 4)
+	local radius, columns = 0.2917, 40
 	local width = 2 * radius / columns
 	for row, color in { blue:Lerp(white, 0.45), blue } do
-		local waterline = if row == 1 then 0 else 0.14
+		local waterline = if row == 1 then 0.021 else 0.115
 		for i = 0, columns - 1 do
 			local x = -radius + (i + 0.5) * width
 			local bottom = math.sqrt(math.max(radius * radius - x * x, 0))
-			local top = waterline + 0.028 * math.sin(x * 26 + row * 2)
+			local top = waterline - 0.021 * math.sin((x + 0.2917) * 33.5 + (row - 1) * 0.6)
 			if bottom > top then
-				shape(0.5 + x, 0.5 + (top + bottom) / 2, width + 0.004, bottom - top, color, false, 2 + row)
+				shape(0.5 + x, 0.5 + (top + bottom) / 2, width + 0.003, bottom - top, color, false, 4 + row)
 			end
 		end
 	end
-	ring(0.84, 0.035, white, 6)
-	ring(0.9, 0.05, blue, 7)
+	ring(0.583, 0.016, blue, 8)
+
+	-- Ring text. Top reads clockwise with the letters' feet inward; bottom reads left to right, upright.
+	local function arc(text: string, r: number, size: number, bottom: boolean)
+		local gap = size * 0.3 -- letter spacing
+		local widths: { number } = {}
+		local total = 0
+		for i = 1, #text do
+			local w = (if string.sub(text, i, i) == " " then size * 0.45 else size * 0.78) + gap
+			widths[i] = w
+			total += w
+		end
+		local angle = math.rad(if bottom then 90 else -90) + (if bottom then 1 else -1) * total / r / 2
+		for i = 1, #text do
+			local step = widths[i] / r
+			local mid = angle + (if bottom then -1 else 1) * step / 2
+			local char = string.sub(text, i, i)
+			if char ~= " " then
+				local label = Instance.new("TextLabel")
+				label.AnchorPoint = Vector2.new(0.5, 0.5)
+				label.Position = UDim2.fromScale(0.5 + r * math.cos(mid), 0.5 + r * math.sin(mid))
+				label.Size = UDim2.fromScale(size * 1.3, size * 1.3)
+				label.Rotation = math.deg(mid) + (if bottom then -90 else 90)
+				label.BackgroundTransparency = 1
+				label.Text = char
+				label.TextScaled = true
+				label.Font = Enum.Font.GothamBold
+				label.TextColor3 = white
+				label.ZIndex = 9
+				label.Parent = seal
+			end
+			angle += (if bottom then -1 else 1) * step
+		end
+	end
+	arc("OCEAN COUNTY", 0.41, 0.075, false)
+	arc("CAROLINA STATE", 0.405, 0.064, true)
 	return seal
 end
 

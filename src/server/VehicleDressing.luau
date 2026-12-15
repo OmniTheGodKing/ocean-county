@@ -598,7 +598,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		gui.Name = "DecalGui"
 		gui.Face = mark.face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 80
+		gui.PixelsPerStud = 150 -- sharp enough for the crest ring text up close
 		gui.Parent = part
 		VehiclePackages.fillCountyMark(gui, mark.lines, accent, mark.size.Y / mark.size.X, mark.size.Y * gui.PixelsPerStud)
 	end

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="30 30 200 200" font-family="Segoe UI, Arial, sans-serif"><rect x="0" y="0" width="300" height="300" fill="#ffffff"/>
+<defs><path id="topA" d="M 56 130 A 74 74 0 0 1 204 130"/><path id="botA" d="M 48 130 A 82 82 0 0 0 212 130"/><clipPath id="inA"><circle cx="130" cy="130" r="56"/></clipPath></defs><circle cx="130" cy="130" r="96" fill="#00629B"/>
+<circle cx="130" cy="130" r="92" fill="none" stroke="#ffffff" stroke-width="2"/>
+<circle cx="130" cy="130" r="62" fill="#ffffff"/>
+<circle cx="130" cy="130" r="56" fill="#C4E2F0"/>
+<circle cx="130" cy="122" r="24" fill="#F4BE42"/>
+<g clip-path="url(#inA)"><path d="M70 134 q9 -8 18 0 t18 0 t18 0 t18 0 t18 0 t18 0 L186 134 V200 H70 Z" fill="#6FA8CC"/>
+<path d="M66 152 q9 -8 18 0 t18 0 t18 0 t18 0 t18 0 t18 0 t18 0 V200 H66 Z" fill="#00629B"/></g>
+<circle cx="130" cy="130" r="56" fill="none" stroke="#00629B" stroke-width="3"/>
+<text font-size="14" font-weight="600" fill="#ffffff" letter-spacing="3"><textPath href="#topA" startOffset="50%" text-anchor="middle">OCEAN COUNTY</textPath></text>
+<text font-size="12" fill="#ffffff" letter-spacing="2"><textPath href="#botA" startOffset="50%" text-anchor="middle">CAROLINA STATE</textPath></text>
+</svg>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-15
+- Ocean County has its own crest: a sun over the waves with the county name around it. It's on the ambulance first.
+
 ## 2026-12-14
 - Agency vehicles come from the fleet officer at your station now. Talk to them, pick one, and you're in the driver's seat outside.
 - Every vehicle has a real name, like GPD Danton Striker or OCFD Keystone Guardian, and each agency has its own livery names.

@@ -31,6 +31,7 @@ Opus agents do the modeling. Cheaper models do small things around it (Kendrick,
 - Fictional brands, no real badges or signature logos.
 
 ## Emblems
+- Ocean County crest (Kendrick, 2026-12-15): sun over waves in a blue ring, OCEAN COUNTY on top, CAROLINA STATE upright on the bottom. County blue is (0, 98, 155). Master: `docs/previews/crest_a.svg`. County agencies only (OCSO, OCFD, OCEMS); never GPD.
 - GPD is a city agency: shield, "Greenville Police Department", no star, no "Ocean County".
 - Stars belong to the sheriff (OCSO).
 
