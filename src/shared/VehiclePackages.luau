@@ -393,6 +393,68 @@ function Packages.fillCountyMark(gui: SurfaceGui, lines: { string }, color: Colo
 	end
 end
 
+-- Sheriff star: a gold five-point star with the county crest in its middle. pixels is the star's size.
+function Packages.starCrest(parent: Instance, gold: Color3, blue: Color3, pixels: number, at: UDim2?): Frame
+	local holder = Instance.new("Frame")
+	holder.Name = "StarCrest"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(pixels, pixels)
+	holder.Position = at or UDim2.new()
+	holder.Parent = parent
+	-- Measured in Studio: the GothamBlack star fills 68% x 64% of its label, its box sits 1.8% right and 3.1% low,
+	-- and the middle of the star (centre of its inner pentagon) is 6.4% below the label centre.
+	-- The label is 1.42x the holder so the star fills it; scaled text stops at 100 px, so keep pixels under 70.
+	local label = pixels * 1.42
+	local star = Instance.new("TextLabel")
+	star.BackgroundTransparency = 1
+	star.AnchorPoint = Vector2.new(0.5, 0.5)
+	star.Position = UDim2.fromOffset(pixels / 2 - label * 0.018, pixels / 2 - label * 0.031)
+	star.Size = UDim2.fromOffset(label, label)
+	star.Text = "★"
+	star.Font = Enum.Font.GothamBlack
+	star.TextScaled = true
+	star.TextColor3 = gold
+	star.Parent = holder
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.fromRGB(120, 92, 22)
+	edge.Thickness = math.max(pixels * 0.015, 1)
+	edge.Parent = star
+	local size = label * 0.28
+	local seal = Packages.countySeal(holder, blue, size)
+	seal.Position = UDim2.fromOffset((pixels - size) / 2, pixels / 2 + label * 0.033 - size / 2)
+	seal.ZIndex = 2
+	for _, d in seal:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex += 2
+		end
+	end
+	return holder
+end
+
+-- Sheriff door lettering like a real slab-door car: county name over a big SHERIFF in navy with a gold edge,
+-- and the star crest at the end. w and h are the panel size in pixels.
+function Packages.fillSheriff(gui: SurfaceGui, w: number, h: number, navy: Color3, gold: Color3, blue: Color3, starLeft: boolean)
+	local textX = if starLeft then h * 1.05 / w else 0
+	local function label(text: string, y: number, height: number, stroke: number)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Text = text
+		l.TextScaled = true
+		l.Font = Enum.Font.GothamBlack
+		l.TextColor3 = navy
+		l.Position = UDim2.fromScale(textX, y)
+		l.Size = UDim2.fromScale(1 - h * 1.05 / w, height)
+		l.Parent = gui
+		local s = Instance.new("UIStroke")
+		s.Color = gold
+		s.Thickness = math.max(h * stroke, 1)
+		s.Parent = l
+	end
+	label("OCEAN COUNTY", 0.04, 0.3, 0.012)
+	label("SHERIFF", 0.36, 0.6, 0.02)
+	Packages.starCrest(gui, gold, blue, h, if starLeft then UDim2.new() else UDim2.fromOffset(w - h, 0))
+end
+
 -- Big box-side title: agency name in the livery color over a large white word with a heartbeat line
 -- through it on both sides (OCEAN COUNTY / -/\- EMS -/\-). w and h are the panel size in pixels.
 function Packages.fillTitle(gui: SurfaceGui, top: string, word: string, color: Color3, w: number, h: number)

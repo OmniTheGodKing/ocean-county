@@ -7,6 +7,7 @@ Builds the car from danton_striker.py, so there is no .blend to keep in step. Me
 the FBX settings come from export_vanguard.py and ocv.py. Stored surface normals are carried over.
 Writes assets/vehicles/fbx/danton_striker.fbx and .glb, meta, previews, and its line in src/shared/VehicleModels.luau.
 The front light blade and the amber piece are SignalFL / SignalFR, the way the Vanguard does its lamps. The rear plate is left out: the game adds its own.
+Livery_sheriff is the sheriff's door slab, a copy of both doors' skin just off the paint; the game drops it on slick cars.
 """
 import bmesh, bpy, json, os, re, sys
 import numpy as np
@@ -20,12 +21,13 @@ import ocv  # noqa: E402
 S = ocv.S
 V.ID, V.NAME, V.WB, V.TRACK, V.SEATS = "danton_striker", "Danton Striker Pursuit", D.WB, D.TRACK, (1.45, .50)
 V.TO_STUDS = Matrix.Scale(S, 4) @ Matrix(((0, -1, 0, 0), (1, 0, 0, -D.WB / 2), (0, 0, 1, 0), (0, 0, 0, 1)))
-V.REQUIRED = ["Fixed_Amber", "LampGlass", "BarGlass", *V.REQUIRED]
+V.REQUIRED = ["Fixed_Amber", "LampGlass", "BarGlass", "Livery_sheriff", *V.REQUIRED]
 V.LOOK.update({"Fixed_Amber": ((.76, .19, .01), 0, .25, 0), "LampGlass": ((.30, .32, .34), 0, .05, 0), "BarGlass": ((.80, .82, .85), 0, .05, 0), "Interior": ((.06, .06, .065), 0, .8, 0), "HeadLight": ((.62, .65, .68), .2, .10, 0),
-               "Signal": ((.85, .87, .90), 0, .2, .4), "LampHousing": ((.010, .010, .011), 0, .30, 0)})
+               "Signal": ((.85, .87, .90), 0, .2, .4), "LampHousing": ((.010, .010, .011), 0, .30, 0),
+               "Paint": ((0, .021, .091), 0, .22, 0), "Livery_sheriff": ((.80, .80, .80), 0, .22, 0)})      # previews: navy car, white sheriff doors
 SEE_THROUGH = {"LampGlass": .25, "BarGlass": .22, "Glass": .70}
 MATERIALS = {"Paint": "Paint", "Glass": "Glass", "Trim": "Trim", "Gloss": "Gloss", "Interior": "Interior", "Grille": "Grille", "LampGlass": "LampGlass", "BarGlass": "BarGlass",
-             "LampTrim": "SilverDark", "LampChrome": "Silver", "Steel": "Chrome", "LampLens": "HeadLight", "LampClear": "ReverseLight", "TailLens": "TailLens", "Reflector": "Reflector", "LightAmber": "Fixed_Amber"}
+             "LampTrim": "SilverDark", "LampChrome": "Silver", "Steel": "Chrome", "LampLens": "HeadLight", "LampClear": "ReverseLight", "TailLens": "TailLens", "Reflector": "Reflector", "LightAmber": "Fixed_Amber", "LiverySheriff": "Livery_sheriff"}
 OBJECTS = {"Lamp_Housings": "LampHousing", "Mirror_Glass": "MirrorGlass", "Spotlight_Glass": "SpotLens", "Lightbar_Clear": "LightWhite",
            "Push_Light_Red": "LightRed_Front", "Push_Light_Blue": "LightBlue_Front", "Deck_Light_Red": "LightRed_Rear", "Deck_Light_Blue": "LightBlue_Rear"}
 SIDED = {"Headlight_DRL": "SignalF", "Headlight_Amber": "SignalF", "Taillight_LED": "Brake"}       # split down the middle, +y is the driver's left
@@ -82,7 +84,7 @@ def main():
     bpy.data.collections.remove(col)
     for me in list(bpy.data.meshes): bpy.data.meshes.remove(me)
     for name in ("WheelRim", "WheelHub"): V.centre_on_axle(parts[name])
-    decal_panels(parts); meta = V.measure(parts); out, root, tris = V.build(parts, meta)
+    decal_panels(parts); meta = V.measure(parts); meta["liveries"] = ["slick", "sheriff"]; out, root, tris = V.build(parts, meta)
     for o in root.children:                             # put the stored normals back as real split normals
         me = o.data; a = me.attributes.get("n0")
         if a is None: continue

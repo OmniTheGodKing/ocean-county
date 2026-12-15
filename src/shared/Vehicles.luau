@@ -21,6 +21,7 @@ export type VehicleConfig = {
 	model: string?, -- model id, e.g. "calder_sentinel"
 	livery: string?, -- which Livery_<name> mesh to keep
 	decal: { text: string, color: Color3? }?, -- door / rear text (color defaults to accent)
+	crest: boolean?, -- county crest at the model's crestSpots (county agencies only, never GPD)
 	altLight: Color3?, -- second emergency light color (LightBlue parts); fire and EMS use white
 }
 
@@ -30,6 +31,7 @@ local WHITE = Color3.fromRGB(235, 235, 235)
 local BLACK = Color3.fromRGB(20, 20, 22)
 local SILVER = Color3.fromRGB(160, 160, 165)
 local GOLD = Color3.fromRGB(212, 175, 55)
+local SHERIFF_NAVY = Color3.fromRGB(0, 40, 85) -- navy with white doors and the star crest (Kendrick, 2026-12-15)
 
 local list: { VehicleConfig } = {
 	-- Greenville PD: white, navy side band
@@ -37,7 +39,7 @@ local list: { VehicleConfig } = {
 	{ id = "GPD_SUV", name = "GPD Forge Vanguard", role = "Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "forge_vanguard", livery = "slick", decal = { text = "POLICE" } },
 	{ id = "GPD_Truck", name = "GPD Calder Ridgeback", role = "Patrol Truck", teams = { "GPD" }, price = 0, body = "pickup", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 105, model = "calder_ridgeback", livery = "stripe", decal = { text = "POLICE" } },
 	-- Sheriff: black and white, gold lettering
-	{ id = "OCSO_Sedan", name = "OCSO Forge Marshal", role = "Patrol Sedan", teams = { "OCSO" }, price = 0, body = "sedan", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 120, model = "forge_marshal", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
+	{ id = "OCSO_Sedan", name = "OCSO Danton Striker", role = "Patrol Sedan", teams = { "OCSO" }, price = 0, body = "sedan", color = SHERIFF_NAVY, accent = WHITE, lightbar = true, maxSpeed = 120, model = "danton_striker", livery = "sheriff", crest = true },
 	{ id = "OCSO_SUV", name = "OCSO Calder Sentinel", role = "Patrol SUV", teams = { "OCSO" }, price = 0, body = "suv", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 110, model = "calder_sentinel", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
 	{ id = "OCSO_Truck", name = "OCSO Granite 2500", role = "Patrol Truck", teams = { "OCSO" }, price = 0, body = "pickup", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 105, model = "granite_2500", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
 	-- Highway Patrol: black, silver upper

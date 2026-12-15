@@ -17,6 +17,7 @@ import patrol_suv as S
 import forge_vanguard as V
 from mathutils.geometry import delaunay_2d_cdt
 from mathutils.bvhtree import BVHTree
+from mathutils import interpolate
 from patrol_suv import curve, smax
 
 COLL, WB, TIRE_R, TRACK = "DantonStriker", 3.053, .3635, 1.625
@@ -932,6 +933,45 @@ def build_interior():
     sec = lambda y, k: [(x, y, z) for x, z in ((.20, .42), (.70, .42), (.735, .50), (.70, .585 - k), (.48, .575 - k), (.36, .590 - k), (.290, .72), (.195, 1.00 - k), (.165, 1.07 - k), (.125, 1.06 - k), (.125, .42))]
     I_([sec(y, k) for y, k in ((-.66, .035), (-.60, .0), (-.36, .022), (-.10, .0), (.10, .0), (.36, .022), (.60, .0), (.66, .035))])
 
+# ---------------------------------------------------------------- sheriff livery
+SHERIFF_KEEP, SHERIFF_LIFT = .22, .0030                   # share of the door skin triangles kept, and how far the slab stands off the paint
+DOOR_F = ((.283, 2.370), (.48, 2.405), (.68, 2.424), (.85, 2.424), (1.10, 2.405))      # front door leading shut line, (z, x)
+DOOR_R = ((.672, .300), (.745, .250), (.83, .212), (.93, .196), (1.10, .176))          # rear door trailing shut line; below it the rear arch
+
+def build_sheriff():
+    """Livery_sheriff: both doors on each side, a copy of the door skin 1.5 mm out, so the shut lines and the sill gap give it clean edges.
+    The paint stays whole underneath, so cars on another livery lose nothing when the game drops this part."""
+    body = next(o for o in S.COL.objects if o.name == "Body"); me = body.data; mw = body.matrix_world
+    zf, xf = np.array(DOOR_F).T; zr, xr = np.array(DOOR_R).T
+    cn = np.array([c.vector[:] for c in me.corner_normals]); P, N, F, ix = [], [], [], {}
+    for f in me.polygons:
+        c = mw @ f.center; x, y, z = c; n = (mw.to_3x3() @ f.normal).normalized()
+        if abs(n.y) < .25 or z < .282 or z > EDGE(x) + .05: continue
+        if not (x < np.interp(z, zf, xf) and (x > np.interp(z, zr, xr) if z > .672 else (x > .30 and arch_d(np.array(x), np.array(z)) > 0))): continue
+        if y < 0: continue                                       # half, put() mirrors it
+        q = []
+        for li in f.loop_indices:
+            v = me.loops[li].vertex_index; k = (v, tuple(np.round(cn[li], 3)))
+            if k not in ix: ix[k] = len(P); m = Vector(cn[li]).normalized(); P.append(tuple(mw @ me.vertices[v].co + m * .0015)); N.append(tuple(m))
+            q.append(ix[k])
+        F.append(q)
+    P, F = thin(P, F, SHERIFF_KEEP)
+    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()); P2, N = [], []
+    for p in P:                                                  # back onto the skin, then out along its smooth normal
+        loc, _, fi, _ = tree.find_nearest(Vector(p)); f = me.polygons[fi]; L = list(f.loop_indices)
+        w = interpolate.poly_3d_calc([mw @ me.vertices[me.loops[l].vertex_index].co for l in L], loc)
+        m = sum((Vector(cn[l]) * k for l, k in zip(L, w)), Vector()).normalized(); P2.append(tuple(loc + m * SHERIFF_LIFT)); N.append(tuple(m))
+    put("Livery_Sheriff", "LiverySheriff", P2, N, F)
+
+
+def thin(P, F, keep):
+    """Collapse-decimate a patch to a share of its triangles; the open edges (shut lines) are held."""
+    me = bpy.data.meshes.new("thin"); me.from_pydata(P, [], F); o = bpy.data.objects.new("thin", me); bpy.context.scene.collection.objects.link(o)
+    m = o.modifiers.new("d", "DECIMATE"); m.ratio = keep; m.use_collapse_triangulate = True
+    dg = bpy.context.evaluated_depsgraph_get(); e = o.evaluated_get(dg).to_mesh()
+    P, F = [tuple(v.co) for v in e.vertices], [tuple(p.vertices) for p in e.polygons]; o.evaluated_get(dg).to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    return P, F
+
 def join_parts():
     """One object per name."""
     g = {}
@@ -952,7 +992,8 @@ def build_all():
     S.MATS.update({"Paint": ((.88, .88, .88), 0, .20), "Glass": ((.022, .027, .032), 0, .06), "Gloss": ((.009, .009, .010), 0, .22), "Reflector": ((.55, .012, .012), 0, .18),
                    "BarGlass": ((.5, .5, .52), 0, .05), "Interior": ((.085, .085, .09), 0, .7), "LampTrim": ((.30, .30, .31), .7, .30), "LampLens": ((.62, .65, .68), .2, .10), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
                    "PlateWhite": ((.72, .74, .78), 0, .35), "LampGlass": ((.05, .05, .055), 0, .03), "LampChrome": ((.60, .61, .63), 1, .20), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .55, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
-    build_body(); build_lamps(); build_details(); build_lightbar(); build_push_bumper(); build_spotlight(); build_small_gear(); build_interior(); join_parts(); glass_look(); build_wheels()
+    S.MATS["LiverySheriff"] = ((.80, .80, .80), 0, .20)               # door slab; the game paints it with the accent
+    build_body(); build_lamps(); build_details(); build_lightbar(); build_push_bumper(); build_spotlight(); build_small_gear(); build_interior(); join_parts(); build_sheriff(); glass_look(); build_wheels()
     S.rbox("Underbody", "Trim", (4.2, 1.3, .05), (1.55, 0, .25), bevel=0)
     return V.report()
 
@@ -993,6 +1034,8 @@ def studio(dark=False):
     if dark:
         b = next(k for k in S.mat("Paint").node_tree.nodes if k.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.006, .007, .012, 1)
         b.inputs["Roughness"].default_value = .05
+    if "--sheriff" in sys.argv:                  # navy car, white doors
+        for n, c in (("Paint", (.0, .021, .091)), ("LiverySheriff", (.80, .80, .80))): next(k for k in S.mat(n).node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*c, 1)
     return cam
 
 VIEWS = {"cu_bar": ((4.6, 2.7, 2.25), (1.12, 0, 1.50), 120, (1200, 620)), "cu_bar_rear": ((-2.6, 2.2, 2.3), (1.05, 0, 1.49), 115, (1200, 620)), "cu_push": ((6.6, 1.7, 1.15), (3.95, .02, .56), 105, (1200, 800)), "cu_in": ((5.2, 1.9, 2.0), (1.55, .0, .98), 120, (1200, 760)), "cu_in_side": ((2.6, 4.2, 1.45), (1.35, .2, 1.0), 85, (1200, 760)), "cu_in_rear": ((-3.2, .9, 1.85), (.6, 0, 1.08), 115, (1200, 760)), "cu_spot": ((4.4, 2.4, 1.9), (2.35, .74, 1.10), 120, (1000, 700)), "lamp34": ((9.1, 3.45, 1.55), (3.70, .66, .705), 250, (1000, 560)),     "inner": ((7.2, 1.5, 1.0), (3.82, .47, .66), 420, (1000, 560)), "lip": ((6.4, 1.6, 1.5), (3.70, .70, .80), 260, (1000, 560)), "lamp_front": ((9.7, .70, .95), (3.7, .70, .705), 260, (1000, 560)), "lamp_side": ((3.60, 7.0, 1.0), (3.60, .9, .70), 260, (1000, 560)), "cu_c": ((6.0, 2.6, 1.15), (3.60, .62, .66), 110, (1200, 800)), "cu_q": ((-2.9, 3.6, 1.9), (-.40, .72, 1.04), 100, (1200, 800)), "side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),

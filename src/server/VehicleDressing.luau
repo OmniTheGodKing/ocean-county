@@ -57,13 +57,14 @@ local FACE_BY_PANEL: { [string]: Enum.NormalId } = {
 -- at = center (height above the ground), size = width and height on the body
 -- kind: "lines" = crest with lines beside it, "crest" = crest alone, "title" = lines[1] over a big lines[2] with heartbeat,
 -- "white" = one line of white text
-export type CountyMark = { face: Enum.NormalId, at: Vector3, size: Vector2, lines: { string }, kind: string? }
+export type CountyMark = { face: Enum.NormalId, at: Vector3, size: Vector2, lines: { string }, kind: string?, color: Color3? }
 
 -- Per-model looks and fit that don't belong in the generated VehicleModels.luau. Heights are above the ground.
 export type Style = {
 	glassColor: Color3?, -- near-black glass for models with a simple interior
 	glassTransparency: number?,
 	county: { CountyMark }?, -- county branding panels
+	crestSpots: { CountyMark }?, -- crest places, used only by vehicles with crest = true (the model is shared with GPD)
 	dash: Vector2?, -- trucks: height above the ground and z of the dash lights (cars get a computed spot)
 	lampClear: boolean?, -- clear lamp covers (trucks); cars keep the smoked ones
 	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
@@ -100,6 +101,11 @@ local STYLES: { [string]: Style } = {
 		plateZ = 7.65 * K,
 		seatY = 1.08 * K, -- keeps hair and hats under the roof
 		fixed = { Amber = Color3.fromRGB(226, 120, 24) },
+		-- Sheriff door lettering across both white doors, star toward the front (only for crest = true vehicles)
+		crestSpots = {
+			{ face = Enum.NormalId.Right, at = Vector3.new(2.84, 2.05, 0.6) * K, size = Vector2.new(5.6, 1.3) * K, lines = {}, kind = "sheriff" },
+			{ face = Enum.NormalId.Left, at = Vector3.new(-2.84, 2.05, 0.6) * K, size = Vector2.new(5.6, 1.3) * K, lines = {}, kind = "sheriffL" },
+		},
 	},
 	forge_medix = {
 		glassColor = Color3.fromRGB(12, 14, 16),
@@ -591,7 +597,15 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	clone:Destroy()
 
 	-- County branding, in the livery color
-	local marks: { CountyMark } = style.county or {}
+	local marks: { CountyMark } = {}
+	for _, mark in style.county or {} :: { CountyMark } do
+		table.insert(marks, mark)
+	end
+	if config.crest then
+		for _, spot in style.crestSpots or {} :: { CountyMark } do
+			table.insert(marks, spot)
+		end
+	end
 	for _, mark in marks do
 		local part = Instance.new("Part")
 		part.Name = "CountyMark"
@@ -608,11 +622,13 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		gui.Face = mark.face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		-- Crest ring text needs 150 to stay sharp; big titles need fewer, since scaled text stops at 100 px
-		gui.PixelsPerStud = if mark.kind == "title" or mark.kind == "white" then 40 else 150
+		gui.PixelsPerStud = if mark.kind == "title" or mark.kind == "white" then 60 elseif mark.kind == "sheriff" or mark.kind == "sheriffL" then 40 else 150
 		gui.Parent = part
 		local w, h = mark.size.X * gui.PixelsPerStud, mark.size.Y * gui.PixelsPerStud
 		if mark.kind == "crest" then
-			VehiclePackages.countySeal(gui, accent, math.min(w, h))
+			VehiclePackages.countySeal(gui, mark.color or accent, math.min(w, h))
+		elseif mark.kind == "sheriff" or mark.kind == "sheriffL" then
+			VehiclePackages.fillSheriff(gui, w, h, Color3.fromRGB(0, 40, 85), Color3.fromRGB(212, 175, 55), Color3.fromRGB(0, 98, 155), mark.kind == "sheriffL")
 		elseif mark.kind == "title" then
 			VehiclePackages.fillTitle(gui, mark.lines[1], mark.lines[2], accent, w, h)
 		elseif mark.kind == "white" then
