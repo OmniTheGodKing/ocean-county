@@ -934,34 +934,115 @@ def build_interior():
     I_([sec(y, k) for y, k in ((-.66, .035), (-.60, .0), (-.36, .022), (-.10, .0), (.10, .0), (.36, .022), (.60, .0), (.66, .035))])
 
 # ---------------------------------------------------------------- sheriff livery
+SHERIFF_TRIM, SHERIFF_TRIM_LIFT, SHERIFF_STEP = .035, .0050, .045   # gold line round the slab: width, stand-off, spacing along it
 SHERIFF_KEEP, SHERIFF_LIFT = .22, .0030                   # share of the door skin triangles kept, and how far the slab stands off the paint
 DOOR_F = ((.283, 2.370), (.48, 2.405), (.68, 2.424), (.85, 2.424), (1.10, 2.405))      # front door leading shut line, (z, x)
 DOOR_R = ((.672, .300), (.745, .250), (.83, .212), (.93, .196), (1.10, .176))          # rear door trailing shut line; below it the rear arch
 
 def build_sheriff():
-    """Livery_sheriff: both doors on each side, a copy of the door skin 1.5 mm out, so the shut lines and the sill gap give it clean edges.
-    The paint stays whole underneath, so cars on another livery lose nothing when the game drops this part."""
+    """Livery_sheriff: both doors on each side, a copy of the door skin just off the paint, so the shut lines and the sill gap give it
+    clean edges. The paint stays whole underneath, so cars on another livery lose nothing when the game drops it. Then the gold trim."""
     body = next(o for o in S.COL.objects if o.name == "Body"); me = body.data; mw = body.matrix_world
-    zf, xf = np.array(DOOR_F).T; zr, xr = np.array(DOOR_R).T
-    cn = np.array([c.vector[:] for c in me.corner_normals]); P, N, F, ix = [], [], [], {}
+    zf, xf = np.array(DOOR_F).T; zr, xr = np.array(DOOR_R).T; bm = bmesh.new(); vs = {}
     for f in me.polygons:
         c = mw @ f.center; x, y, z = c; n = (mw.to_3x3() @ f.normal).normalized()
-        if abs(n.y) < .25 or z < .282 or z > EDGE(x) + .05: continue
-        if not (x < np.interp(z, zf, xf) and (x > np.interp(z, zr, xr) if z > .672 else (x > .30 and arch_d(np.array(x), np.array(z)) > 0))): continue
-        if y < 0: continue                                       # half, put() mirrors it
-        q = []
-        for li in f.loop_indices:
-            v = me.loops[li].vertex_index; k = (v, tuple(np.round(cn[li], 3)))
-            if k not in ix: ix[k] = len(P); m = Vector(cn[li]).normalized(); P.append(tuple(mw @ me.vertices[v].co + m * .0015)); N.append(tuple(m))
-            q.append(ix[k])
-        F.append(q)
+        if y < 0 or abs(n.y) < .25 or z < .282 or z > EDGE(x) + .05: continue        # half; put() mirrors it
+        if not (x < np.interp(z, zf, xf) and (x > np.interp(z, zr, xr) if z > .672 else x > .30)): continue
+        for v in f.vertices:
+            if v not in vs: vs[v] = bm.verts.new(mw @ me.vertices[v].co)
+        bm.faces.new([vs[v] for v in f.vertices])
+    # square the top front corner: no mirror sail, nothing past the end of the shut line
+    for co, no, pick in (((2.401, 0, 0), (1, 0, 0), lambda c: c.z > .975), ((0, 0, 1.013), (0, 0, 1), lambda c: c.x > 2.1)):
+        co, no = Vector(co), Vector(no); fs = [f for f in bm.faces if pick(f.calc_center_median())]
+        bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=co, plane_no=no)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if pick(f.calc_center_median()) and (f.calc_center_median() - co).dot(no) > 0], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bm.verts.index_update()
+    ring = door_ring(bm); P, F = [tuple(v.co) for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces]; bm.free()
     P, F = thin(P, F, SHERIFF_KEEP)
-    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()); P2, N = [], []
-    for p in P:                                                  # back onto the skin, then out along its smooth normal
+    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()); cn = np.array([c.vector[:] for c in me.corner_normals])
+    def onto(p, lift):                                           # back onto the skin, then out along its smooth normal
         loc, _, fi, _ = tree.find_nearest(Vector(p)); f = me.polygons[fi]; L = list(f.loop_indices)
         w = interpolate.poly_3d_calc([mw @ me.vertices[me.loops[l].vertex_index].co for l in L], loc)
-        m = sum((Vector(cn[l]) * k for l, k in zip(L, w)), Vector()).normalized(); P2.append(tuple(loc + m * SHERIFF_LIFT)); N.append(tuple(m))
-    put("Livery_Sheriff", "LiverySheriff", P2, N, F)
+        m = sum((Vector(cn[l]) * k for l, k in zip(L, w)), Vector()).normalized(); return loc + m * lift, m
+    P, N = zip(*[onto(p, SHERIFF_LIFT) for p in P])
+    put("Livery_Sheriff", "LiverySheriff", [tuple(p) for p in P], [tuple(n) for n in N], F)
+    build_sheriff_trim(ring, onto, BVHTree.FromPolygons([tuple(p) for p in P], F))
+
+
+def door_ring(bm):
+    """The outside edge of the two doors as one loop round both, counter-clockwise in x-z, with the shut line between them left out."""
+    from collections import defaultdict
+    nb = defaultdict(list)
+    for e in bm.edges:
+        if e.is_boundary: a, b = e.verts; nb[a].append(b); nb[b].append(a)
+    loops, seen = [], set()
+    for s0 in nb:
+        if s0 in seen: continue
+        L, prev, cur = [s0], None, s0; seen.add(s0)
+        while True:
+            nxt = [v for v in nb[cur] if v != prev and v not in seen]
+            if not nxt: break
+            prev, cur = cur, nxt[0]; L.append(cur); seen.add(cur)
+        loops.append([v.co.copy() for v in L])
+    area = lambda L: sum(a.x * b.z - b.x * a.z for a, b in zip(L, L[1:] + L[:1])) / 2
+    outer = max(loops, key=lambda L: abs(area(L))); outer = outer if area(outer) > 0 else outer[::-1]     # one loop: the shut line only notches it
+    zg, xg = np.array([(.283, 1.222), (.70, 1.212), (1.10, 1.180)]).T
+    return [p for p in outer if abs(p.x - float(np.interp(p.z, zg, xg))) > .02            # the trim bridges the shut line
+            and not (2.37 < p.x < 2.399 and .985 < p.z < 1.010)]                             # and the rounded end of the front shut line
+
+
+def build_sheriff_trim(ring, onto, slab):
+    """LiveryTrim_sheriff: a gold line round the two doors together. Where the slab meets the glass and the rear arch there is no navy
+    to sit on, so the line runs just inside the slab edge the whole way round, which keeps the corners square. It sits above the slab."""
+    xz = lambda p: np.array((p.x, p.z)); clean = []
+    for p in ring:                                               # drop near-duplicates
+        if not clean or (p - clean[-1]).length > .006: clean.append(p)
+    ring = clean if (clean[0] - clean[-1]).length > .006 else clean[:-1]; n = len(ring)
+    def dp(L, tol=.0015):                                        # Douglas-Peucker in 3D: keeps the creases and the curve, drops the rest
+        keep = [0, len(L) - 1]; st = [(0, len(L) - 1)]
+        while st:
+            a, b = st.pop(); ab = L[b] - L[a]; best, k = 0, None
+            for i in range(a + 1, b):
+                t = min(max((L[i] - L[a]).dot(ab) / max(ab.length_squared, 1e-12), 0), 1); d = (L[i] - (L[a] + ab * t)).length
+                if d > best: best, k = d, i
+            if k is not None and best > tol: keep.append(k); st += [(a, k), (k, b)]
+        return [L[i] for i in sorted(keep)]
+    i0 = min(range(n), key=lambda i: ring[i].x + ring[i].z)          # start at a corner so the loop's ends are fixed
+    ring = dp(ring[i0:] + ring[:i0] + [ring[i0]])[:-1]; n = len(ring)
+    def turn(i, d=.015):                                         # direction change at i, judged over a little length either side
+        a = next(ring[(i - k) % n] for k in range(1, n) if (ring[i] - ring[(i - k) % n]).length > d); b = next(ring[(i + k) % n] for k in range(1, n) if (ring[(i + k) % n] - ring[i]).length > d)
+        u, v = xz(ring[i]) - xz(a), xz(b) - xz(ring[i]); return np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v))
+    corner = []
+    for i in range(n):
+        if turn(i) < .80 and (not corner or (ring[i] - ring[corner[-1]]).length > .03): corner.append(i)
+    out, kind = [], []
+    for i in range(n):                                           # the simplified edge, long runs split
+        p, q = ring[i], ring[(i + 1) % n]; m = max(1, int(math.ceil((q - p).length / SHERIFF_STEP)))
+        for k in range(m): out.append(p.lerp(q, k / m)); kind.append(k == 0 and i in corner)
+    n = len(out); base = []
+    for i, p in enumerate(out):
+        a, b = xz(p) - xz(out[i - 1]), xz(out[(i + 1) % n]) - xz(p)
+        if kind[i]:                                              # corner: mitre
+            na, nb_ = [np.array((-v[1], v[0])) / np.linalg.norm(v) for v in (a, b)]; m = na + nb_; m /= np.linalg.norm(m); k = SHERIFF_TRIM / max(np.dot(m, na), .6)
+        else:
+            t = a + b; m = np.array((-t[1], t[0])) / np.linalg.norm(t); k = SHERIFF_TRIM
+        base.append(p + Vector((m[0] * k, 0, m[1] * k)))
+    for _ in range(6):                                           # inside a tight corner the inner edge folds over: pull those points together
+        for i in range(n):
+            j = (i + 1) % n
+            if np.dot(xz(base[j]) - xz(base[i]), xz(out[j]) - xz(out[i])) <= 0: base[i] = base[j] = (base[i] + base[j]) / 2
+    base = [[onto(p, 0), onto(q, 0)] for p, q in zip(out, base)]
+    def above(c, nn):                                            # how far the thinned slab stands off the skin here
+        h = slab.ray_cast(c + nn * .05, -nn, .06); return .05 - h[3] if h[0] is not None else 0
+    tall = [max(above(c, nn) for c, nn in pair) for pair in base]
+    P, N = [], []
+    for i, pair in enumerate(base):
+        lift = max(SHERIFF_TRIM_LIFT, max(tall[i - 1], tall[i], tall[(i + 1) % n]) + .0015)
+        for c, nn in pair: P.append(tuple(c + nn * lift)); N.append(tuple(nn))
+    F = [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1) for i in range(n)]
+    f0 = F[len(F) // 3]; e = (Vector(P[f0[1]]) - Vector(P[f0[0]])).cross(Vector(P[f0[3]]) - Vector(P[f0[0]]))
+    if e.y < 0: F = [f[::-1] for f in F]
+    put("LiveryTrim_Sheriff", "LiveryTrimSheriff", P, N, F)
 
 
 def thin(P, F, keep):
@@ -993,6 +1074,7 @@ def build_all():
                    "BarGlass": ((.5, .5, .52), 0, .05), "Interior": ((.085, .085, .09), 0, .7), "LampTrim": ((.30, .30, .31), .7, .30), "LampLens": ((.62, .65, .68), .2, .10), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
                    "PlateWhite": ((.72, .74, .78), 0, .35), "LampGlass": ((.05, .05, .055), 0, .03), "LampChrome": ((.60, .61, .63), 1, .20), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .55, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
     S.MATS["LiverySheriff"] = ((.80, .80, .80), 0, .20)               # door slab; the game paints it with the accent
+    S.MATS["LiveryTrimSheriff"] = ((.584, .372, .042), .35, .30)      # gold line round it, 201 164 58
     build_body(); build_lamps(); build_details(); build_lightbar(); build_push_bumper(); build_spotlight(); build_small_gear(); build_interior(); join_parts(); build_sheriff(); glass_look(); build_wheels()
     S.rbox("Underbody", "Trim", (4.2, 1.3, .05), (1.55, 0, .25), bevel=0)
     return V.report()
@@ -1035,7 +1117,7 @@ def studio(dark=False):
         b = next(k for k in S.mat("Paint").node_tree.nodes if k.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.006, .007, .012, 1)
         b.inputs["Roughness"].default_value = .05
     if "--sheriff" in sys.argv:                  # navy car, white doors
-        for n, c in (("Paint", (.0, .021, .091)), ("LiverySheriff", (.80, .80, .80))): next(k for k in S.mat(n).node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*c, 1)
+        for n, c in (("Paint", (.0, .021, .091)), ("LiverySheriff", (.80, .80, .80)), ("LiveryTrimSheriff", (.584, .372, .042))): next(k for k in S.mat(n).node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*c, 1)
     return cam
 
 VIEWS = {"cu_bar": ((4.6, 2.7, 2.25), (1.12, 0, 1.50), 120, (1200, 620)), "cu_bar_rear": ((-2.6, 2.2, 2.3), (1.05, 0, 1.49), 115, (1200, 620)), "cu_push": ((6.6, 1.7, 1.15), (3.95, .02, .56), 105, (1200, 800)), "cu_in": ((5.2, 1.9, 2.0), (1.55, .0, .98), 120, (1200, 760)), "cu_in_side": ((2.6, 4.2, 1.45), (1.35, .2, 1.0), 85, (1200, 760)), "cu_in_rear": ((-3.2, .9, 1.85), (.6, 0, 1.08), 115, (1200, 760)), "cu_spot": ((4.4, 2.4, 1.9), (2.35, .74, 1.10), 120, (1000, 700)), "lamp34": ((9.1, 3.45, 1.55), (3.70, .66, .705), 250, (1000, 560)),     "inner": ((7.2, 1.5, 1.0), (3.82, .47, .66), 420, (1000, 560)), "lip": ((6.4, 1.6, 1.5), (3.70, .70, .80), 260, (1000, 560)), "lamp_front": ((9.7, .70, .95), (3.7, .70, .705), 260, (1000, 560)), "lamp_side": ((3.60, 7.0, 1.0), (3.60, .9, .70), 260, (1000, 560)), "cu_c": ((6.0, 2.6, 1.15), (3.60, .62, .66), 110, (1200, 800)), "cu_q": ((-2.9, 3.6, 1.9), (-.40, .72, 1.04), 100, (1200, 800)), "side": ((1.29, -21.4, 1.7), (1.29, 0, .80), 135, (1200, 560)), "front": ((11.5, 0, 1.46), (3.0, 0, .80), 105, (1200, 840)), "rear": ((-7.3, 0, 1.75), (0, 0, .80), 88, (1200, 840)),

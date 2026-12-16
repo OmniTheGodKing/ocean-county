@@ -100,11 +100,13 @@ local STYLES: { [string]: Style } = {
 		plateSize = Vector2.new(0.9, 0.45) * K,
 		plateZ = 7.65 * K,
 		seatY = 1.08 * K, -- keeps hair and hats under the roof
-		fixed = { Amber = Color3.fromRGB(226, 120, 24) },
+		fixed = { Amber = Color3.fromRGB(226, 120, 24), PushBar = Color3.fromRGB(20, 20, 22) },
 		-- Sheriff door lettering across both white doors, star toward the front (only for crest = true vehicles)
 		crestSpots = {
 			{ face = Enum.NormalId.Right, at = Vector3.new(2.84, 2.05, 0.6) * K, size = Vector2.new(5.6, 1.3) * K, lines = {}, kind = "sheriff" },
 			{ face = Enum.NormalId.Left, at = Vector3.new(-2.84, 2.05, 0.6) * K, size = Vector2.new(5.6, 1.3) * K, lines = {}, kind = "sheriffL" },
+			{ face = Enum.NormalId.Top, at = Vector3.new(0, 4.4, 2.3) * K, size = Vector2.new(2.6, 1.1) * K, lines = {}, kind = "unit" },
+			{ face = Enum.NormalId.Back, at = Vector3.new(0, 2.3, 7.75) * K, size = Vector2.new(2.0, 0.36) * K, lines = { "SHERIFF" }, kind = "gold" },
 		},
 	},
 	forge_medix = {
@@ -489,7 +491,14 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			part:Destroy() -- spare copies
 			continue
 		end
-		if string.sub(name, 1, 7) == "Livery_" then
+		if string.sub(name, 1, 11) == "LiveryTrim_" then
+			if string.sub(name, 12) ~= config.livery then
+				part:Destroy()
+				continue
+			end
+			part.Name = "Trim"
+			setLook(part, config.trim or Color3.fromRGB(212, 175, 55), PLASTIC)
+		elseif string.sub(name, 1, 7) == "Livery_" then
 			if string.sub(name, 8) ~= config.livery then
 				part:Destroy()
 				continue
@@ -609,8 +618,14 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	for _, mark in marks do
 		local part = Instance.new("Part")
 		part.Name = "CountyMark"
-		part.Size = if mark.face == Enum.NormalId.Back then Vector3.new(mark.size.X, mark.size.Y, 0.05) else Vector3.new(0.05, mark.size.Y, mark.size.X)
+		part.Size = if mark.face == Enum.NormalId.Back
+			then Vector3.new(mark.size.X, mark.size.Y, 0.05)
+			elseif mark.face == Enum.NormalId.Top then Vector3.new(mark.size.Y, 0.05, mark.size.X)
+			else Vector3.new(0.05, mark.size.Y, mark.size.X)
 		part.CFrame = at * CFrame.new(mark.at + Vector3.new(0, groundY, 0))
+		if mark.face == Enum.NormalId.Top then
+			part.CFrame *= CFrame.Angles(0, math.rad(-90), 0) -- roof text reads from behind the car
+		end
 		part.Transparency = 1
 		part.CanCollide = false
 		part.CanTouch = false
@@ -622,13 +637,29 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		gui.Face = mark.face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		-- Crest ring text needs 150 to stay sharp; big titles need fewer, since scaled text stops at 100 px
-		gui.PixelsPerStud = if mark.kind == "title" or mark.kind == "white" then 60 elseif mark.kind == "sheriff" or mark.kind == "sheriffL" then 40 else 150
+		gui.PixelsPerStud = if mark.kind == "title" or mark.kind == "white" then 60 elseif mark.kind == "sheriff" or mark.kind == "sheriffL" or mark.kind == "unit" or mark.kind == "gold" then 40 else 150
 		gui.Parent = part
 		local w, h = mark.size.X * gui.PixelsPerStud, mark.size.Y * gui.PixelsPerStud
 		if mark.kind == "crest" then
 			VehiclePackages.countySeal(gui, mark.color or accent, math.min(w, h))
 		elseif mark.kind == "sheriff" or mark.kind == "sheriffL" then
 			VehiclePackages.fillSheriff(gui, w, h, Color3.fromRGB(0, 40, 85), Color3.fromRGB(212, 175, 55), Color3.fromRGB(0, 98, 155), mark.kind == "sheriffL")
+		elseif mark.kind == "unit" or mark.kind == "gold" then
+			-- Roof unit number (made up per car, not tied to the owner) or plain gold trunk text
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = if mark.kind == "unit" then tostring(math.random(101, 499)) else mark.lines[1]
+			label.TextScaled = true
+			label.Font = Enum.Font.GothamBlack
+			label.TextColor3 = if mark.kind == "unit" then Color3.new(1, 1, 1) else Color3.fromRGB(212, 175, 55)
+			label.Parent = gui
+			if mark.kind == "gold" then
+				local s = Instance.new("UIStroke")
+				s.Color = Color3.fromRGB(120, 92, 22)
+				s.Thickness = 1
+				s.Parent = label
+			end
 		elseif mark.kind == "title" then
 			VehiclePackages.fillTitle(gui, mark.lines[1], mark.lines[2], accent, w, h)
 		elseif mark.kind == "white" then

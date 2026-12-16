@@ -21,6 +21,7 @@ export type VehicleConfig = {
 	model: string?, -- model id, e.g. "calder_sentinel"
 	livery: string?, -- which Livery_<name> mesh to keep
 	decal: { text: string, color: Color3? }?, -- door / rear text (color defaults to accent)
+	trim: Color3?, -- colour of LiveryTrim_<livery> parts (gold if unset)
 	crest: boolean?, -- county crest at the model's crestSpots (county agencies only, never GPD)
 	altLight: Color3?, -- second emergency light color (LightBlue parts); fire and EMS use white
 }

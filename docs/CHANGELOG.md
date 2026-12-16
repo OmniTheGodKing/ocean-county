@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-15
+- Sheriff Striker details: gold outline round the white doors (`LiveryTrim_<livery>`, trim colour per vehicle), random roof unit number, gold SHERIFF on the back, push bar split out as `Fixed_PushBar` (black). Not uploaded yet.
 - Sheriff sedan is now the Danton Striker: navy (0,40,85) with white doors (new `Livery_sheriff` door slab), "OCEAN COUNTY / SHERIFF" in navy with a gold edge across both doors and a gold star with the county crest in it. Crest spots are per vehicle (`crest = true`), so GPD never gets it on the shared model. Not uploaded yet.
 - Ambulance livery redone from Kendrick's reference: black box, county blue cab and lower band with angled kicks, ghosted star of life, grey rear chevrons, "OCEAN COUNTY / EMS" with heartbeat line, PARAMEDIC, crest on the cab doors. Model re-exported, not uploaded yet (game still loads the old mesh until it is).
 - Ocean County has its own crest: a sun over the waves with the county name around it. It's on the ambulance first.
