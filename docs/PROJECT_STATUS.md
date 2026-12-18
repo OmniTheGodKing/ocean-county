@@ -1,6 +1,18 @@
 # Project status
 
-Updated: 2026-12-14
+Updated: 2026-12-18
+
+## Handoff (2026-12-18, weekly usage at 95%)
+**Done since 12-15, committed, not in the game yet:**
+- Ambulance livery redone from Kendrick's photo: black box, county blue cab and lower band, ghosted star of life, OCEAN COUNTY / EMS with a heartbeat line, crest on the cab doors. Kendrick: "Perfect".
+- Sheriff sedan is now the Danton Striker: navy with white doors, gold door outline, OCEAN COUNTY / SHERIFF with a gold star holding the county crest, roof unit number, gold SHERIFF on the back. Crest only on vehicles with `crest = true`, never GPD.
+- Pictures: `docs/previews/medix_black_blue_*`, `ocso_striker_*`.
+
+**Blocked:** uploading the new ambulance and Striker meshes. Studio refused with "Scope asset:read has not been granted". Kendrick has to turn on asset read and write in Studio (Assistant settings, MCP Permissions). Until then the game loads the old meshes with the new colors, so the ambulance and sheriff car look wrong in play. After upload: new ids in `src/server/VehicleAssets.luau` and `assets/vehicles/uploaded.json`, then a solo play check.
+
+**Kendrick's feedback (12-18):** vehicles still look fake: too clean and polished, bald tires, lettering looks pasted on. He wants them to look like real vehicles. Plan in `docs/VEHICLE_REALISM.md`. That's the next task.
+
+**Tested:** Studio stage only (Edit mode) for both new looks. Not play tested in a server.
 
 ## Fleet officers, vehicle names, county ambulance (2026-12-14, evening)
 Kendrick asked for all three. In `src/` and solo play tested.

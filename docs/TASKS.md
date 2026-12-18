@@ -126,6 +126,11 @@ One at a time, each checked in Studio before the next.
 - [ ] 7. Vehicle dealer: Browse, Purchase, Spawn, packages, light options
 - [ ] 8. Weapon and equipment store (monetization tiers are Kendrick's call)
 
+## Vehicle realism (Kendrick, 2026-12-18)
+- [ ] Upload the waiting ambulance and sheriff Striker meshes (needs Studio asset permission)
+- [ ] Realism pass on the sheriff Striker first: printed livery texture, tire tread, textured materials (docs/VEHICLE_REALISM.md)
+- [ ] Roll it out to every vehicle after Kendrick approves
+
 ## Post-launch
 - [ ] Specialties, K9, drone/RTCC, SBI cases
 - [ ] Expanded housing, businesses, coastline

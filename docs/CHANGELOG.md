@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-18
+- Wrote docs/VEHICLE_REALISM.md: plan for printed liveries, real tire tread and textured materials after Kendrick said the vehicles look fake.
+
 ## 2026-12-15
 - Sheriff Striker details: gold outline round the white doors (`LiveryTrim_<livery>`, trim colour per vehicle), random roof unit number, gold SHERIFF on the back, push bar split out as `Fixed_PushBar` (black). Not uploaded yet.
 - Sheriff sedan is now the Danton Striker: navy (0,40,85) with white doors (new `Livery_sheriff` door slab), "OCEAN COUNTY / SHERIFF" in navy with a gold edge across both doors and a gold star with the county crest in it. Crest spots are per vehicle (`crest = true`), so GPD never gets it on the shared model. Not uploaded yet.
