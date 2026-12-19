@@ -124,3 +124,7 @@ Do not stop at a critique or plan. Make the corrections, visually review the res
 Claude looks at every gate's renders itself, and runs the LLM Council on the renders at B and D.
 
 **If gate B fails twice,** look for a properly licensed base mesh, check licence and quality, and bring the choice to Kendrick before using it.
+
+## Progress
+- **Gate A, proportions: passed 2026-12-19.** Panel edges drawn through solved cameras over 7 photos: 361 points, mean miss 0.83 cm, 91% within 2 cm, worst 6.3 cm. Many of those points also shaped the model, so it's a fit, not independent proof. No square-on photos were found. Renders in `docs/previews/mesa_v3/ortho_*.jpg`. Known misses: rocker and front lip hang too low. Tires are 255/60R18 per the Stellantis fleet sheet.
+- **Gate B, surfaces: in progress.** Fix list: kinked door seam, ragged bumper seam, faceted outlines, pinched glass corners, missing body creases.
