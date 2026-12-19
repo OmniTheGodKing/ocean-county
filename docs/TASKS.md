@@ -75,7 +75,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Event director step 2: composite collision with per-role AI fallbacks (static)
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
 - [x] Identity + vehicle records, schema v8: per-car id, permanent plate, registration, citations, owner fines UI (static)
-- [ ] Global custom-plate reservation (Plates_v1 UpdateAsync); plates only unique per server today
+- [ ] Global custom-plate reservation: built (`PlateRegistry`, Plates_v1), needs a Studio test with API access
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
 - [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)

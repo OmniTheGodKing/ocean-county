@@ -14,6 +14,7 @@ local TextService = game:GetService("TextService")
 
 local Customization = require(ReplicatedStorage.Shared.Customization)
 local DataService = require(script.Parent.DataService)
+local PlateRegistry = require(script.Parent.PlateRegistry)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleService = require(script.Parent.VehicleService)
@@ -26,7 +27,7 @@ local notify = remotes.Notify :: RemoteEvent
 
 local CustomizationService = {}
 
-local busy: { [Player]: boolean } = {} -- a plate purchase is waiting on the text filter
+local busy: { [Player]: boolean } = {} -- a plate purchase is waiting on the text filter or the plate registry
 
 local function fail(message: string): { [string]: any }
 	return { ok = false, message = message }
@@ -147,6 +148,97 @@ local function plateIsClean(player: Player, text: string): boolean
 	return ok and typeof(result) == "string" and result == text
 end
 
+-- True if another of this player's own vehicles already wears this plate
+local function wornOnOtherVehicle(player: Player, plate: string, vehicleId: string): boolean
+	local profile = DataService.get(player)
+	if not profile then
+		return false
+	end
+	local key = PlateRegistry.keyFor(plate)
+	for _, record in profile.vehicleRecords do
+		local worn = record.mods.plate
+		if record.type ~= vehicleId and worn ~= nil and PlateRegistry.keyFor(worn) == key then
+			return true
+		end
+	end
+	return false
+end
+
+-- Order: filter, claim the plate worldwide, charge, save. Everything after a yield is checked again.
+-- A claim made here is released if anything after it fails. Runs with busy[player] set.
+local function purchasePlate(player: Player, config: Vehicles.VehicleConfig, plate: string, price: number): { [string]: any }
+	-- Re-checks everything that could have changed while we waited. Returns an error reply, or nil if fine.
+	local function stale(): { [string]: any }?
+		if player.Parent ~= Players or not DataService.isLoaded(player) then
+			return fail("Cancelled.")
+		end
+		if not canModify(player, config) then
+			return fail("You can't modify that vehicle.")
+		end
+		if not nearShop(player) then
+			return fail("Go to the Mod Shop at Greenville Auto Repair.")
+		end
+		if DataService.getVehicleMods(player, config.id).plate == plate then
+			return { ok = true, message = "That's already your plate." }
+		end
+		local spawned = VehicleService.ownedBy(player)
+		local mine = if spawned and spawned:GetAttribute("VehicleId") == config.id then spawned else nil
+		if VehicleService.plateTaken(plate, mine) then
+			return fail("That plate is in use right now. Try another.")
+		end
+		if DataService.cash(player) < price then
+			return fail(`You need ${price}.`)
+		end
+		return nil
+	end
+
+	local clean = plateIsClean(player, plate)
+	local problem = stale()
+	if problem then
+		return problem
+	end
+	if not clean then
+		return fail("That plate isn't allowed.")
+	end
+
+	local userId = player.UserId
+	local claim = PlateRegistry.claim(plate, userId)
+	if claim == "error" then
+		return fail("Plate registry is unavailable right now, so nothing was charged. Try again in a minute.")
+	elseif claim == "taken" then
+		return fail("That plate is already registered to another driver. Try another.")
+	end
+	local newClaim = claim == "claimed" -- "owned" was ours before this purchase: don't undo it on failure
+	local function undo()
+		if newClaim then
+			PlateRegistry.release(plate, userId) -- waits: still busy, so a quick re-buy can't race it
+		end
+	end
+
+	problem = stale()
+	if problem then
+		undo()
+		return problem
+	end
+	local oldPlate = DataService.getVehicleMods(player, config.id).plate
+	if not charge(player, price) then
+		undo()
+		return fail(`You need ${price}.`)
+	end
+	local saved = pcall(function()
+		DataService.setVehicleMod(player, config.id, "plate", plate)
+	end)
+	if not saved then
+		DataService.addCash(player, price, "refund")
+		undo()
+		return fail("Couldn't save the plate. You weren't charged.")
+	end
+	if oldPlate and PlateRegistry.keyFor(oldPlate) ~= PlateRegistry.keyFor(plate) then
+		PlateRegistry.release(oldPlate, userId) -- only removes a key this player holds; waits, so a quick re-buy can't race it
+	end
+	return done(player, config, `Your {config.name} now wears plate {plate}.`)
+end
+
 local function buyPlate(player: Player, vehicleId: unknown, text: unknown): { [string]: any }
 	local config, err = checkAccess(player, vehicleId)
 	if not config then
@@ -161,7 +253,10 @@ local function buyPlate(player: Player, vehicleId: unknown, text: unknown): { [s
 	end
 	local mods = DataService.getVehicleMods(player, config.id)
 	if mods.plate == plate then
-		return { ok = true, message = "That's already your plate." }
+		return { ok = true, message = "That's already your plate." } -- keeping your own plate is free
+	end
+	if wornOnOtherVehicle(player, plate, config.id) then
+		return fail("Another one of your vehicles already wears that plate.")
 	end
 	local spawned = VehicleService.ownedBy(player)
 	local mine = if spawned and spawned:GetAttribute("VehicleId") == config.id then spawned else nil
@@ -173,30 +268,14 @@ local function buyPlate(player: Player, vehicleId: unknown, text: unknown): { [s
 		return fail(`You need ${price}.`)
 	end
 
-	busy[player] = true
-	local clean = plateIsClean(player, plate)
+	busy[player] = true -- set before the first yield; onInvoke refuses everything else until it clears
+	local ok, result = pcall(purchasePlate, player, config, plate, price)
 	busy[player] = nil
-
-	-- The filter yields: everything could have changed while we waited
-	if player.Parent ~= Players or not DataService.isLoaded(player) then
-		return fail("Cancelled.")
+	if not ok then
+		warn(`[CustomizationService] plate purchase errored: {result}`)
+		return fail("Something went wrong. Try again.")
 	end
-	if not clean then
-		return fail("That plate isn't allowed.")
-	end
-	if not nearShop(player) then
-		return fail("Go to the Mod Shop at Greenville Auto Repair.")
-	end
-	spawned = VehicleService.ownedBy(player)
-	mine = if spawned and spawned:GetAttribute("VehicleId") == config.id then spawned else nil
-	if VehicleService.plateTaken(plate, mine) then
-		return fail("That plate is in use right now. Try another.")
-	end
-	if not charge(player, price) then
-		return fail(`You need ${price}.`)
-	end
-	DataService.setVehicleMod(player, config.id, "plate", plate)
-	return done(player, config, `Your {config.name} now wears plate {plate}.`)
+	return result
 end
 
 local function onInvoke(player: Player, action: unknown, vehicleId: unknown, value: unknown): any
@@ -223,8 +302,29 @@ local function onInvoke(player: Player, action: unknown, vehicleId: unknown, val
 	return buyPlate(player, vehicleId, value)
 end
 
+-- Saved custom plates bought before the registry existed: claim them quietly.
+-- Never blocks anything and never takes a plate away; if someone else holds it, nothing changes.
+local function backfillClaims(player: Player, profile: DataService.Profile)
+	local plates: { string } = {}
+	for _, record in profile.vehicleRecords do
+		if record.mods.plate ~= nil then
+			table.insert(plates, record.mods.plate)
+		end
+	end
+	for _, plate in plates do
+		if player.Parent ~= Players then
+			return
+		end
+		local ok, result = pcall(PlateRegistry.claim, plate, player.UserId)
+		if ok and result == "taken" then
+			warn(`[CustomizationService] {player.Name}'s saved plate {plate} is registered to another player; left as is`)
+		end
+	end
+end
+
 function CustomizationService.start()
 	customizeRemote.OnServerInvoke = onInvoke
+	DataService.onLoaded(backfillClaims)
 
 	for _, spot in CollectionService:GetTagged("ModShop") do
 		local prompt = Instance.new("ProximityPrompt")
