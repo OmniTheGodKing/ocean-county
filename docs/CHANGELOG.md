@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-19
+- Shadows and sky light are on across the game. Seen at the sheriff's office only.
+- GPD no longer has the Charger. Started the Danton Mesa Pursuit (Durango).
+- The vehicle loader can keep textures baked into a model (untested until the sheriff Striker is done).
+
 ## 2026-12-18
 - Wrote docs/VEHICLE_REALISM.md: plan for printed liveries, real tire tread and textured materials after Kendrick said the vehicles look fake.
 

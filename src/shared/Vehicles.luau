@@ -36,7 +36,6 @@ local SHERIFF_NAVY = Color3.fromRGB(0, 40, 85) -- navy with white doors and the 
 
 local list: { VehicleConfig } = {
 	-- Greenville PD: white, navy side band
-	{ id = "GPD_Sedan", name = "GPD Danton Striker", role = "Patrol Sedan", teams = { "GPD" }, price = 0, body = "sedan", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 120, model = "danton_striker", livery = "stripe", decal = { text = "POLICE" } },
 	{ id = "GPD_SUV", name = "GPD Forge Vanguard", role = "Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "forge_vanguard", livery = "slick", decal = { text = "POLICE" } },
 	{ id = "GPD_Truck", name = "GPD Calder Ridgeback", role = "Patrol Truck", teams = { "GPD" }, price = 0, body = "pickup", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 105, model = "calder_ridgeback", livery = "stripe", decal = { text = "POLICE" } },
 	-- Sheriff: black and white, gold lettering

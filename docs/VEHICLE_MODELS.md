@@ -61,7 +61,7 @@ Models are built at 0.34 m per stud. The game shows them 4/3 bigger (`SCALE` in 
 | --- | --- | --- | --- | --- |
 | `calder_sentinel` | Calder Sentinel PPV | Chevy Tahoe PPV | GPD_SUV, OCSO_SUV | bw, stripe, slick |
 | `forge_vanguard` | Forge Vanguard Utility | Ford PI Utility | CSHP_SUV | bw, stripe, twotone, slick |
-| `danton_striker` | Danton Striker Pursuit | Dodge Charger Pursuit | GPD_Sedan, CSHP_Interceptor, SBI_Unmarked | bw, stripe, twotone, slick |
+| `danton_striker` | Danton Striker Pursuit | Dodge Charger Pursuit | OCSO_Sedan, CSHP_Interceptor, SBI_Unmarked | bw, stripe, twotone, slick |
 | `forge_marshal` | Forge Marshal | Crown Vic P71 | OCSO_Sedan | bw, stripe, slick |
 | `calder_ridgeback` | Calder Ridgeback 1500 PPV | Silverado 1500 PPV | GPD_Truck (new) | bw, stripe, slick |
 | `granite_2500` | Granite 2500 HD | Ram 2500 crew cab | OCSO_Truck (new) | bw, stripe, slick |

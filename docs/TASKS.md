@@ -130,6 +130,9 @@ One at a time, each checked in Studio before the next.
 - [ ] Upload the waiting ambulance and sheriff Striker meshes (needs Studio asset permission)
 - [ ] Realism pass on the sheriff Striker first: printed livery texture, tire tread, textured materials (docs/VEHICLE_REALISM.md)
 - [ ] Roll it out to every vehicle after Kendrick approves
+- [ ] Danton Mesa Pursuit (Durango): body first, then textures and livery. Agency still to be picked
+- [x] GPD no longer gets the Charger (Kendrick, 2026-12-19)
+- [ ] Check the new lighting in the other interiors and on a weak device
 
 ## Post-launch
 - [ ] Specialties, K9, drone/RTCC, SBI cases
