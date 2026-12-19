@@ -84,7 +84,7 @@ billboard(part("Pads","Hospital",[30,.3,22],{p:[-548,.8,-292],r:I},[200,40,40],"
 stand("Greenville Auto Repair",-610,210,80,60,1,"E","concrete","GREENVILLE AUTO REPAIR");lot(-568,-476,160,290);drive("Foundry St",[-476,220],28,2);
 billboard(part("Pads","RepairBay",[20,.3,28],{p:[-520,.8,268],r:I},[60,160,200],"SmoothPlastic",{ghost:true,flat:true,clear:.5,tags:["RepairBay"]}),"Repair Bay",4,160);
 kiosk("ModShop","ModShop",-560,262,[6,5,2],[180,40,120],"Mod Shop",{},[1,0]);kiosk("RepairStation","RepairStation",-560,180,[4,3,4],[80,80,85],"Mechanic Workstation");kiosk("RepairDesk","RepairDesk",-560,240,[4,3,4],[60,160,200],"Repair Desk");
-stand("Greenville Motors",612,-130,86,80,1,"W","slate","GREENVILLE MOTORS");lot(492,562,-200,-60);drive("Harbor St",[492,-130],28,10);kiosk("Dealership","Dealership",558,-96,[6,5,2],[40,90,200],"Dealership",{},[-1,0]);pad(540,-182,[-1,0],"Civilian");
+stand("Greenville Motors",612,-130,86,80,1,"W","slate","GREENVILLE MOTORS");lot(492,562,-200,-60);drive("Harbor St",[492,-130],28,10);kiosk("Dealership","Dealership",558,-96,[6,5,2],[40,90,200],"Dealership",{},[-1,0]);pad(540,-182,[-1,0],"Civilian");pad(540,-160,[-1,0],"Civilian");
 stand("Coastal Fuel",630,236,60,60,1,"W","red","COASTAL FUEL");lot(502,594,176,296);drive("Harbor St",[502,200],26,4);drive("Harbor St",[502,270],26,4);
 part("Props","PumpCanopy",[34,1.4,64],{p:[546,16,236],r:I},[235,235,232],"Metal");part("Props","CanopyBand",[34.6,1,64.6],{p:[546,15.6,236],r:I},[230,170,40],"Metal");for(const z of[214,236,258]){part("Props","PumpIsland",[6,.8,10],{p:[546,.9,z],r:I},C.walk,"Concrete");part("Props","CanopyPost",[1.4,15,1.4],{p:[546,8,z+4],r:I},C.steel,"Metal");kiosk("FuelPump","FuelPump",546,z,[3,6,4],[200,40,40],"Fuel");}
 // construction site

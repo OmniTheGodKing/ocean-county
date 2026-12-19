@@ -519,47 +519,6 @@ local function myTeamId(): string?
 	return if typeof(id) == "string" then id else nil
 end
 
-local function owns(id: string): boolean
-	local list = player:GetAttribute("OwnedVehicles")
-	if typeof(list) ~= "string" then
-		return false
-	end
-	return table.find(string.split(list, ","), id) ~= nil
-end
-
-local function nearPad(): boolean
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local teamId = myTeamId()
-	if not root or not root:IsA("BasePart") or not teamId then
-		return false
-	end
-	local deskExists = false
-	for _, desk in CollectionService:GetTagged("FleetDesk") do
-		if desk:IsA("BasePart") and desk:GetAttribute("Team") == teamId then
-			deskExists = true
-			if (desk.Position - root.Position).Magnitude < 22 then
-				return true
-			end
-		end
-	end
-	if deskExists then
-		return false -- agency vehicles come from the fleet officer only
-	end
-	for _, pad in CollectionService:GetTagged("VehicleSpawn") do
-		if pad:IsA("BasePart") and (pad.Position - root.Position).Magnitude < Vehicles.SPAWN_RANGE then
-			if pad:GetAttribute("Owner") == player.UserId then
-				return true -- your home's parking pad
-			end
-			local teams = pad:GetAttribute("Teams")
-			if typeof(teams) == "string" and table.find(string.split(teams:gsub("%s", ""), ","), teamId) then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 -- My cars' plates, registration and unpaid camera fines (private, sent by VehicleRecords)
 local myVehicles: { any } = {}
 local towOpen = false -- I have a tow request open (sent by TowService)
@@ -587,26 +546,6 @@ local function openSpawnMenu()
 		return
 	end
 	UI.clear(spawnList)
-	local atPad = nearPad()
-	if not atPad then
-		UI.label(spawnList, if teamId == "Civilian" then "Go to one of your team's yellow vehicle pads to spawn." else "Talk to the fleet officer at your station to get a vehicle.", 14)
-	end
-	for _, config in Vehicles.list do
-		if not Vehicles.allowed(config, teamId) or (config.job and player:GetAttribute("Job") ~= config.job) then
-			continue
-		end
-		local locked = config.price > 0 and not owns(config.id)
-		local text = if locked then `{config.name}  ·  buy at Greenville Motors` else config.name
-		local b = UI.button(spawnList, text, function()
-			vehicleAction:FireServer("spawn", config.id)
-			spawnMenu.Visible = false
-		end, if locked or not atPad then UI.DARK else UI.ACCENT)
-		b.AutoButtonColor = not locked and atPad
-		b.Active = not locked and atPad
-		if locked or not atPad then
-			b.TextColor3 = UI.MUTED
-		end
-	end
 	if #myVehicles > 0 then
 		UI.label(spawnList, "Fines", 15, UI.TEXT)
 		local owed = 0
@@ -654,10 +593,6 @@ local function openSpawnMenu()
 			spawnMenu.Visible = false
 		end)
 	end
-	UI.button(spawnList, "Despawn my vehicle", function()
-		vehicleAction:FireServer("despawn")
-		spawnMenu.Visible = false
-	end, UI.BAD)
 	spawnMenu.Visible = true
 end
 

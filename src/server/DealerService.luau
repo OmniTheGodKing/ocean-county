@@ -107,7 +107,7 @@ local function saveSetup(player: Player, config: Vehicles.VehicleConfig, request
 	profile.vehicleSetup[config.id] = entry
 end
 
--- The vehicle whose setup was saved most recently and that this player can spawn right now
+-- The vehicle whose setup was saved most recently, out of the ones this player can take out where they stand
 local function lastVehicle(player: Player): string?
 	local profile = DataService.get(player)
 	if not profile then
@@ -117,7 +117,7 @@ local function lastVehicle(player: Player): string?
 	local bestStamp = -1
 	for id, entry in profile.vehicleSetup do
 		local config = Vehicles.byId[id]
-		if config and visible(player, config) and ownsVehicle(player, config) then
+		if config and visible(player, config) and ownsVehicle(player, config) and VehicleService.canTakeOut(player, config) then
 			local stamp = (entry :: any).stamp
 			local value = if typeof(stamp) == "number" then stamp else 0
 			if value > bestStamp then
@@ -145,7 +145,10 @@ local function listFor(player: Player): { [string]: any }
 		for _, p in VehiclePackages.list(config) do
 			table.insert(packages, { id = p.id, name = p.name, price = p.price, blurb = p.blurb, owned = ownsPackage(player, config, p.id) })
 		end
+		local here, where = VehicleService.canTakeOut(player, config)
 		table.insert(vehicles, {
+			here = here, -- can be taken out from where the player stands
+			where = where, -- if not, why
 			id = config.id,
 			name = config.name,
 			role = config.role,
@@ -160,7 +163,6 @@ local function listFor(player: Player): { [string]: any }
 	return {
 		ok = true,
 		cash = DataService.cash(player),
-		atPad = VehicleService.nearPad(player),
 		usesDesk = VehicleService.usesDesk(player),
 		atDealer = nearDealer(player),
 		last = lastVehicle(player),
@@ -313,7 +315,8 @@ local function addPrompts(pad: BasePart)
 	end
 
 	-- Teams with a fleet officer get vehicles from them, not from the pad
-	if not VehicleService.padHasDesk(pad) then
+	-- Home parking pads (no Teams) don't hand out cars at all
+	if pad:GetAttribute("Teams") ~= nil and not VehicleService.padHasDesk(pad) then
 		prompt("Spawn Vehicle", Enum.KeyCode.E, 0).Triggered:Connect(function(player)
 			if not RateLimit.allow(player, "DealerPrompt", 2, 2) or not closeEnough(pad, player) or not VehicleService.padUsable(pad, player) then
 				return

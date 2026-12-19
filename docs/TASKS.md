@@ -145,5 +145,5 @@ One at a time, each checked in Studio before the next.
 - [ ] Seasonal events, more vehicles, bigger county
 - [ ] Streetlight glow through lighting (bloom), not particles
 - [x] Downtown shade variation: trees, sidewalks, lots, roofs (2026-12-19). Grass is still one color
-- [ ] Putting your car away (or switching teams) ends a traffic stop as a plain closure, so a driver stopped with grounds can dodge it. Decide: count it as failure to stop, or keep the stop running on foot
+- [ ] Two-player test: during a traffic stop the driver (and the owner of a lent car) can't switch team, take out another car or use recovery. Leaving the game still ends the stop with no penalty
 - [ ] Measure wind and mist on a phone; check a car's gust and rain sway by eye

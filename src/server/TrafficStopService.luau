@@ -26,6 +26,7 @@ local TowService = require(script.Parent.TowService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleRecords = require(script.Parent.VehicleRecords)
+local VehicleService = require(script.Parent.VehicleService)
 
 local START_RANGE = 80 -- vehicle must be this close to the officer
 local FLEE_DISTANCE = 300
@@ -303,6 +304,20 @@ function TrafficStopService.start()
 			onResolve(player, arg)
 		end
 	end)
+
+	-- The stopped driver can't swap the car away, and neither can its owner if it was lent out
+	VehicleService.heldByStop = function(player: Player): boolean
+		if byDriver[player] then
+			return true
+		end
+		local car = VehicleService.ownedBy(player)
+		for _, stop in stops do
+			if car and stop.vehicle == car then
+				return true
+			end
+		end
+		return false
+	end
 
 	CrimeService.setCiteGate(function(officer, target)
 		local stop = stops[officer]

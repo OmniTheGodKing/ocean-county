@@ -55,6 +55,11 @@ local recordIds: { [Model]: string } = InstanceMap() :: any
 VehicleService.isEscorted = nil :: ((Player) -> boolean)?
 -- Set by KeyService (it requires this module): true if the player holds keys to this spawned car
 VehicleService.hasKey = nil :: ((Player, Model) -> boolean)?
+-- Set by TrafficStopService (same reason): true while the player, or the car they have out, is in a traffic stop.
+-- Anything that would make that car vanish or jump away is refused until the stop ends.
+VehicleService.heldByStop = function(_player: Player): boolean
+	return false
+end
 
 -- Helpers ------------------------------------------------------------------
 
@@ -708,11 +713,11 @@ local function deskNear(position: Vector3, teamId: string): BasePart?
 end
 
 -- The team's pads around a point, closest first
-local function teamPads(teamId: string, from: Vector3): { BasePart }
+local function teamPads(teamId: string, from: Vector3, range: number): { BasePart }
 	local pads: { BasePart } = {}
 	for _, pad in CollectionService:GetTagged("VehicleSpawn") do
 		local teams = pad:GetAttribute("Teams")
-		if pad:IsA("BasePart") and pad:IsDescendantOf(workspace) and typeof(teams) == "string" and (pad.Position - from).Magnitude <= DESK_PADS then
+		if pad:IsA("BasePart") and pad:IsDescendantOf(workspace) and typeof(teams) == "string" and (pad.Position - from).Magnitude <= range then
 			for id in string.gmatch(teams, "[^,%s]+") do
 				if id == teamId then
 					table.insert(pads, pad)
@@ -768,6 +773,72 @@ local function savedSetup(player: Player, config: Vehicles.VehicleConfig): (stri
 	end)
 end
 
+-- Where this player can take this vehicle out right now, or nil and the reason. The only places (Kendrick, 2026-12-19):
+--   agency vehicles   the fleet officer at the team's own station
+--   personal cars     the dealership (or the repair shop, when the car was towed there)
+--   job vehicles      that job's civilian pads
+-- Player homes don't hand out cars. Nobody can put a car away: it stays out until its owner takes out another one,
+-- switches team, leaves, or it is towed.
+local DEALER_RANGE = 60 -- studs from the dealership desk or one of its pads
+local DEALER_PADS = 140 -- the dealership uses the civilian pads this close to its desk
+
+local function pickupSpot(player: Player, config: Vehicles.VehicleConfig, teamId: string, root: BasePart): (BasePart?, string?)
+	local mine = owned[player]
+	local function firstFree(pads: { BasePart }): BasePart?
+		for _, pad in pads do
+			if not padBlocked(pad, mine) then
+				return pad
+			end
+		end
+		return nil
+	end
+
+	if isAgency(config) and teamHasDesk(teamId) then
+		local desk = deskNear(root.Position, teamId)
+		if not desk then
+			return nil, "Talk to the fleet officer at your station to get a vehicle."
+		end
+		local pad = firstFree(teamPads(teamId, desk.Position, DESK_PADS))
+		return pad, if pad then nil else "Every pickup spot outside is taken. Move the car that's on it."
+	end
+
+	if Vehicles.customizable(config) then
+		local record = DataService.recordForType(player, config.id)
+		if record and record.towedTo == "repair" then
+			local bay = nearestTagged("RepairBay", root.Position, 80)
+			if not bay then
+				return nil, `Your {config.name} is at Greenville Auto Repair. Go to the Repair Bay to take it back.`
+			end
+			return if padBlocked(bay, mine) then nil else bay, "The repair bay is blocked. Move the car that's on it."
+		end
+		for _, desk in CollectionService:GetTagged("Dealership") do
+			if not desk:IsA("BasePart") or not desk:IsDescendantOf(workspace) then
+				continue
+			end
+			local pads = teamPads("Civilian", desk.Position, DEALER_PADS)
+			local near = (desk.Position - root.Position).Magnitude <= DEALER_RANGE
+			for _, pad in pads do
+				near = near or (pad.Position - root.Position).Magnitude <= DEALER_RANGE
+			end
+			if near then
+				local pad = firstFree(pads)
+				return pad, if pad then nil else "Every pickup spot at the dealership is taken. Move the car that's on it."
+			end
+		end
+		return nil, "Your own cars are picked up at Greenville Motors."
+	end
+
+	local pad = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
+		return candidate:GetAttribute("Owner") == nil and padAllows(candidate, player, teamId)
+	end)
+	if not pad then
+		return nil, "Go to one of your vehicle pads."
+	elseif padBlocked(pad, mine) then
+		return nil, "The pad is blocked. Move the car that's on it."
+	end
+	return pad, nil
+end
+
 -- True if the car was spawned. Every refusal tells the player why through Notify.
 local function spawnVehicle(player: Player, vehicleId: string): boolean
 	local config = Vehicles.byId[vehicleId]
@@ -793,44 +864,16 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 		notify:FireClient(player, `Your {config.name} is impounded. Pay the ${Economy.IMPOUND_FEE} release fee at the Impound Lot.`)
 		return false
 	end
-	local atRepair = existing ~= nil and existing.towedTo == "repair"
-	local found: BasePart?
+	if VehicleService.heldByStop(player) then
+		notify:FireClient(player, "Finish the traffic stop first.")
+		return false
+	end
+	local pad, refusal = pickupSpot(player, config, teamId, root)
+	if not pad then
+		notify:FireClient(player, refusal or "You can't take that out here.")
+		return false
+	end
 	local fromDesk = isAgency(config) and teamHasDesk(teamId)
-	if fromDesk then
-		local desk = deskNear(root.Position, teamId)
-		if not desk then
-			notify:FireClient(player, "Talk to the fleet officer at your station to get a vehicle.")
-			return false
-		end
-		for _, candidate in teamPads(teamId, desk.Position) do
-			found = found or candidate
-			if not padBlocked(candidate, owned[player]) then
-				found = candidate
-				break
-			end
-		end
-	elseif atRepair then
-		-- Towed to Greenville Auto Repair: it waits there, free to take back
-		found = nearestTagged("RepairBay", root.Position, 80)
-	else
-		found = nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
-			return padAllows(candidate, player, teamId)
-		end)
-	end
-	if not found then
-		notify:FireClient(
-			player,
-			if atRepair then `Your {config.name} is at Greenville Auto Repair. Go to the Repair Bay to take it back.` else "Go to one of your vehicle pads."
-		)
-		return false
-	end
-	local pad: BasePart = found
-
-	-- Don't spawn on top of another car
-	if padBlocked(pad, owned[player]) then
-		notify:FireClient(player, if fromDesk then "Every pickup spot outside is taken. Move the car that's on it." else "The pad is blocked. Move the car that's on it.")
-		return false
-	end
 
 	local ready, wait = RateLimit.cooldown(player, "VehicleSpawn", Vehicles.SPAWN_COOLDOWN)
 	if not ready then
@@ -883,27 +926,6 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 	return true
 end
 
-local function buyVehicle(player: Player, vehicleId: string)
-	local config = Vehicles.byId[vehicleId]
-	local root = rootOf(player)
-	if not config or config.price <= 0 or not root then
-		return
-	end
-	if not nearestTagged("Dealership", root.Position, 25) then
-		return
-	end
-	if DataService.ownsVehicle(player, vehicleId) then
-		notify:FireClient(player, "You already own that.")
-		return
-	end
-	if not DataService.takeCash(player, config.price, "purchase") then
-		notify:FireClient(player, `You need ${config.price}.`)
-		return
-	end
-	DataService.giveVehicle(player, vehicleId)
-	notify:FireClient(player, `Bought a {config.name}. Spawn it from any civilian vehicle pad.`)
-end
-
 -- Recovery: pay to have your own spawned car put upright on the nearest pad you can use.
 -- Allowed when you're out of it, or it's disabled / upside down. Tops fuel up to 25.
 local RECOVERY_MIN_FUEL = 25
@@ -913,6 +935,10 @@ local function recoverVehicle(player: Player)
 	local teamId = teamIdOf(player)
 	if not model or not chassis or not model.Parent or not teamId or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") then
 		notify:FireClient(player, "You don't have a vehicle out.")
+		return
+	end
+	if VehicleService.heldByStop(player) then
+		notify:FireClient(player, "Finish the traffic stop first.")
 		return
 	end
 	local config = Vehicles.byId[tostring(model:GetAttribute("VehicleId"))]
@@ -1168,16 +1194,7 @@ local function onVehicleAction(player: Player, action: unknown, arg: unknown, ar
 	if not RateLimit.allow(player, "VehicleAction", 5) then
 		return
 	end
-	if action == "buy" and not RateLimit.allow(player, "VehicleBuy", 2) then
-		return
-	end
-	if action == "spawn" and typeof(arg) == "string" then
-		spawnVehicle(player, arg)
-	elseif action == "buy" and typeof(arg) == "string" then
-		buyVehicle(player, arg)
-	elseif action == "despawn" then
-		despawn(player)
-	elseif action == "flip" then
+	if action == "flip" then
 		local model = owned[player]
 		local root = rootOf(player)
 		if model and model.PrimaryPart and root and (model.PrimaryPart.Position - root.Position).Magnitude < 25 * K then
@@ -1227,7 +1244,7 @@ function VehicleService.usesDesk(player: Player): boolean
 end
 
 function VehicleService.teamPadNear(teamId: string, from: Vector3): boolean
-	return #teamPads(teamId, from) > 0
+	return #teamPads(teamId, from, DESK_PADS) > 0
 end
 
 -- True if this pad belongs to a team that gets its vehicles from a fleet officer
@@ -1244,19 +1261,15 @@ function VehicleService.padHasDesk(pad: Instance): boolean
 	return false
 end
 
--- True if the player is where their team gets vehicles: the fleet officer, or a pad their team (or home) may use
-function VehicleService.nearPad(player: Player): boolean
+-- True if this player could take this vehicle out from where they stand, else false and why
+function VehicleService.canTakeOut(player: Player, config: Vehicles.VehicleConfig): (boolean, string?)
 	local teamId = teamIdOf(player)
 	local root = rootOf(player)
 	if not teamId or not root then
-		return false
+		return false, nil
 	end
-	if VehicleService.usesDesk(player) then
-		return deskNear(root.Position, teamId) ~= nil
-	end
-	return nearestTagged("VehicleSpawn", root.Position, Vehicles.SPAWN_RANGE, function(candidate)
-		return padAllows(candidate, player, teamId)
-	end) ~= nil
+	local pad, refusal = pickupSpot(player, config, teamId, root)
+	return pad ~= nil, refusal
 end
 
 -- True if this pad is open to the player's team (used by the pad hold prompts in DealerService)

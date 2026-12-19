@@ -13,6 +13,7 @@ local CustodyState = require(script.Parent.CustodyState)
 local JobService = require(script.Parent.JobService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
+local VehicleService = require(script.Parent.VehicleService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local RESPAWN_DELAY = 5 -- seconds after death
@@ -167,6 +168,10 @@ local function onChooseTeam(player: Player, entryId: unknown, callsign: unknown)
 		return true, nil
 	end
 
+	-- Changing team removes your car, which would end the stop
+	if VehicleService.heldByStop(player) then
+		return false, "Finish the traffic stop first."
+	end
 	if not ProgressionService.requirements(player, entry.requires) then
 		return false, "Requirements not met."
 	end

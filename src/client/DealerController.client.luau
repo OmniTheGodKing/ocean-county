@@ -655,7 +655,7 @@ local function renderDetails(v: any)
 			UI.label(detail, "Purchases are made at Greenville Motors.", 13)
 		end
 	else
-		local ready = v.owned and packageOwned and data.atPad
+		local ready = v.owned and packageOwned and v.here
 		local spawnButton = UI.button(detail, if data.usesDesk then "Take it out" else "Spawn Vehicle", function()
 			if ready then
 				act("spawn", v.id, draft.package, draft.lights)
@@ -667,8 +667,8 @@ local function renderDetails(v: any)
 		if not ready then
 			spawnButton.TextColor3 = UI.MUTED
 		end
-		if not data.atPad then
-			UI.label(detail, if data.usesDesk then "Talk to the fleet officer at your station to take one out. You can still browse and set up anywhere." else "Spawning needs one of your vehicle pads. You can still browse and set up anywhere.", 13)
+		if not v.here then
+			UI.label(detail, `{v.where or "You can't take this out here."} You can still browse and set up anywhere.`, 13)
 		elseif not packageOwned then
 			UI.label(detail, "Buy that package first.", 13)
 		end

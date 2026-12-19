@@ -210,7 +210,7 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 			step("c_phone", "Open the phone (O)", function()
 				return panelOpen("Phone")
 			end),
-			step("c_car", "Spawn your car (V)", inAnyCar),
+			step("c_car", "Get your car at Greenville Motors", inAnyCar),
 		},
 	},
 	explore = {
@@ -220,7 +220,7 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 				return panelOpen("Phone")
 			end),
 			step("e_help", "Open Help (F1)", helpOpened),
-			step("e_car", "Spawn your car (V)", inAnyCar),
+			step("e_car", "Get a vehicle from your fleet officer", inAnyCar),
 		},
 	},
 }

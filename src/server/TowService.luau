@@ -1100,7 +1100,7 @@ local function releaseVehicle(player: Player)
 	VehicleRecords.setImpounded(player, record, false)
 	local config = Vehicles.byId[record.type]
 	local name = if config then config.name else record.type
-	local text = `Released your {name} ({record.plate}): -${fee}. Spawn it from a vehicle pad.`
+	local text = `Released your {name} ({record.plate}): -${fee}. Pick it up at Greenville Motors.`
 	if #list > 1 then
 		text ..= ` {#list - 1} more impounded.`
 	end

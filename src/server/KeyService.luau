@@ -132,7 +132,7 @@ local function watch(model: Model)
 	end
 	watching[model] = true
 	model.Destroying:Connect(function()
-		dropAll(model, "the car was put away")
+		dropAll(model, "the car is gone")
 	end)
 end
 

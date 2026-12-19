@@ -34,7 +34,7 @@ local list: { Control } = {
 	{ key = ";", action = "Call 911", who = { "all" } },
 	{ key = "'", action = "Surrender (hands up)", who = { "all" }, note = "Press again to put them down." },
 	{ key = "N", action = "Radio mic on / off", who = { "law", "fireems", "job:PublicWorks" }, note = "On: your voice goes to your radio channel. Off: only people near you hear it." },
-	{ key = "V", action = "Vehicles (spawn your car)", who = { "all" } },
+	{ key = "V", action = "Vehicles (your own cars wait at Greenville Motors)", who = { "all" } },
 	{ key = "X", action = "Horn (hold)", who = { "driver" } },
 	{ key = ", and .", action = "Left and right turn signal", who = { "driver" }, note = "Press again to turn it off. It also turns itself off after a turn." },
 	{ key = "Z", action = "Hazard lights", who = { "driver" } },

@@ -17,7 +17,6 @@ local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local phone = remotes:WaitForChild("Phone") :: RemoteFunction
 local privateStatus = remotes:WaitForChild("PrivateStatus") :: RemoteEvent
-local vehicleAction = remotes:WaitForChild("VehicleAction") :: RemoteEvent
 local payFines = remotes:WaitForChild("PayFines") :: RemoteEvent
 local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 local jobAction = remotes:WaitForChild("JobAction") :: RemoteEvent
@@ -287,19 +286,8 @@ local function vehiclesView()
 			line ..= "  ·  at Greenville Auto Repair"
 		end
 		UI.label(list, line, 14, if flagged then UI.BAD else UI.TEXT)
-		if typeof(v.type) == "string" and v.impounded ~= true then
-			local vehicleType = v.type :: string
-			UI.button(list, `Spawn {tostring(v.name)} (at a vehicle pad)`, function()
-				vehicleAction:FireServer("spawn", vehicleType)
-				panel.Visible = false
-			end, UI.ACCENT)
-		end
 	end
 	KeysUI.render(list, render)
-	UI.button(list, "Despawn my vehicle", function()
-		vehicleAction:FireServer("despawn")
-		panel.Visible = false
-	end, UI.BAD)
 	if towOpen then
 		UI.button(list, "Cancel tow request", function()
 			towRequest:FireServer("cancel")
