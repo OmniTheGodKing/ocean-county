@@ -110,7 +110,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [ ] County crest on the fire engine and sheriff cars, EMS uniforms off orange (ask Kendrick first)
 - [ ] Siren, passengers and night look on the three new vehicles; two-player check
 - [x] Dealer preview and package browser show the real car (solo play test as CSHP; phone size and fast flipping not checked)
-- [ ] Side window lights (`LightRed_Side`, `LightBlue_Side`) float off the Striker's leaning glass
+- [x] Side window lights (`LightRed_Side`, `LightBlue_Side`) floated off the Striker's leaning glass; now measured per model (`sideGlass` in STYLES). New leaning cars need their own numbers
 - [ ] Dealer preview can't show SurfaceGui lettering, only printed liveries
 - [ ] Silver upper half for the highway patrol sedan
 - [ ] Waiting on Studio tests: supply chains, used car market
@@ -120,13 +120,13 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 ## Berkeley County feature set (Kendrick's spec, 2026-12-13)
 One at a time, each checked in Studio before the next.
 - [x] 1. Jobs menu, callsigns, SBI unlock, arrest pay and count (save v13) (runtime + visual solo; multi owed, R71-R72)
-- [ ] 2. **next** MDT: Queries (Records + Dispatch), Map, Bolos, Active Units
-- [ ] 3. Crime-to-call pipeline: instant toast + MDT entry, Public Works radio announcements
-- [ ] 4. Radio and proximity voice on one key (N, which is 911 today)
+- [ ] 2. MDT: Queries (Records + Dispatch), Map, Bolos, Active Units: built, part tested (R73)
+- [ ] 3. Crime-to-call pipeline: built (toast, MDT entry, Public Works radio lines for power and signal faults). R73 owed in part
+- [ ] 4. Radio and proximity voice on one key (N): built. Two-account voice test owed, must pass before publishing (R74)
 - [ ] 5. Arrest flow: built (cuff on the move from beside or behind, locked escort, Arrest straight to jail). Needs a two-player test
-- [ ] 6. Clothing locker, including the locked SWAT, SERT and ERT outfits (rules in `TeamConfig.units`)
-- [ ] 7. Vehicle dealer: Browse, Purchase, Spawn, packages, light options
-- [ ] 8. Weapon and equipment store (monetization tiers are Kendrick's call)
+- [ ] 6. Clothing locker: built, part tested (R80). Including the locked SWAT, SERT and ERT outfits (rules in `TeamConfig.units`)
+- [ ] 7. Vehicle dealer: Browse, Purchase, Spawn, packages, light options: built, real car preview added 2026-12-19
+- [ ] 8. Weapon and equipment store: built, part tested (R78). Monetization tiers are Kendrick's call
 
 ## Vehicle realism (Kendrick, 2026-12-18)
 - [ ] Upload the waiting ambulance and sheriff Striker meshes (needs Studio asset permission)
@@ -144,6 +144,6 @@ One at a time, each checked in Studio before the next.
 - [ ] Expanded housing, businesses, coastline
 - [ ] Seasonal events, more vehicles, bigger county
 - [ ] Streetlight glow through lighting (bloom), not particles
-- [ ] Ground and building shade variation on the downtown map (only the placeholder map has it)
+- [x] Downtown shade variation: trees, sidewalks, lots, roofs (2026-12-19). Grass is still one color
 - [ ] Putting your car away (or switching teams) ends a traffic stop as a plain closure, so a driver stopped with grounds can dodge it. Decide: count it as failure to stop, or keep the stop running on foot
 - [ ] Measure wind and mist on a phone; check a car's gust and rain sway by eye

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-19
+- Downtown trees are brighter and no two look quite the same; sidewalks, parking lots and roofs vary a little.
+- Side window lights lie flat on the sheriff car's glass.
 - A traffic stop always shows the standard reason; the client can no longer send its own text to the driver.
 - Nearby trees sway, more in rain, and rustle when a fast car passes. GPD's flags move. The fountain has mist.
 - Calmer button bar: red is only for 911 and Panic.

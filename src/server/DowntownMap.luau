@@ -82,6 +82,36 @@ local function tagMoving(map: Folder)
 	end
 end
 
+-- Every slab and tree in the generated map shares one color, which reads flat. This nudges them apart: no new parts,
+-- and the same result in every server because the amount comes from the position. Leaves also get a warmer, brighter
+-- base color (`color`): the generated dark green looked almost black in daylight.
+local SHADES: { [string]: { [string]: { value: number, hue: number, color: Color3? } } } = {
+	Trees = { Leaves = { value = 0.2, hue = 0.045, color = Color3.fromHSV(0.25, 0.52, 0.56) } },
+	Sidewalks = { Sidewalk = { value = 0.05, hue = 0 } },
+	Lots = { Lot = { value = 0.12, hue = 0 }, Driveway = { value = 0.1, hue = 0 } },
+	Buildings = { Roof = { value = 0.16, hue = 0 }, Cornice = { value = 0.06, hue = 0 } },
+}
+
+local function varyShades(map: Folder)
+	for folderName, names in SHADES do
+		local folder = map:FindFirstChild(folderName)
+		if not folder then
+			continue
+		end
+		for _, part in folder:GetDescendants() do
+			local range = names[part.Name]
+			if range and part:IsA("BasePart") then
+				-- 12 stud cells: the leaf balls of one tree stay close to each other
+				local x, z = math.round(part.Position.X / 12), math.round(part.Position.Z / 12)
+				local a = math.clamp(math.noise(x * 0.37, z * 0.37, 4.5) * 2, -1, 1)
+				local b = math.clamp(math.noise(x * 0.31, z * 0.31, 91.5) * 2, -1, 1)
+				local h, s, v = (range.color or part.Color):ToHSV()
+				part.Color = Color3.fromHSV((h + b * range.hue) % 1, s, math.clamp(v * (1 + a * range.value), 0, 1))
+			end
+		end
+	end
+end
+
 -- True if the map was built. On any problem it cleans up and returns false, so the old map can be used instead.
 function DowntownMap.build(kit: Kit): boolean
 	local map = template()
@@ -94,6 +124,7 @@ function DowntownMap.build(kit: Kit): boolean
 	local jail = map:FindFirstChild("Jail")
 	local ok, err = pcall(function()
 		tagMoving(map)
+		varyShades(map)
 		kit.setMap(map)
 		local hooks = map:FindFirstChild("Hooks")
 		assert(hooks and jail, "Hooks or Jail folder missing")

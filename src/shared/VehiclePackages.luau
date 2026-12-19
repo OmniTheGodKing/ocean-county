@@ -32,7 +32,9 @@ export type Shape = {
 	L: number, W: number, bodyH: number, cabH: number, cabL: number, cabZ: number, wheelR: number, box: number?,
 }
 export type Finish = (Part, boolean) -> () -- called for every part; the bool is "this one collides"
-export type Dims = { width: number, belt: number, roof: number, zf: number, zr: number, dashZ: number, dashY: number }
+-- Leaning side glass, measured on the model: half width x at height y, and how far it comes in per stud going up
+export type SideGlass = { x: number, y: number, slope: number }
+export type Dims = { width: number, belt: number, roof: number, zf: number, zr: number, dashZ: number, dashY: number, sideGlass: SideGlass? }
 
 local Packages = {}
 
@@ -558,11 +560,11 @@ end
 -- Used by the code-built body and by VehicleDressing for mesh cars (with dims taken from the model).
 function Packages.addInteriorLights(model: Model, finish: Finish, at: CFrame, d: Dims, config: Vehicles.VehicleConfig, opts: Options)
 	local blue = config.altLight or LC.blueOn
-	local function zone(name: string, size: Vector3, pos: Vector3, red: boolean)
+	local function zone(name: string, size: Vector3, pos: Vector3, red: boolean, lean: number?)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Size = size
-		p.CFrame = at * CFrame.new(pos)
+		p.CFrame = at * CFrame.new(pos) * CFrame.Angles(0, 0, lean or 0)
 		local color = if red then LC.redOn else blue
 		p.Color = color
 		p.Material = PLASTIC
@@ -574,13 +576,20 @@ function Packages.addInteriorLights(model: Model, finish: Finish, at: CFrame, d:
 	if opts.side then
 		local x = d.width / 2 - 0.55 * K
 		local y = d.belt + math.min(0.9 * K, (d.roof - d.belt) * 0.6)
+		local thick, lean = 0.14 * K, 0
+		local glass = d.sideGlass
+		if glass then -- thin lamps lying on the glass
+			x = glass.x - (y - glass.y) * glass.slope
+			thick = 0.06 * K
+			lean = math.atan(glass.slope)
+		end
 		local zA = d.zf + (d.zr - d.zf) * 0.3
 		local zB = d.zf + (d.zr - d.zf) * 0.7
 		-- Diagonal pairs, so each side shows both colors
-		zone("LightRed_Side", Vector3.new(0.14, 0.28, 0.8) * K, Vector3.new(-x, y, zA), true)
-		zone("LightBlue_Side", Vector3.new(0.14, 0.28, 0.8) * K, Vector3.new(-x, y, zB), false)
-		zone("LightBlue_Side", Vector3.new(0.14, 0.28, 0.8) * K, Vector3.new(x, y, zA), false)
-		zone("LightRed_Side", Vector3.new(0.14, 0.28, 0.8) * K, Vector3.new(x, y, zB), true)
+		zone("LightRed_Side", Vector3.new(thick, 0.28 * K, 0.8 * K), Vector3.new(-x, y, zA), true, -lean)
+		zone("LightBlue_Side", Vector3.new(thick, 0.28 * K, 0.8 * K), Vector3.new(-x, y, zB), false, -lean)
+		zone("LightBlue_Side", Vector3.new(thick, 0.28 * K, 0.8 * K), Vector3.new(x, y, zA), false, lean)
+		zone("LightRed_Side", Vector3.new(thick, 0.28 * K, 0.8 * K), Vector3.new(x, y, zB), true, lean)
 	end
 	if opts.dash then
 		zone("LightRed_Dash", Vector3.new(d.width * 0.2, 0.1 * K, 0.3 * K), Vector3.new(-d.width * 0.13, d.dashY, d.dashZ), true)

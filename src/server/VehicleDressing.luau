@@ -77,6 +77,7 @@ export type Style = {
 	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
 	rearTrack: number?, -- x of the middle of a dual rear pair, when it differs from the front wheels
 	seatY: number?, -- seat height above the ground, for cars too low for the default
+	sideGlass: VehiclePackages.SideGlass?, -- where the side glass is, so the window lights lie on it
 	fixed: { [string]: Color3 }?, -- colors for this model's Fixed_<Name> meshes
 }
 local STYLES: { [string]: Style } = {
@@ -101,6 +102,7 @@ local STYLES: { [string]: Style } = {
 		plateY = 1.78 * K,
 		plateSize = Vector2.new(0.9, 0.45) * K,
 		plateZ = 7.65 * K,
+		sideGlass = { x = 2.19 * K, y = 3.35 * K, slope = 0.45 }, -- heights above the ground
 		seatY = 1.08 * K, -- keeps hair and hats under the roof
 		fixed = { Amber = Color3.fromRGB(226, 120, 24), PushBar = Color3.fromRGB(20, 20, 22) },
 		-- Sheriff door lettering across both white doors, star toward the front (only for crest = true vehicles)
@@ -712,6 +714,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 		local belt = groundY + meta.height * 0.55
 		local rowA = meta.seatRowsZ[1] or 0
 		local rowB = meta.seatRowsZ[2] or rowA + 3 * K
+		local glass: VehiclePackages.SideGlass? = nil
+		if style.sideGlass then
+			glass = { x = style.sideGlass.x, y = groundY + style.sideGlass.y, slope = style.sideGlass.slope }
+		end
 		local spots = table.clone(opts)
 		if style.dash then
 			spots.side = false -- truck models bring their own side lamps
@@ -729,6 +735,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			zr = rowB + 1.5 * K,
 			dashZ = if style.dash then style.dash.Y else rowA - 1.8 * K,
 			dashY = if style.dash then groundY + style.dash.X else belt + 0.1 * K,
+			sideGlass = glass,
 		}, config, spots)
 	end
 
