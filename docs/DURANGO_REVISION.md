@@ -140,3 +140,13 @@ Continue `tools/blender/danton_mesa_v3.py`, same method, no booleans.
 6. Wheels: black steel pursuit wheels with vents, lug nuts and a small center cap, seated properly in the tire.
 7. Evidence: clay and gloss black, front 3/4, rear 3/4 and side, close crops of lamp, grille, wheel, tail lamp, beside Kendrick's k1 to k4 photos. Stop for review.
 Blender rule: record each PID, stop only that one, time limit on every run. Never kill by image name (it closed Kendrick's own Blender on 2026-12-19).
+
+### Gate C review, 2026-12-19: passed with fixes (lead looked at gloss front, rear and the photo sheet)
+Reads as the real car from front and rear. 41,880 triangles. Not yet seen in Roblox.
+Fix first in gate D:
+1. Tires and wheels are the weakest part. Rim too small in a tall truck tire, big gap in the arches, so the car looks lifted. Match k1 and k3: larger rim, lower sidewall, road tread with small shoulder blocks, wide flat silver center cap, less arch gap.
+2. Jagged highlights over the headlamp and the wavy line from headlamp to side marker. Rework that corner's surface. If the baked normal map causes the ragged edges, leave it off the paint.
+3. Arch lips and sills are light grey and read as add-on trim. On the black car they are nearly body color.
+4. Tail lamps: wider, brighter red bar, as in k2. DANTON letters readable.
+5. Budget goes to 55,000 for the finished police car (Striker is the reference for parts and cost in game; check its count first). Save triangles in tires, hidden mesh and seals.
+Then gate D as written: push bar, light bar, spotlights, cabin, see-through glass, CSHP paint, lights off and on, LLM Council on the renders. Then Studio.

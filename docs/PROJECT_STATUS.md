@@ -4,7 +4,15 @@ Updated: 2026-12-19
 
 
 
-## Handoff 2026-12-19, early afternoon (read this first)
+## Handoff 2026-12-19, evening (read this first)
+- **Uniforms (Kendrick's newest request):** he sent designs for all six agencies and called the old uniforms garbage. Spec in `docs/UNIFORMS.md`, pictures in `docs/uniforms/`. A modeler is building one GPD officer (`tools/blender/uniforms/`, `assets/uniforms/gpd/`, `docs/previews/uniforms/`). Review it beside the design, fix, show Kendrick, then the other five after their okay. Shirt and trouser uploads need a yes.
+- **Durango:** gate C passed with fixes, listed at the bottom of `docs/DURANGO_REVISION.md`. Next: those fixes, then gate D. Taurus after that.
+- **Cars can't be put away** (Kendrick). Personal cars only at Greenville Motors. Tested solo. Traffic stop locks need two players.
+- **Also done:** downtown shade variation, window lights on the glass (both seen in Studio), traffic stop reason text closed, Berkeley list in TASKS corrected.
+- **Blocked on Kendrick:** asset read and write in Studio's MCP permissions, a yes on ambient audio.
+- 5-hour limit resets 9:30 PM Eastern. A restart is set for 9:43 PM while the app stays open.
+
+## Handoff 2026-12-19, early afternoon
 - **Next:** Durango gate C. Brief is at the bottom of `docs/DURANGO_REVISION.md`. Gates A and B passed. Taurus waits for the Durango.
 - **Committed and looked at in Studio:** fleet menu with the real car, trees and flags, fountain mist, quiet button bar. Plate rules tested on Studio memory only.
 - **Not tested:** plates on the real DataStore, moving cuffs with two players, phones, rain sway and car gusts, placeholder map shading.
