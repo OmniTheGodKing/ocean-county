@@ -59,7 +59,8 @@
         "Locker": { "$className": "RemoteFunction" },
         "Store": { "$className": "RemoteFunction" },
         "EquipmentAction": { "$className": "RemoteEvent" },
-        "Dealer": { "$className": "RemoteFunction" }
+        "Dealer": { "$className": "RemoteFunction" },
+        "DealerPreview": { "$className": "RemoteFunction" }
       }
     },
 

@@ -4,7 +4,7 @@ Two requests from Kendrick, 2026-12-19:
 1. Research how Pixar uses color to guide attention and apply it to the map, UI and VFX where they need it.
 2. Research how the best Roblox games make maps feel alive (environmental animation, ambient sound, particles, small details that react to players) and apply it without hurting performance.
 
-**Status:** research done 2026-12-19 (about 20 lookups). Nothing built. Picks below wait for Kendrick's go.
+**Status:** research done 2026-12-19 (about 20 lookups). Kendrick asked for it to be applied, so picks 1, 3, 4 and 5 are being built. Pick 2 (sound) waits for their yes on audio.
 
 ## Rules
 - Runs on the client, near the player only, with a hard cap and a low-end setting. Measure before and after.

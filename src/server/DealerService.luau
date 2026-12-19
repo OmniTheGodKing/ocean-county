@@ -6,13 +6,19 @@
 --   ("setup", vehicleId, packageId, lights)    -> { ok, message }   saves profile.vehicleSetup
 --   ("spawn", vehicleId, packageId?, lights?)  -> { ok, message }   saves the setup if sent, then the normal spawn rules
 -- The client never sends prices, ownership or positions. Packages only change looks (Shared/VehiclePackages).
+-- A second RemoteFunction, DealerPreview, serves the 3D preview of the real mesh car (DealerPreview module). It never
+-- touches money, ownership or the saved setup:
+--   ("show", vehicleId, packageId?, lights?)   -> { ok, serial, parts } | { ok = false, retry? }
+--   ("close", serial?)                         -> { ok }   removes this player's copy (only that serial if given)
 -- Also puts the 0.8 second hold prompts on agency vehicle pads: Select Weapons, and Spawn Vehicle where the
 -- station has no fleet officer (FleetService).
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local DealerPreview = require(script.Parent.DealerPreview)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local VehicleService = require(script.Parent.VehicleService)
@@ -237,6 +243,33 @@ local function onInvoke(player: Player, action: unknown, a: unknown, b: unknown,
 	return fail("Unknown action.")
 end
 
+-- 3D preview ----------------------------------------------------------------------------------
+
+local function onPreview(player: Player, action: unknown, a: unknown, b: unknown, c: unknown): { [string]: any }
+	if action == "close" then
+		if not RateLimit.allow(player, "DealerPreviewClose", 10, 4) then
+			return { ok = false }
+		end
+		DealerPreview.clear(player, if typeof(a) == "number" then a else nil)
+		return { ok = true }
+	end
+	if action ~= "show" then
+		return { ok = false }
+	end
+	if not RateLimit.allow(player, "DealerPreview", 5, 5) then
+		return { ok = false, retry = true } -- the client asks once more a moment later if it still wants this car
+	end
+	local config = configFrom(player, a) -- same rule as the list: your team's vehicles, job vehicles for that job
+	if not config or not config.model then
+		return { ok = false }
+	end
+	local serial, parts = DealerPreview.build(player, config, { package = b, lights = c })
+	if not serial then
+		return { ok = false } -- no mesh here: the client keeps its stand-in
+	end
+	return { ok = true, serial = serial, parts = parts }
+end
+
 -- Pad prompts ---------------------------------------------------------------------------------
 
 local function isAgencyPad(pad: BasePart): boolean
@@ -304,6 +337,12 @@ end
 
 function DealerService.start()
 	dealerRemote.OnServerInvoke = onInvoke
+	-- Normally declared in default.project.json next to Dealer; made here if that line isn't there yet
+	local previewRemote: RemoteFunction = (remotes:FindFirstChild("DealerPreview") :: RemoteFunction?) or Instance.new("RemoteFunction")
+	previewRemote.Name = "DealerPreview"
+	previewRemote.Parent = remotes
+	previewRemote.OnServerInvoke = onPreview
+	Players.PlayerRemoving:Connect(DealerPreview.forget)
 	local function consider(item: Instance)
 		if item:IsA("BasePart") then
 			task.defer(addPrompts, item) -- the Teams attribute is set around the time the tag is

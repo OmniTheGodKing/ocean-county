@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-19
+- The fleet and dealer menus show the real car in 3D. Drag to turn it.
+- Custom plates are unique across every server.
 - Officers can cuff a moving suspect from beside or behind; getting out of range breaks the hold. Not play tested yet.
 - The arrest count now follows the same farming guards as arrest pay.
 - Shadows and sky light are on across the game. Seen at the sheriff's office only.

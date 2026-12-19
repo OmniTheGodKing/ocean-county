@@ -5,9 +5,11 @@
 -- Purchase (OpenMenu "Dealership"); the pad prompt opens it on Spawn (OpenMenu "Dealer", "Spawn").
 -- The server checks everything (DealerService). Prices and ownership here are just for show.
 --
--- The preview uses the code-built stand-in body from Shared/VehiclePackages, the same builder the server uses, with
--- every part anchored and no physics. Blender mesh cars can't be previewed until the meshes are somewhere clients can
--- reach; until then they preview as the stand-in.
+-- The preview shows the real mesh car. Those models only exist on the server (ServerStorage.VehicleModels), so for a
+-- vehicle with a model this asks the server (DealerPreview remote, one request per pick, debounced). The server dresses
+-- ONE static copy in this player's PlayerGui; once every part has arrived it is cloned into the ViewportFrame and the
+-- server copy is closed. While that loads, and if it fails or the vehicle has no mesh, the code-built stand-in from
+-- Shared/VehiclePackages shows (anchored, no physics). Replies for a car you already flipped past are ignored.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -133,33 +135,38 @@ local detail = scroller("Details")
 
 local previewHolder = Instance.new("Frame")
 previewHolder.Name = "Preview"
-previewHolder.BackgroundColor3 = UI.DARK
+previewHolder.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient below sets the colors
 previewHolder.BorderSizePixel = 0
 previewHolder.ClipsDescendants = true
 previewHolder.Parent = panel
 UI.corner(previewHolder, 8)
+local backdrop = Instance.new("UIGradient") -- a soft studio backdrop: lighter at the top, dark at the floor
+backdrop.Rotation = 90
+backdrop.Color = ColorSequence.new(Color3.fromRGB(126, 138, 160), Color3.fromRGB(58, 66, 82))
+backdrop.Parent = previewHolder
 
 local viewport = Instance.new("ViewportFrame")
 viewport.Size = UDim2.fromScale(1, 1)
 viewport.BackgroundTransparency = 1
-viewport.Ambient = Color3.fromRGB(150, 150, 160)
-viewport.LightColor = Color3.fromRGB(255, 244, 230)
-viewport.LightDirection = Vector3.new(-1, -1.5, -0.6)
+viewport.Ambient = Color3.fromRGB(172, 177, 190)
+viewport.LightColor = Color3.fromRGB(255, 246, 232)
+viewport.LightDirection = Vector3.new(-1, -1.5, -0.6) -- turned with the camera every frame (key light from above left)
 viewport.Parent = previewHolder
 local camera = Instance.new("Camera")
-camera.FieldOfView = 40
+camera.FieldOfView = 24
 camera.Parent = viewport
 viewport.CurrentCamera = camera
 
 local hint = Instance.new("TextLabel")
 hint.AnchorPoint = Vector2.new(0.5, 1)
-hint.Position = UDim2.fromScale(0.5, 1)
-hint.Size = UDim2.new(1, 0, 0, 16)
+hint.Position = UDim2.new(0.5, 0, 1, -2)
+hint.Size = UDim2.new(1, -12, 0, 18)
 hint.BackgroundTransparency = 1
 hint.Text = "Drag to turn"
 hint.TextColor3 = UI.MUTED
+hint.TextTransparency = 0.25
 hint.Font = Enum.Font.Gotham
-hint.TextSize = 12
+hint.TextSize = 13
 hint.Parent = previewHolder
 
 local HEADER = 76
@@ -175,11 +182,11 @@ local function layoutPanel()
 	if narrow then
 		-- Phone: list on top, then preview, then the details
 		listFrame.Position = UDim2.fromOffset(0, HEADER)
-		listFrame.Size = UDim2.new(1, 0, 0.26, 0)
-		previewHolder.Position = UDim2.new(0, 0, 0.26, HEADER + 6)
-		previewHolder.Size = UDim2.new(1, 0, 0.24, -6)
-		detail.Position = UDim2.new(0, 0, 0.5, HEADER + 6)
-		detail.Size = UDim2.new(1, 0, 0.5, -HEADER - 6)
+		listFrame.Size = UDim2.new(1, 0, 0.22, 0)
+		previewHolder.Position = UDim2.new(0, 0, 0.22, HEADER + 6)
+		previewHolder.Size = UDim2.new(1, 0, 0.3, -6)
+		detail.Position = UDim2.new(0, 0, 0.52, HEADER + 6)
+		detail.Size = UDim2.new(1, 0, 0.48, -HEADER - 6)
 	else
 		listFrame.Position = UDim2.fromOffset(0, HEADER)
 		listFrame.Size = UDim2.new(0.38, -6, 1, -HEADER)
@@ -194,19 +201,67 @@ layoutPanel()
 
 -- Preview ------------------------------------------------------------------------------------
 
-local previewModel: Model? = nil
-local previewCenter = Vector3.zero
-local previewDistance = 40
-local previewHeight = 6
-local yaw = math.pi + 0.6
-local dragging = false
-local lastDragX = 0
+local TURN_SPEED = 0.35 -- radians a second while nobody is dragging
+local RESUME_TURN = 1.5 -- seconds after letting go before the slow turn starts again
+local DEBOUNCE = 0.25 -- seconds a pick has to stay put before the server is asked for the real model
+local ARRIVE_TIMEOUT = 10 -- seconds to wait for every part of the server copy to arrive
 
-local function showPreview(config: Vehicles.VehicleConfig, draft: Draft)
-	if previewModel then
-		previewModel:Destroy()
-		previewModel = nil
+local subject: Model? = nil -- what the viewport shows: the stand-in or the real car
+local stand: Part? = nil -- round floor under the car
+local previewCenter = Vector3.zero
+local previewSize = Vector3.new(10, 5, 20)
+local yaw = math.pi + 0.6
+local pitch = 0.2
+local dragging = false
+local dragInput: InputObject? = nil
+local lastDrag = Vector2.zero
+local lastTouch = 0
+local shownKey: string? = nil -- which pick the viewport is showing or loading
+local requestId = 0 -- bumped on every pick and on close; older replies are dropped
+local asked = false -- the server may be holding a copy for us
+local previewRemote: RemoteFunction? = nil
+
+task.spawn(function()
+	previewRemote = remotes:WaitForChild("DealerPreview", 30) :: RemoteFunction?
+end)
+
+local function clearViewport()
+	if subject then
+		subject:Destroy()
+		subject = nil
 	end
+end
+
+-- Puts a car in the viewport and frames it from its own bounds
+local function setSubject(model: Model)
+	clearViewport()
+	model.Parent = viewport
+	subject = model
+	local cf, size = model:GetBoundingBox()
+	previewCenter = cf.Position
+	previewSize = size
+	if not stand then
+		local floor = Instance.new("Part")
+		floor.Name = "Floor"
+		floor.Shape = Enum.PartType.Cylinder
+		floor.Anchored = true
+		floor.CanCollide = false
+		floor.CanQuery = false
+		floor.CastShadow = false
+		floor.Material = Enum.Material.SmoothPlastic
+		floor.Color = Color3.fromRGB(84, 92, 108)
+		floor.Parent = viewport
+		stand = floor
+	end
+	if stand then
+		local width = math.sqrt(size.X * size.X + size.Z * size.Z) * 1.3
+		stand.Size = Vector3.new(0.25, width, width) -- a cylinder lies along X: this is a flat disc
+		stand.CFrame = CFrame.new(cf.Position.X, cf.Position.Y - size.Y / 2 - 0.125, cf.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	end
+end
+
+-- Code-built body, shown at once and whenever there is no real model to show
+local function showStandIn(config: Vehicles.VehicleConfig, draft: Draft)
 	-- Every package is previewable (you can look before you buy); the server decides what you can use
 	local id, opts = VehiclePackages.sanitize(config, { package = draft.package, lights = draft.lights }, function()
 		return true
@@ -227,40 +282,189 @@ local function showPreview(config: Vehicles.VehicleConfig, draft: Draft)
 			part.Transparency = 0
 		end
 	end, CFrame.new(), effective, VehiclePackages.SHAPES[config.body], look, opts, true)
-	model.Parent = viewport
-	previewModel = model
-	local cf, size = model:GetBoundingBox()
-	previewCenter = cf.Position
-	previewDistance = size.Magnitude * 0.95
-	previewHeight = size.Y * 0.35
+	setSubject(model)
 end
 
-RunService.RenderStepped:Connect(function(dt: number)
-	if not panel.Visible or not previewModel then
+local function tellServerClose(serial: number?)
+	local remote = previewRemote
+	if remote then
+		task.spawn(function()
+			pcall(function()
+				remote:InvokeServer("close", serial)
+			end)
+		end)
+	end
+end
+
+local function countParts(model: Instance): number
+	local n = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Waits until the server copy with this serial is in our PlayerGui with every part, then returns it
+local function awaitCopy(serial: number, parts: number, id: number): Model?
+	local deadline = os.clock() + ARRIVE_TIMEOUT
+	while os.clock() < deadline and id == requestId do
+		local gui = player:FindFirstChildOfClass("PlayerGui")
+		local folder = gui and gui:FindFirstChild("DealerPreview")
+		local model = folder and folder:FindFirstChild("Preview")
+		if model and model:IsA("Model") and model:GetAttribute("Serial") == serial and countParts(model) >= parts then
+			return model
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+-- Asks for the real car. id says which pick this was for: if the player moved on, the answer is thrown away.
+local function fetchReal(config: Vehicles.VehicleConfig, draft: Draft, id: number, attempt: number)
+	local remote = previewRemote
+	if not remote or id ~= requestId or not panel.Visible then
 		return
 	end
-	if not dragging then
-		yaw += dt * 0.35 -- slow turn
+	asked = true
+	local lights = { bar = draft.lights.bar, grille = draft.lights.grille, side = draft.lights.side, dash = draft.lights.dash }
+	local ok, reply = pcall(function()
+		return remote:InvokeServer("show", config.id, draft.package, lights)
+	end)
+	if id ~= requestId then
+		return -- stale: a newer pick owns the server copy now
 	end
-	local offset = CFrame.Angles(0, yaw, 0) * Vector3.new(0, previewHeight, previewDistance)
-	camera.CFrame = CFrame.lookAt(previewCenter + offset, previewCenter)
+	if not ok or typeof(reply) ~= "table" or reply.ok ~= true or typeof(reply.serial) ~= "number" or typeof(reply.parts) ~= "number" then
+		if ok and typeof(reply) == "table" and reply.retry == true and attempt < 2 then
+			task.delay(1.2, fetchReal, config, draft, id, attempt + 1) -- the server asked for a moment
+			return
+		end
+		hint.Text = "Simple preview (the full model isn't available)"
+		return
+	end
+	local copy = awaitCopy(reply.serial, reply.parts, id)
+	if not copy then
+		if id == requestId then
+			hint.Text = "Simple preview (the full model didn't load)"
+			tellServerClose(reply.serial)
+		end
+		return
+	end
+	-- Our own copy goes in the viewport; the replicated one is dropped here and closed on the server
+	local mine = copy:Clone()
+	copy:Destroy()
+	tellServerClose(reply.serial)
+	for _, d in mine:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			-- Show the light groups that exist, lit, so the options are visible
+			local on = d:GetAttribute("OnColor")
+			if typeof(on) == "Color3" then
+				d.Color = on
+				d.Material = Enum.Material.Neon
+				d.Transparency = 0
+			end
+		end
+	end
+	setSubject(mine)
+	hint.Text = "Drag to turn"
+end
+
+local function pickKey(config: Vehicles.VehicleConfig, draft: Draft): string
+	local key = `{config.id}|{draft.package}`
+	for _, option in VehiclePackages.OPTIONS do
+		key ..= if draft.lights[option.id] ~= false then "|1" else "|0"
+	end
+	return key
+end
+
+-- Called on every render: does nothing unless the pick (vehicle, package, light options) actually changed
+local function showPreview(config: Vehicles.VehicleConfig, draft: Draft)
+	local key = pickKey(config, draft)
+	if key == shownKey then
+		return
+	end
+	shownKey = key
+	requestId += 1
+	local id = requestId
+	showStandIn(config, draft)
+	if config.model and previewRemote then
+		hint.Text = "Loading the full model..."
+		local snapshot: Draft = { package = draft.package, lights = table.clone(draft.lights) }
+		task.delay(DEBOUNCE, fetchReal, config, snapshot, id, 0)
+	else
+		hint.Text = "Drag to turn"
+	end
+end
+
+-- The window closed: free the viewport and the server copy
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+	if panel.Visible then
+		return
+	end
+	requestId += 1
+	shownKey = nil
+	clearViewport()
+	if asked then
+		asked = false
+		tellServerClose(nil)
+	end
+end)
+
+RunService.RenderStepped:Connect(function(dt: number)
+	local model = subject
+	if not panel.Visible or not model then
+		return
+	end
+	if not dragging and os.clock() - lastTouch > RESUME_TURN then
+		yaw += dt * TURN_SPEED -- slow turn
+	end
+	-- Pull the camera back until the car's footprint (it turns, so a circle) and height fit the frame
+	local holder = previewHolder.AbsoluteSize
+	local aspect = if holder.Y > 0 then holder.X / holder.Y else 1.6
+	local vHalf = math.rad(camera.FieldOfView) / 2
+	local hHalf = math.atan(math.tan(vHalf) * aspect)
+	local radius = math.sqrt(previewSize.X * previewSize.X + previewSize.Z * previewSize.Z) / 2
+	local fitW = radius / math.tan(hHalf)
+	local fitH = (previewSize.Y / 2 + radius * math.sin(pitch)) / math.tan(vHalf)
+	local distance = math.max(fitW, fitH) * 1.08 + radius * 0.4
+	local aim = previewCenter - Vector3.new(0, previewSize.Y * 0.06, 0)
+	local offset = CFrame.Angles(0, yaw, 0) * Vector3.new(0, math.sin(pitch) * distance, math.cos(pitch) * distance)
+	camera.CFrame = CFrame.lookAt(aim + offset, aim)
+	-- Key light follows the camera (above, a little to the left), so the paint reads from every side
+	viewport.LightDirection = camera.CFrame.LookVector + camera.CFrame.RightVector * 0.5 + Vector3.new(0, -1.1, 0)
 end)
 
 previewHolder.InputBegan:Connect(function(input: InputObject)
+	if dragging then
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = true
-		lastDragX = input.Position.X
+		dragInput = input
+		lastDrag = Vector2.new(input.Position.X, input.Position.Y)
+		lastTouch = os.clock()
 	end
 end)
 UserInputService.InputChanged:Connect(function(input: InputObject)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		yaw -= (input.Position.X - lastDragX) * 0.01
-		lastDragX = input.Position.X
+	if not dragging then
+		return
+	end
+	-- Mouse: any movement. Touch: only the finger that started the drag
+	if input.UserInputType == Enum.UserInputType.MouseMovement or (input.UserInputType == Enum.UserInputType.Touch and input == dragInput) then
+		local now = Vector2.new(input.Position.X, input.Position.Y)
+		yaw -= (now.X - lastDrag.X) * 0.01
+		pitch = math.clamp(pitch + (now.Y - lastDrag.Y) * 0.006, 0.05, 0.6)
+		lastDrag = now
+		lastTouch = os.clock()
 	end
 end)
 UserInputService.InputEnded:Connect(function(input: InputObject)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		dragging = false
+		dragInput = nil
+		lastTouch = os.clock()
 	end
 end)
 

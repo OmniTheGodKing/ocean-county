@@ -75,7 +75,7 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Event director step 2: composite collision with per-role AI fallbacks (static)
 - [ ] Service requests on IncidentService (source player/environment/NPC, roles, assignment, fallback)
 - [x] Identity + vehicle records, schema v8: per-car id, permanent plate, registration, citations, owner fines UI (static)
-- [ ] Global custom-plate reservation: built (`PlateRegistry`, Plates_v1), needs a Studio test with API access
+- [ ] Global custom-plate reservation: built (`PlateRegistry`, Plates_v1), rules tested in Studio on the memory fallback, real DataStore path not tested
 - [ ] Authorization grants (source, scope, expiry) used by stops, ID, detention
 ### Phase 2: information-driven policing
 - [x] Hidden suspect state: wanted server-only, PrivateStatus to owner, MDT person lookup needs a grant (stop/cuff/booking), board never names suspects (static)
@@ -109,7 +109,9 @@ Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 - [x] Ocean County crest designed with Kendrick and drawn in game (on the ambulance, play tested)
 - [ ] County crest on the fire engine and sheriff cars, EMS uniforms off orange (ask Kendrick first)
 - [ ] Siren, passengers and night look on the three new vehicles; two-player check
-- [ ] Dealer preview and the 3D package browser still show the code-built sedan, use the real model there
+- [x] Dealer preview and package browser show the real car (solo play test as CSHP; phone size and fast flipping not checked)
+- [ ] Side window lights (`LightRed_Side`, `LightBlue_Side`) float off the Striker's leaning glass
+- [ ] Dealer preview can't show SurfaceGui lettering, only printed liveries
 - [ ] Silver upper half for the highway patrol sedan
 - [ ] Waiting on Studio tests: supply chains, used car market
 - [x] Investigations: scene evidence (footage, casings, witness), suspect links, BOLO from evidence, warrants from evidence links (static)
