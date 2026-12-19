@@ -1,12 +1,13 @@
 # Project status
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 
 ## Handoff 2026-12-19
-- **Sheriff Striker, textured:** look approved by Kendrick. Seen in the Studio Edit stage by day and night, not driven. Last crest, tire shade and text position fixes may still be uncommitted in the tree (tools/blender, tools/studio, assets/vehicles). Check, then commit.
+- **Sheriff Striker, textured:** look approved by Kendrick, committed. Seen in Studio Edit by day and night. The last crest, tire and text tweak was seen in Blender only. Not driven.
 - **Uploads are blocked** until Kendrick turns on asset read/write in Studio (Assistant settings, MCP Permissions). Waiting: ambulance, Striker. Check that the uploaded Striker keeps its SurfaceAppearance textures and cutouts.
-- **Durango (Danton Mesa Pursuit, CSHP):** first body rejected. Rebuild in progress in `tools/blender/danton_mesa.py`; Kendrick's photos are `refs/durango/k1` to `k4`.
+- **Durango (Danton Mesa Pursuit, CSHP):** body rebuilt and accepted by Claude (Blender renders `docs/previews/mesa_shape_*.jpg`), Kendrick hasn't seen it. Next: stronger shoulder crease and door scoop, slotted wheels, UVs and shared textures (`vehicle_textures.py`, `vehicle_tire.py`), `export_mesa.py`, black and silver trooper livery, Studio check. Trim about 1,200 tris.
+- **Overnight wave:** see `docs/SWARM.md`.
 - **Next:** Taurus (Forge Regent Interceptor) for GPD, then Tahoe and Mustang for CSHP, then textures on the ambulance, fire engine and Vanguard. Fleet list is in DESIGN_DECISIONS.
 - **Lighting:** shadows and sky light are on. Only the sheriff's office was checked.
 
