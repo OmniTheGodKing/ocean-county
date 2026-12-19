@@ -113,7 +113,14 @@
 
     "Lighting": {
       "$properties": {
-        "ClockTime": 9
+        "ClockTime": 9,
+        "LightingStyle": "Realistic",
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "Brightness": 2.5,
+        "Ambient": [0.2, 0.2, 0.22],
+        "OutdoorAmbient": [0.35, 0.36, 0.4]
       }
     }
   }

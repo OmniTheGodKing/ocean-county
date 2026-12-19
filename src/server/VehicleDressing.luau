@@ -66,6 +66,7 @@ export type Style = {
 	county: { CountyMark }?, -- county branding panels
 	crestSpots: { CountyMark }?, -- crest places, used only by vehicles with crest = true (the model is shared with GPD)
 	dash: Vector2?, -- trucks: height above the ground and z of the dash lights (cars get a computed spot)
+	textured: boolean?, -- the mesh carries baked maps (SurfaceAppearance), liveries included: keep them
 	lampClear: boolean?, -- clear lamp covers (trucks); cars keep the smoked ones
 	glassMaterial: Enum.Material?, -- plastic shows the cabin; Glass mirrors the sky and can flash white
 	rimColor: Color3?, -- default rims are light grey
@@ -90,6 +91,7 @@ local STYLES: { [string]: Style } = {
 		plateZ = 7.65 * K,
 	},
 	danton_striker = {
+		textured = true,
 		glassColor = Color3.fromRGB(12, 14, 16),
 		glassTransparency = 0.3,
 		glassMaterial = PLASTIC,
@@ -194,8 +196,17 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
--- Color and material for a mesh. SurfaceAppearance children (FBX imports can add them) would override Color.
+-- Color and material for a mesh. SurfaceAppearance children (FBX imports can add them) would override Color, so they go,
+-- unless dress() marked the part Textured (style.textured): then the maps stay. Paint maps are near-white and take the
+-- paint color as a tint; everything else has its own colors baked in.
 local function setLook(part: MeshPart, color: Color3, material: Enum.Material)
+	local maps = part:FindFirstChildOfClass("SurfaceAppearance")
+	if maps and part:GetAttribute("Textured") then
+		maps.Color = if part.Name == "Paint" then color else Color3.new(1, 1, 1)
+		part.Color = color
+		part.Material = Enum.Material.SmoothPlastic
+		return
+	end
 	for _, child in part:GetChildren() do
 		if child:IsA("SurfaceAppearance") then
 			child:Destroy()
@@ -418,6 +429,9 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	for _, d in clone:GetDescendants() do
 		if d:IsA("MeshPart") then
 			d.Name = baseName(d.Name)
+			if style.textured and d:FindFirstChildOfClass("SurfaceAppearance") then
+				d:SetAttribute("Textured", true)
+			end
 		end
 	end
 
@@ -481,6 +495,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	end
 
 	local accent = config.accent or Color3.fromRGB(25, 25, 28)
+	local printed = false -- the livery is printed on the mesh, so no lettering panels over it
 	for _, part in meshes do
 		local name = part.Name
 		if FACE_BY_PANEL[name] then
@@ -499,11 +514,12 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			part.Name = "Trim"
 			setLook(part, config.trim or Color3.fromRGB(212, 175, 55), PLASTIC)
 		elseif string.sub(name, 1, 7) == "Livery_" then
-			if string.sub(name, 8) ~= config.livery then
+			if string.match(name, "^Livery_(%w+)") ~= config.livery then -- Livery_sheriff, Livery_sheriff_Rear
 				part:Destroy()
 				continue
 			end
 			part.Name = "Accent"
+			printed = printed or part:GetAttribute("Textured") == true
 			setLook(part, accent, PLASTIC)
 		elseif name == "Paint" then
 			setLook(part, config.color, PLASTIC)
@@ -612,7 +628,9 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	end
 	if config.crest then
 		for _, spot in style.crestSpots or {} :: { CountyMark } do
-			table.insert(marks, spot)
+			if not printed or spot.kind == "unit" then
+				table.insert(marks, spot)
+			end
 		end
 	end
 	for _, mark in marks do

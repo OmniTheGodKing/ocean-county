@@ -434,9 +434,16 @@ local function applyLook(model: Model, config: Vehicles.VehicleConfig, mods: { p
 			end
 		elseif item:IsA("MeshPart") then
 			-- Blender mesh cars: paint goes to the Paint mesh, wheel style to the visual rims
+			local maps = item:FindFirstChildOfClass("SurfaceAppearance")
 			if item.Name == "Paint" then
 				item.Color = color
+				if maps then
+					maps.Color = color
+				end
 			elseif item.Name == "RimVisual" then
+				if maps then
+					maps.Color = if style.id == "stock" then Color3.new(1, 1, 1) else style.color
+				end
 				item.Color = style.color
 				item.Material = style.material
 			end
