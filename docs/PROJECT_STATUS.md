@@ -2,6 +2,14 @@
 
 Updated: 2026-12-18
 
+
+## Handoff 2026-12-19
+- **Sheriff Striker, textured:** look approved by Kendrick. Seen in the Studio Edit stage by day and night, not driven. Last crest, tire shade and text position fixes may still be uncommitted in the tree (tools/blender, tools/studio, assets/vehicles). Check, then commit.
+- **Uploads are blocked** until Kendrick turns on asset read/write in Studio (Assistant settings, MCP Permissions). Waiting: ambulance, Striker. Check that the uploaded Striker keeps its SurfaceAppearance textures and cutouts.
+- **Durango (Danton Mesa Pursuit, CSHP):** first body rejected. Rebuild in progress in `tools/blender/danton_mesa.py`; Kendrick's photos are `refs/durango/k1` to `k4`.
+- **Next:** Taurus (Forge Regent Interceptor) for GPD, then Tahoe and Mustang for CSHP, then textures on the ambulance, fire engine and Vanguard. Fleet list is in DESIGN_DECISIONS.
+- **Lighting:** shadows and sky light are on. Only the sheriff's office was checked.
+
 ## Handoff (2026-12-18, weekly usage at 95%)
 **Done since 12-15, committed, not in the game yet:**
 - Ambulance livery redone from Kendrick's photo: black box, county blue cab and lower band, ghosted star of life, OCEAN COUNTY / EMS with a heartbeat line, crest on the cab doors. Kendrick: "Perfect".
