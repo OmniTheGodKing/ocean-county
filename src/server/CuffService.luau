@@ -1,6 +1,8 @@
 --!strict
 -- Handcuffs for police teams. Hold E (server-timed) to cuff, the suspect is then held in front of the
 -- officer (escort). Tap E to let go or take hold again. G seats them in a car.
+-- A suspect on the move can be cuffed too: stay within range for the whole hold (checked every 0.1s, out of
+-- range breaks it) and finish from behind or beside them (see officerInFront). Tased, down and hands up skip that.
 --
 -- Movement changes (cuffed, surrendering, stunned) all go through setModifier so they can't overwrite
 -- each other's saved walk speed.
@@ -32,6 +34,11 @@ local HOLD_SECONDS_SUBDUED = 0.5 -- tased, downed or hands up
 local HOLD_TOLERANCE = 0.08 -- network jitter allowed on the server timer
 local HOLD_MAX = 6 -- an unfinished hold is dropped after this long
 local HANDLING_RANGE = 10 -- let go / take hold / uncuff
+-- Cuffing someone who is moving (not tased, down or hands up). Checked at the enforcement step, never on the attempt.
+local MOVING_SPEED = 4 -- studs/s of flat speed that counts as "moving" (a cuffed walk is 8, a normal walk 16)
+local FRONT_DOT = 0.5 -- officer inside the suspect's 60 degree front cone (dot above this) can't finish; beside and behind can
+local HOLD_CHECK_STEP = 0.1 -- seconds between range checks while an officer holds E
+local HOLD_BREAK_MISSES = 2 -- consecutive misses (0.2s) that break the hold, so one lag spike doesn't
 local CUFFED_WALKSPEED = 8
 local ESCORT_OFFSET = CFrame.new(0, 0, -3) -- suspect sits 3 studs in front of the officer
 local ESCORT_GROUP = "Escorted"
@@ -53,7 +60,7 @@ type CuffState = {
 
 type Modifier = { speed: number?, noJump: boolean }
 type BaseMove = { speed: number, jumpPower: number, jumpHeight: number }
-type Pending = { target: Player, startedAt: number }
+type Pending = { target: Player, startedAt: number, misses: number }
 
 local UNCUFF_GRANT_SECONDS = 300
 local UNGROUNDED_WARN_SECONDS = 180 -- held this long without grounds: tell the officer once (no auto-release)
@@ -473,6 +480,31 @@ local function lineOfSight(officer: Player, suspect: Player): boolean
 	return result == nil or result.Instance:IsDescendantOf(suspectCharacter)
 end
 
+-- True when the suspect is on the move (flat speed) and the officer is in front of them. Tased, down, hands up,
+-- standing still and seated suspects are never blocked by this. Server-side only.
+local function officerInFront(officer: Player, suspect: Player): boolean
+	if isSubdued(suspect) then
+		return false
+	end
+	local humanoid, suspectRoot = getBody(suspect)
+	local _, officerRoot = getBody(officer)
+	if not humanoid or not suspectRoot or not officerRoot or humanoid.SeatPart then
+		return false
+	end
+	local velocity = suspectRoot.AssemblyLinearVelocity
+	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < MOVING_SPEED then
+		return false
+	end
+	local toOfficer = officerRoot.Position - suspectRoot.Position
+	local flat = Vector3.new(toOfficer.X, 0, toOfficer.Z)
+	local look = suspectRoot.CFrame.LookVector
+	local facing = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.01 or facing.Magnitude < 0.01 then
+		return false
+	end
+	return facing.Unit:Dot(flat.Unit) > FRONT_DOT
+end
+
 local function requiredHold(target: Player): number
 	return if isSubdued(target) then HOLD_SECONDS_SUBDUED else HOLD_SECONDS
 end
@@ -542,7 +574,7 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 			end
 			return
 		end
-		pending[officer] = { target = suspect, startedAt = os.clock() }
+		pending[officer] = { target = suspect, startedAt = os.clock(), misses = 0 }
 		return
 	end
 
@@ -569,6 +601,10 @@ local function onCuffAction(officer: Player, action: unknown, target: unknown)
 		end
 		if not lineOfSight(officer, suspect) then
 			notify:FireClient(officer, "Something is in the way.")
+			return
+		end
+		if officerInFront(officer, suspect) then
+			notify:FireClient(officer, "They're facing you. Get behind or beside them.")
 			return
 		end
 		local failure = cuff(officer, suspect)
@@ -688,6 +724,28 @@ function CuffService.start()
 	end
 
 	cuffAction.OnServerEvent:Connect(onCuffAction)
+
+	-- A hold in progress is checked the whole way, not just at the ends: get out of range (or the cuffs
+	-- come away, or someone else cuffs them) and it breaks. Cheap: `pending` holds a few entries at most.
+	task.spawn(function()
+		while true do
+			task.wait(HOLD_CHECK_STEP)
+			for officer, hold in pending do
+				local ok, problem = checkCuffable(officer, hold.target, FINISH_RANGE)
+				if ok then
+					hold.misses = 0
+				else
+					hold.misses += 1
+					if hold.misses >= HOLD_BREAK_MISSES then
+						pending[officer] = nil
+						if problem and officer.Parent == Players then
+							notify:FireClient(officer, "They got away.")
+						end
+					end
+				end
+			end
+		end
+	end)
 
 	task.spawn(function()
 		while true do

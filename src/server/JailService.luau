@@ -283,10 +283,14 @@ local function onBook(officer: Player, suspect: Player, chargeIds: { any })
 	if robbery then
 		IncidentService.resolve(robbery.id, `Suspect booked by {officer.DisplayName}`)
 	end
-	DataService.addBooking(officer)
-	ProgressionService.recordStat(officer, nil, "arrests")
 	-- Cash plus the unlock count (Addendum s5 amendment). 0 = a farming guard stopped it.
+	-- The officer's arrest counters (stats.arrests, bookings) follow that same result, so a guarded
+	-- arrest never counts anywhere. The suspect's own record (addArrest above) is history and stays.
 	local paid = ProgressionService.creditArrest(officer, suspect)
+	if paid > 0 then
+		DataService.addBooking(officer)
+		ProgressionService.recordStat(officer, nil, "arrests")
+	end
 
 	local minutes = string.format("%d:%02d", total // 60, total % 60)
 	notify:FireClient(officer, `Arrested {suspect.DisplayName} for {minutes}.{if paid > 0 then ` +${paid}` else " No arrest pay: same person too soon, or your hourly limit."}`)

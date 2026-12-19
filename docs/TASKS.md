@@ -121,7 +121,7 @@ One at a time, each checked in Studio before the next.
 - [ ] 2. **next** MDT: Queries (Records + Dispatch), Map, Bolos, Active Units
 - [ ] 3. Crime-to-call pipeline: instant toast + MDT entry, Public Works radio announcements
 - [ ] 4. Radio and proximity voice on one key (N, which is 911 today)
-- [ ] 5. Arrest flow: cuff on the move or tased, locked escort, Arrest straight to jail (drops the booking zone rule)
+- [ ] 5. Arrest flow: built (cuff on the move from beside or behind, locked escort, Arrest straight to jail). Needs a two-player test
 - [ ] 6. Clothing locker, including the locked SWAT, SERT and ERT outfits (rules in `TeamConfig.units`)
 - [ ] 7. Vehicle dealer: Browse, Purchase, Spawn, packages, light options
 - [ ] 8. Weapon and equipment store (monetization tiers are Kendrick's call)
