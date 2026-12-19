@@ -6,6 +6,7 @@
 -- The template is tagged, and CollectionService sees tags in ServerStorage too. So it is always moved out (take)
 -- or destroyed (discard) at startup, never cloned and left behind.
 
+local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local MeshBlocks = require(script.Parent.MeshBlocks)
@@ -38,6 +39,49 @@ function DowntownMap.discard()
 	end
 end
 
+-- Tags what the client animates: leaf balls (WindSway), flags hinged at their pole (WindFlag), the fountain (Fountain)
+local function tagMoving(map: Folder)
+	local trees = map:FindFirstChild("Trees")
+	if trees then
+		for _, part in trees:GetChildren() do
+			if part.Name == "Leaves" and part:IsA("BasePart") then
+				CollectionService:AddTag(part, "WindSway")
+			end
+		end
+	end
+	local top = map:FindFirstChild("FountainTop", true)
+	if top then
+		CollectionService:AddTag(top, "Fountain")
+	end
+	local hq = map:FindFirstChild("GPD HQ", true)
+	if hq then
+		local poles: { BasePart } = {}
+		for _, item in hq:GetDescendants() do
+			if item.Name == "FlagPole" and item:IsA("BasePart") then
+				table.insert(poles, item)
+			end
+		end
+		for _, item in hq:GetDescendants() do
+			if item.Name ~= "Flag" or not item:IsA("BasePart") then
+				continue
+			end
+			local hinge: Vector3? = nil
+			local best = item.Size.Z
+			for _, pole in poles do
+				local offset = item.CFrame:PointToObjectSpace(Vector3.new(pole.Position.X, item.Position.Y, pole.Position.Z))
+				if offset.Magnitude < best then
+					best = offset.Magnitude
+					hinge = offset
+				end
+			end
+			if hinge then -- no pole beside it: leave it still
+				item:SetAttribute("WindHinge", hinge)
+				CollectionService:AddTag(item, "WindFlag")
+			end
+		end
+	end
+end
+
 -- True if the map was built. On any problem it cleans up and returns false, so the old map can be used instead.
 function DowntownMap.build(kit: Kit): boolean
 	local map = template()
@@ -49,6 +93,7 @@ function DowntownMap.build(kit: Kit): boolean
 	map.Parent = nil
 	local jail = map:FindFirstChild("Jail")
 	local ok, err = pcall(function()
+		tagMoving(map)
 		kit.setMap(map)
 		local hooks = map:FindFirstChild("Hooks")
 		assert(hooks and jail, "Hooks or Jail folder missing")

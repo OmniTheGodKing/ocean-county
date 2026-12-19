@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-19
+- Nearby trees sway, more in rain, and rustle when a fast car passes. GPD's flags move. The fountain has mist.
+- Calmer button bar: red is only for 911 and Panic.
+- The placeholder map has softer grass and building shades and darker road verges.
 - The fleet and dealer menus show the real car in 3D. Drag to turn it.
 - Custom plates are unique across every server.
 - Officers can cuff a moving suspect from beside or behind; getting out of range breaks the hold. Not play tested yet.

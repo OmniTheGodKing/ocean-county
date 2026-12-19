@@ -25,6 +25,9 @@ local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local MapBuilder = {}
 
 local rng = Random.new(1740) -- fixed seed: same city every time
+-- Colour variation uses its own fixed seed so it never shifts where the rng above puts things.
+local tintRng = Random.new(2931)
+local tintParts = 0 -- parts added by the ground / verge variation (printed at the end)
 
 local GRASS = Color3.fromRGB(86, 130, 70)
 local ASPHALT = Color3.fromRGB(45, 45, 50)
@@ -34,6 +37,15 @@ local SAND = Color3.fromRGB(220, 200, 150)
 
 local map: Folder
 local jail: Folder
+
+-- Muted colour shift: value and saturation nudged by up to +-amount (0.06 = 6%), hue by a hair.
+local function shade(color: Color3, amount: number): Color3
+	local h, s, v = color:ToHSV()
+	local nv = math.clamp(v * (1 + tintRng:NextNumber(-amount, amount)), 0, 1)
+	local ns = math.clamp(s * (1 + tintRng:NextNumber(-amount, amount)), 0, 1)
+	local nh = (h + tintRng:NextNumber(-0.008, 0.008)) % 1
+	return Color3.fromHSV(nh, ns, nv)
+end
 
 -- Helpers -----------------------------------------------------------------
 
@@ -107,14 +119,18 @@ end
 local function house(position: Vector3, facing: number)
 	local colors = { Color3.fromRGB(230, 225, 210), Color3.fromRGB(180, 200, 215), Color3.fromRGB(210, 190, 160), Color3.fromRGB(200, 210, 190) }
 	local cf = CFrame.new(position) * CFrame.Angles(0, facing, 0)
-	part("House", Vector3.new(20, 10, 16), cf * CFrame.new(0, 5, 0), colors[rng:NextInteger(1, #colors)], Enum.Material.WoodPlanks)
+	part("House", Vector3.new(20, 10, 16), cf * CFrame.new(0, 5, 0), shade(colors[rng:NextInteger(1, #colors)], 0.05), Enum.Material.WoodPlanks)
 	part("Roof", Vector3.new(22, 2, 18), cf * CFrame.new(0, 11, 0), Color3.fromRGB(90, 60, 50), Enum.Material.Slate)
 end
 
 local function tree(position: Vector3)
-	part("Trunk", Vector3.new(1.5, 10, 1.5), position + Vector3.new(0, 5, 0), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
-	local leaves = part("Leaves", Vector3.new(9, 9, 9), position + Vector3.new(0, 12, 0), Color3.fromRGB(50, 100, 45), Enum.Material.Grass)
+	part("Trunk", Vector3.new(1.5, 10, 1.5), position + Vector3.new(0, 5, 0), shade(Color3.fromRGB(100, 70, 45), 0.08), Enum.Material.Wood)
+	local leaves = part("Leaves", Vector3.new(9, 9, 9), position + Vector3.new(0, 12, 0), shade(Color3.fromRGB(50, 100, 45), 0.1), Enum.Material.Grass)
 	leaves.Shape = Enum.PartType.Ball
+	-- The canopy is high above head height and never blocks anything: WindController sways it on the client
+	-- (the trunk keeps its collision and never moves). It is one ball part per tree, not a mesh.
+	leaves.CanCollide = false
+	CollectionService:AddTag(leaves, "WindSway")
 end
 
 -- Street lamp (PowerService switches the PointLight and the lamp material during an outage in its district)
@@ -269,6 +285,51 @@ local function buildGround()
 	water(1000, 0, 1300, 1200)
 end
 
+-- Grass patches: thin, non-colliding, non-queryable overlays a few percent lighter or darker than GRASS, so the
+-- big flat fields stop reading as one colour. Each patch gets its own thickness so no two tops share a height
+-- (no z-fighting). Everything sits under 0.1 studs, below roads (0.2), sidewalks, pads and the plaza.
+local PATCHES = 28
+local function buildGroundTint()
+	local placed = 0
+	local tries = 0
+	while placed < PATCHES and tries < 200 do
+		tries += 1
+		local w = tintRng:NextNumber(50, 140)
+		local d = tintRng:NextNumber(50, 140)
+		local x = tintRng:NextNumber(-1080, 780)
+		local z = tintRng:NextNumber(-1080, 1080)
+		local inTown = math.abs(x) < 340 + w / 2 and math.abs(z) < 340 + d / 2
+		local onRiver = z + d / 2 > 370 and z - d / 2 < 510
+		if inTown or onRiver then
+			continue
+		end
+		placed += 1
+		local thickness = 0.02 + placed * 0.002
+		local p = part("GroundTint", Vector3.new(w, thickness, d), CFrame.new(x, thickness / 2, z) * CFrame.Angles(0, tintRng:NextNumber(0, math.pi), 0), shade(GRASS, 0.09), Enum.Material.Grass)
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		tintParts += 1
+	end
+end
+
+-- Darker verge strips along both sides of a country road (same shape as road()). Flat, 8 wide, top at 0.1.
+local VERGE = Color3.fromRGB(64, 100, 54)
+local function verge(x1: number, z1: number, x2: number, z2: number, width: number)
+	local horizontal = z1 == z2
+	local length = if horizontal then math.abs(x2 - x1) + width else math.abs(z2 - z1) + width
+	for _, side in { -1, 1 } do
+		local offset = side * (width / 2 + 4)
+		local center = if horizontal then Vector3.new((x1 + x2) / 2, 0.05, z1 + offset) else Vector3.new(x1 + offset, 0.05, (z1 + z2) / 2)
+		local size = if horizontal then Vector3.new(length, 0.1, 8) else Vector3.new(8, 0.1, length)
+		local p = part("Verge", size, center, VERGE, Enum.Material.Grass)
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		tintParts += 1
+	end
+end
+
 -- Traffic signals at the main Greenville intersections (SignalService cycles them).
 -- Per approach: a pole at the near-right corner with a head (tagged "TrafficSignal", attributes IntersectionId, Axis NS/EW,
 -- Approach N/S/E/W = where the traffic comes from, Center) holding Red/Yellow/Green neon lamps, plus an invisible stop line
@@ -366,6 +427,18 @@ local function buildRoads()
 	road(-1000, -700, -650, -700, 24)
 	road(-1000, 700, -650, 700, 24)
 
+	-- Darker verges on the country roads (not through town, not on the bridges)
+	verge(-1150, 0, -300, 0, 32)
+	verge(300, 0, 900, 0, 32)
+	verge(-650, -1150, -650, 395, 40)
+	verge(-650, 485, -650, 1150, 40)
+	verge(0, 300, 0, 395, 24)
+	verge(0, 485, 0, 820, 24)
+	verge(0, 820, 600, 820, 24)
+	verge(850, -650, 850, 380, 24)
+	verge(-1000, -700, -650, -700, 24)
+	verge(-1000, 700, -650, 700, 24)
+
 	-- Traffic cameras (TrafficService reads the tag; Radius/Limit/Powered attributes are optional)
 	local cameras = {
 		Vector3.new(-450, 0, -22), -- US-74 west
@@ -398,7 +471,7 @@ local function buildDowntown(reserved: { [string]: boolean })
 				building(
 					Vector3.new(bx + offset, 0.4, bz),
 					Vector3.new(32, height, rng:NextInteger(44, 64)),
-					palette[rng:NextInteger(1, #palette)]
+					shade(palette[rng:NextInteger(1, #palette)], 0.07)
 				)
 			end
 		end
@@ -428,6 +501,7 @@ local function buildLocations()
 	local fountain = part("Fountain", Vector3.new(14, 3, 14), Vector3.new(50, 1.5, -50), Color3.fromRGB(200, 200, 205), Enum.Material.Marble)
 	fountain.Shape = Enum.PartType.Cylinder
 	fountain.CFrame = CFrame.new(50, 1.5, -50) * CFrame.Angles(0, 0, math.pi / 2)
+	CollectionService:AddTag(fountain, "Fountain") -- StreetlightController adds a light mist (client only)
 	sign(fountain, "Greenville Plaza", 8)
 	spawnPad("Civilian", Vector3.new(30, 0.6, -30))
 	vehiclePad("Civilian", Vector3.new(75, 0.6, -30), math.pi)
@@ -745,12 +819,13 @@ function MapBuilder.start()
 	map = Instance.new("Folder")
 	map.Name = "Map"
 	buildGround()
+	buildGroundTint()
 	buildRoads()
 	local reserved = buildLocations()
 	buildDowntown(reserved)
 	buildTrees()
 	map.Parent = workspace
-	print("[MapBuilder] Built placeholder Ocean County")
+	print(`[MapBuilder] Built placeholder Ocean County ({tintParts} ground-variation parts)`)
 end
 
 return MapBuilder

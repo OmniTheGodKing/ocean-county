@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -74,13 +75,13 @@ local function openJobs()
 		UI.button(jobList, if current == job.id then `{job.name} (current)` else job.name, function()
 			jobAction:FireServer("take", job.id)
 			jobMenu.Visible = false
-		end, if current == job.id then UI.GOOD else UI.DARK)
+		end, if current == job.id then UI.QUIET_ON else UI.QUIET)
 	end
 	if current then
 		UI.button(jobList, "Quit my job", function()
 			jobAction:FireServer("quit")
 			jobMenu.Visible = false
-		end, UI.BAD)
+		end, UI.QUIET)
 	end
 	jobMenu.Visible = true
 end
@@ -124,13 +125,83 @@ markerGui.Size = UDim2.fromOffset(180, 40)
 markerGui.Parent = marker
 local markerText = Instance.new("TextLabel")
 markerText.Size = UDim2.fromScale(1, 1)
-markerText.BackgroundColor3 = Color3.fromRGB(200, 120, 20)
+markerText.BackgroundColor3 = Color3.fromRGB(150, 80, 10) -- about 5:1 with UI.TEXT (the old orange was under 3:1)
 markerText.BackgroundTransparency = 0.2
 markerText.TextColor3 = UI.TEXT
 markerText.Font = Enum.Font.GothamBold
 markerText.TextSize = 14
 markerText.Parent = markerGui
 UI.corner(markerText)
+
+-- Quiet action bar -----------------------------------------------------------------------
+-- The Dispatch bar's buttons are made by many scripts in red, blue and green. This recolours them from here
+-- (labels, positions, keys and callbacks untouched): neutral dark, "on" states a lighter neutral, red kept for
+-- 911 and Panic, and the accent only on the first visible button that asked for it. If the owning script sets a
+-- new color later, that is read as its new request and re-mapped.
+
+task.spawn(function()
+	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
+	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
+	if not bar then
+		return
+	end
+	local requested: { [Instance]: Color3 } = InstanceMap() :: any
+	local applied: { [Instance]: Color3 } = InstanceMap() :: any
+	local hooked: { [Instance]: boolean } = InstanceMap() :: any
+	local connections: { RBXScriptConnection } = {}
+
+	local function keepsRed(b: TextButton): boolean
+		return string.find(b.Text, "911", 1, true) ~= nil or string.find(b.Text, "Panic", 1, true) ~= nil
+	end
+
+	local function apply()
+		local accentButton: TextButton? = nil
+		for _, child in bar:GetChildren() do
+			if child:IsA("TextButton") and child.Visible and requested[child] == UI.ACCENT then
+				if not accentButton or child.LayoutOrder < accentButton.LayoutOrder then
+					accentButton = child
+				end
+			end
+		end
+		for _, child in bar:GetChildren() do
+			local ask = requested[child]
+			if child:IsA("TextButton") and ask and not keepsRed(child) then
+				local want = UI.quietColor(ask, child == accentButton)
+				if child.BackgroundColor3 ~= want then
+					applied[child] = want
+					child.BackgroundColor3 = want
+				end
+			end
+		end
+	end
+
+	local function hook(child: Instance)
+		if not child:IsA("TextButton") or hooked[child] then
+			return
+		end
+		hooked[child] = true
+		requested[child] = child.BackgroundColor3
+		table.insert(connections, child:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+			if child.BackgroundColor3 ~= applied[child] then
+				requested[child] = child.BackgroundColor3
+				apply()
+			end
+		end))
+		table.insert(connections, child:GetPropertyChangedSignal("Visible"):Connect(apply))
+		apply()
+	end
+
+	for _, child in bar:GetChildren() do
+		hook(child)
+	end
+	table.insert(connections, bar.ChildAdded:Connect(hook))
+	bar.Destroying:Once(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+		table.clear(connections)
+	end)
+end)
 
 -- Private status: only the server tells me if I'm wanted (nothing about it is replicated to others)
 local myWanted: { untilTime: number, level: number, reason: string }? = nil

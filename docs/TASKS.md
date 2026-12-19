@@ -143,3 +143,6 @@ One at a time, each checked in Studio before the next.
 - [ ] Specialties, K9, drone/RTCC, SBI cases
 - [ ] Expanded housing, businesses, coastline
 - [ ] Seasonal events, more vehicles, bigger county
+- [ ] Streetlight glow through lighting (bloom), not particles
+- [ ] Ground and building shade variation on the downtown map (only the placeholder map has it)
+- [ ] Measure wind and mist on a phone; check a car's gust and rain sway by eye

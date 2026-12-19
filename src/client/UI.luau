@@ -15,10 +15,60 @@ UI.ACCENT = Color3.fromRGB(60, 120, 255)
 UI.GOOD = Color3.fromRGB(40, 150, 80)
 UI.BAD = Color3.fromRGB(180, 50, 50)
 
+-- Quiet palette (opt-in: nothing above changed, so existing screens keep their colors).
+-- Most buttons sit on QUIET, a lit/active one on QUIET_ON, red stays for Panic and 911 (UI.BAD),
+-- and ACCENT_QUIET marks the one most useful next action. UI.TEXT on each is at least 4.5:1.
+UI.QUIET = Color3.fromRGB(40, 47, 62)
+UI.QUIET_ON = Color3.fromRGB(72, 84, 108)
+UI.ACCENT_QUIET = Color3.fromRGB(36, 92, 210)
+
 local order = 0
 local function nextOrder(): number
 	order += 1
 	return order
+end
+
+local function channel(c: number): number
+	return if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+end
+
+local function luminance(c: Color3): number
+	return 0.2126 * channel(c.R) + 0.7152 * channel(c.G) + 0.0722 * channel(c.B)
+end
+
+-- WCAG contrast ratio between two colors (1 to 21)
+function UI.contrast(a: Color3, b: Color3): number
+	local la, lb = luminance(a), luminance(b)
+	return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+-- Turns a loud button color (red, blue, green, anything saturated) into the quiet palette.
+-- Already-neutral colors pass through. Only UI.ACCENT can become the accent, and only if accentOk.
+function UI.quietColor(requested: Color3, accentOk: boolean): Color3
+	if requested == UI.ACCENT then
+		return if accentOk then UI.ACCENT_QUIET else UI.QUIET
+	end
+	local chroma = math.max(requested.R, requested.G, requested.B) - math.min(requested.R, requested.G, requested.B)
+	if chroma <= 0.25 then
+		return requested
+	end
+	return if requested == UI.BAD or requested == UI.GOOD then UI.QUIET_ON else UI.QUIET
+end
+
+-- How much world decoration (wind, haze, mist) to run: 0 off, 1 reduced, 2 full.
+-- Off on graphics levels 1 to 4, reduced on levels 5 to 6 and on phones.
+function UI.effectsTier(): number
+	local ok, level = pcall(function()
+		return (UserSettings().GameSettings.SavedQualityLevel :: any).Value :: number
+	end)
+	local q = if ok then level else 0
+	if q >= 1 and q <= 4 then
+		return 0
+	end
+	if (q >= 5 and q <= 6) or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
+		return 1
+	end
+	return 2
 end
 
 -- Phone / small-window detection ------------------------------------------------------
