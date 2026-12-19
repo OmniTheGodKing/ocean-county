@@ -131,7 +131,7 @@ One at a time, each checked in Studio before the next.
 - [ ] Realism pass on the sheriff Striker first: printed livery texture, tire tread, textured materials (docs/VEHICLE_REALISM.md)
 - [ ] Roll it out to every vehicle after Kendrick approves
 - [ ] Danton Mesa Pursuit (Durango), CSHP: body first, then textures and livery
-- [ ] GPD Ford police sedan (confirm which: Taurus or Fusion)
+- [ ] GPD Ford Taurus police sedan: Forge Regent Interceptor (Kendrick, 2026-12-19)
 - [ ] CSHP Mustang and Tahoe
 - [ ] SBI unmarked civilian cars (Honda types), later
 - [x] GPD no longer gets the Charger (Kendrick, 2026-12-19)
