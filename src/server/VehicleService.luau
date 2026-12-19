@@ -442,7 +442,7 @@ local function applyLook(model: Model, config: Vehicles.VehicleConfig, mods: { p
 				end
 			elseif item.Name == "RimVisual" then
 				if maps then
-					maps.Color = if style.id == "stock" then Color3.new(1, 1, 1) else style.color
+					maps.Color = style.color
 				end
 				item.Color = style.color
 				item.Material = style.material

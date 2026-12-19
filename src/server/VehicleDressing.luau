@@ -197,12 +197,12 @@ local function weld(a: BasePart, b: BasePart)
 end
 
 -- Color and material for a mesh. SurfaceAppearance children (FBX imports can add them) would override Color, so they go,
--- unless dress() marked the part Textured (style.textured): then the maps stay. Paint maps are near-white and take the
+-- unless dress() marked the part Textured (style.textured): then the maps stay. Paint and rim maps are near-white and take the
 -- paint color as a tint; everything else has its own colors baked in.
 local function setLook(part: MeshPart, color: Color3, material: Enum.Material)
 	local maps = part:FindFirstChildOfClass("SurfaceAppearance")
 	if maps and part:GetAttribute("Textured") then
-		maps.Color = if part.Name == "Paint" then color else Color3.new(1, 1, 1)
+		maps.Color = if part.Name == "Paint" or part.Name == "WheelRim" then color else Color3.new(1, 1, 1)
 		part.Color = color
 		part.Material = Enum.Material.SmoothPlastic
 		return
