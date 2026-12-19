@@ -17,3 +17,11 @@ Rules for every agent: read CLAUDE.md first; stay in your own files; if you need
 Order: QA audit, then UI + Gameplay + Scripting together, then QA on the diffs, then lead play test and one commit per job.
 
 Kendrick went to sleep 2026-12-19 and said to keep building vehicles and the prompts above whenever usage comes back. Vehicles come first, then this wave.
+
+## QA audit, 2026-12-19 (read only, not run in Studio; confirm before fixing)
+- **UI job:** real models sit in `ServerStorage.VehicleModels`, which clients can't read (`DealerController:8-10`, `:217`, `:229` use the code-built body). Lead decides how to share them: copying every model to ReplicatedStorage costs memory on weak devices.
+- **Gameplay job:** tased and downed cuffing, escort and seating work. Missing: cuffing on the move (`CuffService.checkCuffable`, `:437`). The booking zone may already be gone, so check `JailService.onBook` (`:222`) first.
+- **Gameplay bug:** `JailService:286-287` adds the booking and the arrest stat before `creditArrest` (`:289`), so the arrest count may skip the farming guards. CLAUDE.md forbids that. Trace where the stat shows, then fix.
+- **Scripting job:** `VehicleService.plateTaken` (`:396`) only knows cars spawned on this server, so two players can buy the same plate (`CustomizationService:168-198`). Likely files: CustomizationService, VehicleService, one new module.
+- Still missing from the Berkeley list: radio and voice on one key (`RadioController:666` still has N as mic toggle), crime-to-call toasts, Public Works radio.
+- Not audited: remotes in VehicleService, KeyService, TrafficStopService. No hidden-state leaks or weak tables found in what was read.
