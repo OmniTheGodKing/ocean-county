@@ -1,0 +1,139 @@
+{
+ "agency": "gpd",
+ "units": "studs, Roblox axes (+Y up, facing -Z, right is +X)",
+ "rig": "standard R15 block body, sizes from Studio's characterR15.rbxm",
+ "textures": {
+  "torso": {
+   "color": "torso_color.png",
+   "normal": "torso_normal.png",
+   "roughness": "torso_roughness.png",
+   "metalness": "torso_metalness.png"
+  },
+  "belt": {
+   "color": "belt_color.png",
+   "normal": "belt_normal.png",
+   "roughness": "belt_roughness.png",
+   "metalness": "belt_metalness.png"
+  },
+  "limbs": {
+   "color": "limbs_color.png",
+   "normal": "limbs_normal.png",
+   "roughness": "limbs_roughness.png",
+   "metalness": "limbs_metalness.png"
+  }
+ },
+ "note": "offset is the mesh bounding box center measured from the body part center. Weld the MeshPart there.",
+ "nodes": {
+  "UpperTorso": {
+   "bodyPart": "UpperTorso",
+   "offset": [
+    0.0,
+    0.0683,
+    -0.0507
+   ],
+   "size": [
+    2.08,
+    1.8216,
+    1.5655
+   ],
+   "triangles": 5226,
+   "textures": "torso",
+   "openEdges": 0
+  },
+  "LowerTorso": {
+   "bodyPart": "LowerTorso",
+   "offset": [
+    0.025,
+    0.024,
+    -0.077
+   ],
+   "size": [
+    2.1601,
+    1.2791,
+    1.6179
+   ],
+   "triangles": 1908,
+   "textures": "belt",
+   "openEdges": 0
+  },
+  "RightUpperArm": {
+   "bodyPart": "RightUpperArm",
+   "offset": [
+    0.0,
+    0.1038,
+    -0.0
+   ],
+   "size": [
+    1.044,
+    0.885,
+    1.044
+   ],
+   "triangles": 272,
+   "textures": "limbs",
+   "openEdges": 0
+  },
+  "RightFoot": {
+   "bodyPart": "RightFoot",
+   "offset": [
+    0.0115,
+    0.12,
+    -0.155
+   ],
+   "size": [
+    1.067,
+    0.54,
+    1.43
+   ],
+   "triangles": 868,
+   "textures": "limbs",
+   "openEdges": 0
+  },
+  "LeftUpperArm": {
+   "bodyPart": "LeftUpperArm",
+   "offset": [
+    0.0,
+    0.1038,
+    -0.0
+   ],
+   "size": [
+    1.044,
+    0.885,
+    1.044
+   ],
+   "triangles": 272,
+   "textures": "limbs",
+   "openEdges": 0
+  },
+  "LeftFoot": {
+   "bodyPart": "LeftFoot",
+   "offset": [
+    -0.0115,
+    0.12,
+    -0.155
+   ],
+   "size": [
+    1.067,
+    0.54,
+    1.43
+   ],
+   "triangles": 868,
+   "textures": "limbs",
+   "openEdges": 0
+  }
+ },
+ "triangles": 9414,
+ "nameplate": {
+  "bodyPart": "UpperTorso",
+  "offset": [
+   0.4,
+   0.385,
+   -0.635
+  ],
+  "size": [
+   0.49,
+   0.12
+  ],
+  "faces": "front",
+  "note": "blank, the game writes the name here"
+ }
+}

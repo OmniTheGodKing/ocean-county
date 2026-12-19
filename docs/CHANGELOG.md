@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-19
+- New uniforms started from Kendrick's designs: first GPD officer modeled, not in the game yet.
 - Nobody can put a car away any more. Personal cars come out only at Greenville Motors (or the repair shop after a tow there). Job vehicles still use their pads, agencies their fleet officer. Homes don't hand out cars. Greenville Motors has a second pickup pad.
 - During a traffic stop you can't switch team, take out another car or use recovery.
 - Downtown trees are brighter and no two look quite the same; sidewalks, parking lots and roofs vary a little.

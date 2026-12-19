@@ -21,3 +21,15 @@ Police gear: shoulder mic with coiled cord, body camera, magazine pouches, flash
 - Nameplates show the player's own display name, not the sample names.
 - The hair in the pictures is the player's own avatar. Uniforms never change hair or face.
 - EMS goes from orange to blue with this.
+
+## GPD officer, first version (2026-12-19)
+Seen by the lead in Blender renders only (`docs/previews/uniforms/gpd_vs_design.jpg`). Not in Studio, not in the game, waiting for Kendrick's look. 9,414 triangles, 6 meshes. Build: `tools/blender/uniforms/gpd_officer.py`, output `assets/uniforms/gpd/`.
+
+Fix next:
+- Black gear is greyer and flatter than the design; pistol and holster need some shine.
+- Cargo pockets are painted on and nearly vanish. Give them real depth. Trouser cuffs are too thick.
+- Boots: narrower toe, visible laces and heel.
+- Sleeve patch a little smaller and lower. POLICE lettering bolder, no stripes in the gold.
+- Right forearm brushes the pistol grip; holster touches the thigh when the leg swings.
+- Coiled cord is 2,960 triangles. Cut it.
+Then: Studio check of template alignment, walking and sitting, other body shapes. Clothing uploads need Kendrick's yes.
