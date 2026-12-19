@@ -7,7 +7,7 @@
  "rearAxleZ": 4.49,
  "trackHalf": 2.39,
  "wheelRadius": 1.069,
- "wheelWidth": 0.697,
+ "wheelWidth": 0.7,
  "frontZ": -7.392,
  "rearZ": 7.707,
  "seatRowsZ": [
@@ -21,5 +21,5 @@
   "slick",
   "sheriff"
  ],
- "tris": 34072
+ "tris": 39042
 }

@@ -13,6 +13,7 @@ const pack = (kind, name) => {
 };
 for (const g of Object.keys(scene.groups)) pack("mesh", g);
 for (const t of new Set(Object.values(scene.groups).map((g) => g.tex || g.shade).filter(Boolean))) pack("tex", t);
+for (const m of new Set(Object.values(scene.groups).flatMap((g) => Object.values(g.maps || {})))) pack("img", m);   // raw RGBA with a w,h header, any size (vehicle_preview.js)
 fs.writeFileSync(path.join(to, "data", "scene.txt"), JSON.stringify(scene));
 const tree = { $className: "DataModel", ServerStorage: { PropData: { $path: "data" } } };
 for (const f of fs.readdirSync(__dirname).filter((f) => f.endsWith(".luau"))) {

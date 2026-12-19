@@ -128,7 +128,7 @@ One at a time, each checked in Studio before the next.
 
 ## Vehicle realism (Kendrick, 2026-12-18)
 - [ ] Upload the waiting ambulance and sheriff Striker meshes (needs Studio asset permission)
-- [ ] Realism pass on the sheriff Striker first: printed livery texture, tire tread, textured materials (docs/VEHICLE_REALISM.md)
+- [x] Realism pass on the sheriff Striker (look approved, seen in Studio Edit only; crest fix seen in Blender only; not uploaded or driven)
 - [ ] Roll it out to every vehicle after Kendrick approves
 - [ ] Danton Mesa Pursuit (Durango), CSHP: body first, then textures and livery
 - [ ] GPD Ford Taurus police sedan: Forge Regent Interceptor (Kendrick, 2026-12-19)

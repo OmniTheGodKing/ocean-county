@@ -43,6 +43,17 @@ local function image(data: buffer, offset: number, channels: number): EditableIm
 	return img
 end
 
+-- raw RGBA with a w,h header (vehicle_preview.js): any size up to 1024, uv-mapped meshes
+local function rawImage(data: buffer): EditableImage
+	local w, h = buffer.readu32(data, 0), buffer.readu32(data, 4)
+	local pixels = buffer.create(w * h * 4)
+	buffer.copy(pixels, 0, data, 8, w * h * 4)
+	local img = AssetService:CreateEditableImage({ Size = Vector2.new(w, h) })
+	img:WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), pixels)
+	table.insert(live, img)
+	return img
+end
+
 local function surface(data: buffer, shade: boolean): SurfaceAppearance
 	if shade then
 		local look = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(image(data, 0, 0)) })
@@ -102,7 +113,16 @@ local function mesh(data: buffer): (EditableMesh, Vector3)
 	return em, center
 end
 
-type Group = { at: { { number } }, tex: string?, shade: string?, neon: { number }?, color: { number }? }
+type Maps = { c: string, n: string?, r: string?, m: string? }
+type Group = {
+	at: { { number } },
+	tex: string?,
+	shade: string?,
+	neon: { number }?,
+	color: { number }?,
+	maps: Maps?,
+	cutout: boolean?,
+}
 
 local PropPreview = {}
 
@@ -113,6 +133,15 @@ function PropPreview.build(origin: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = "PropPreview"
 	local looks: { [string]: SurfaceAppearance } = {}
+	local pictures: { [string]: EditableImage } = {}
+	local images = store:FindFirstChild("img")
+	local function picture(name: string): Content
+		if not pictures[name] then
+			pictures[name] = rawImage(unpackData((images :: Instance):FindFirstChild(name) :: StringValue))
+			task.wait()
+		end
+		return Content.fromObject(pictures[name])
+	end
 	for name, group: Group in scene.groups do
 		local em, center = mesh(unpackData(meshes:FindFirstChild(name) :: StringValue))
 		local part =
@@ -127,6 +156,23 @@ function PropPreview.build(origin: CFrame): Model
 				task.wait()
 			end
 			looks[tex]:Clone().Parent = part
+		end
+		local maps = group.maps
+		if maps then
+			local key = maps.c .. (maps.n or "") .. (maps.r or "") .. tostring(group.cutout)
+			if not looks[key] then
+				local look = AssetService:CreateSurfaceAppearanceAsync({
+					ColorMap = picture(maps.c),
+					NormalMap = if maps.n then picture(maps.n) else nil,
+					RoughnessMap = if maps.r then picture(maps.r) else nil,
+					MetalnessMap = if maps.m then picture(maps.m) else nil,
+				})
+				if group.cutout then
+					look.AlphaMode = Enum.AlphaMode.Transparency
+				end
+				looks[key] = look
+			end
+			looks[key]:Clone().Parent = part
 		end
 		local flat = group.neon or group.color
 		if flat then

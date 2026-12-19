@@ -19,6 +19,8 @@ from mathutils.geometry import delaunay_2d_cdt
 from mathutils.bvhtree import BVHTree
 from mathutils import interpolate
 from patrol_suv import curve, smax
+import vehicle_tire as TIRE
+import vehicle_livery as LIV
 
 COLL, WB, TIRE_R, TRACK = "DantonStriker", 3.053, .3635, 1.625
 ARCH_X, ARCH_Z = .432, .398                    # wheel opening half width, and height above the hub
@@ -618,7 +620,7 @@ def build_body():
 
 def build_wheels():
     """One wheel shared by four objects: black steel, a ring of round holes, domed chrome cap. Outer face +y, every profile runs from the axle outward and over."""
-    b = bmesh.new(); mats = ["Rubber", "Rim", "Chrome"]; n = 36; R = TIRE_R
+    b = bmesh.new(); mats = ["Rubber", "Rim", "Chrome"]; n = 36; R = TIRE_R; uvl = b.loops.layers.uv.new("UVMap")
     def ring(r, y, n, a0=0): return [b.verts.new((r * math.cos(2 * math.pi * (i + a0) / n), y, r * math.sin(2 * math.pi * (i + a0) / n))) for i in range(n)]
     def skin(g, m):
         for u, v in zip(g, g[1:]):
@@ -629,7 +631,7 @@ def build_wheels():
         c = b.verts.new((0, y, 0))
         for i in range(len(g)): q = (c, g[(i + 1) % len(g)], g[i]); f = b.faces.new(q[::-1] if flip else q); f.material_index = m
     h = [(.2300, .098), (.262, .1165), (.306, .1185), (.340, .110), (.3585, .092), (R, .072), (R, .008)]
-    skin([ring(r, y, n) for r, y in h + [(.3570, 0)] + [(r, -y) for r, y in h[:1:-1]]], 0)
+    TIRE.build_tire(b, uvl, 0)                                                         # modelled pursuit tread, see vehicle_tire.py
     # face: hub, dish, the holed ring, then the well and the rim flange
     g = skin([ring(r, y, n) for r, y in ((.060, .060), (.092, .045), (.112, .050), (.130, .064))], 1); u = g[-1]
     v = ring(.182, .056, n); skin([v] + [ring(r, y, n) for r, y in ((.197, .030), (.212, .080), (.220, .104), (.2285, .104), (.2315, .098))], 1)
@@ -644,8 +646,13 @@ def build_wheels():
         if r < .1297 or any(math.hypot(c.x - k[0], c.z - k[1]) < hr * .93 for k in low): continue
         f = b.faces.new(q); f.normal_update(); f.material_index = 1
         if f.normal.y < 0: f.normal_flip()
-    cap(ring(.200, .036, 18), 0, .036)                                                # dark plate behind the holes
-    cap(ring(.306, -.1185, 18), 0, -.1185, True)                                      # plain inner side, never seen
+    cap(ring(.200, .036, 18), 1, .036)                                                # dark plate behind the holes
+    cap(ring(.226, -.060, 18), 1, -.060, True)                                        # plain inner side, never seen
+    for k in range(5):                                                                # lug nuts: hex, chamfered, on the dish
+        a = 2 * math.pi * (k + .25) / 5; cx, cz = .088 * math.cos(a), .088 * math.sin(a); q6 = np.linspace(0, 2 * math.pi, 7)[:-1]
+        lo = [b.verts.new((cx + .0145 * math.cos(q + a), .047, cz + .0145 * math.sin(q + a))) for q in q6]; hi = [b.verts.new((cx + .0125 * math.cos(q + a), .068, cz + .0125 * math.sin(q + a))) for q in q6]; tp = b.verts.new((cx, .0705, cz))
+        for i in range(6):
+            f = b.faces.new((lo[i], lo[(i + 1) % 6], hi[(i + 1) % 6], hi[i])); f.material_index = 2; f = b.faces.new((hi[i], hi[(i + 1) % 6], tp)); f.material_index = 2
     cap(skin([ring(r, y, 18) for r, y in ((.030, .106), (.044, .098), (.0475, .090), (.049, .078), (.060, .074), (.063, .058))], 2)[0], 2, .109)
     for f in b.faces: f.smooth = True
     me = bpy.data.meshes.new("Wheel"); b.to_mesh(me); b.free()
@@ -935,6 +942,7 @@ def build_interior():
 
 # ---------------------------------------------------------------- sheriff livery
 SHERIFF_TRIM, SHERIFF_TRIM_LIFT, SHERIFF_STEP = .035, .0050, .045   # gold line round the slab: width, stand-off, spacing along it
+TRIM_GEOMETRY = False                                    # the gold line is printed in the livery texture now
 SHERIFF_KEEP, SHERIFF_LIFT = .22, .0030                   # share of the door skin triangles kept, and how far the slab stands off the paint
 DOOR_F = ((.283, 2.370), (.48, 2.405), (.68, 2.424), (.85, 2.424), (1.10, 2.405))      # front door leading shut line, (z, x)
 DOOR_R = ((.672, .300), (.745, .250), (.83, .212), (.93, .196), (1.10, .176))          # rear door trailing shut line; below it the rear arch
@@ -964,10 +972,42 @@ def build_sheriff():
         loc, _, fi, _ = tree.find_nearest(Vector(p)); f = me.polygons[fi]; L = list(f.loop_indices)
         w = interpolate.poly_3d_calc([mw @ me.vertices[me.loops[l].vertex_index].co for l in L], loc)
         m = sum((Vector(cn[l]) * k for l, k in zip(L, w)), Vector()).normalized(); return loc + m * lift, m
+    def cast(p, way, lift):                                      # first hit of the body along a ray, then out along its smooth normal
+        loc, _, fi, _ = tree.ray_cast(Vector(p), Vector(way)); assert loc is not None, f"no body at {p}"; f = me.polygons[fi]; L = list(f.loop_indices)
+        w = interpolate.poly_3d_calc([mw @ me.vertices[me.loops[l].vertex_index].co for l in L], loc)
+        m = sum((Vector(cn[l]) * k for l, k in zip(L, w)), Vector()).normalized(); return loc + m * lift, m
     P, N = zip(*[onto(p, SHERIFF_LIFT) for p in P])
-    put("Livery_Sheriff", "LiverySheriff", [tuple(p) for p in P], [tuple(n) for n in N], F)
-    build_sheriff_trim(ring, onto, BVHTree.FromPolygons([tuple(p) for p in P], F))
+    o = put("Livery_Sheriff", "LiverySheriff", [tuple(p) for p in P], [tuple(n) for n in N], F); uv_by_position(o, LIV.slab_uv)
+    if TRIM_GEOMETRY: build_sheriff_trim(ring, onto, BVHTree.FromPolygons([tuple(p) for p in P], F))
+    build_patches(onto, cast)
 
+
+def uv_by_position(o, fn):
+    """Give an object a UV layer from a function of its vertex positions (model metres)."""
+    me = o.data; uv = me.uv_layers.new(name="UVMap"); P = np.array([v.co[:] for v in me.vertices]); lv = np.zeros(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", lv)
+    uv.data.foreach_set("uv", fn(P)[lv].astype(np.float32).ravel())
+
+def build_patches(onto, cast):
+    """Small printed marks as thin skins hugging the paint, 2.5 mm up: fender line, DIAL 911 + flag on the rear quarters, SHERIFF on the trunk.
+    The same texture set as the door slab; alpha cuts them out of the sheet. Each is a grid placed on the real surface."""
+    LIFT = .0030
+    def grid(x0, x1, z0, z1, nx, nz, axis, fixed):
+        us, vs = np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1)
+        pts = np.array([[x0 + (x1 - x0) * u, fixed, z0 + (z1 - z0) * v] if axis == "y" else [fixed, x0 + (x1 - x0) * u, z0 + (z1 - z0) * v] for v in vs for u in us])
+        return land(pts, axis)
+    for name, kind, spec, axis, fixed in (("Livery_Fender", "fender", (*LIV.PATCHES["fender"]["x"], *LIV.PATCHES["fender"]["z"], 48, 6), "y", .95), ("Livery_Quarter", "quarter", (*LIV.PATCHES["quarter"]["x"], *LIV.PATCHES["quarter"]["z"], 36, 6), "y", .95),
+                                          ("Livery_Rear", "rear", (*LIV.PATCHES["rear"]["y"], *LIV.PATCHES["rear"]["z"], 32, 3), "x", -1.6)):
+        x0, x1, z0, z1, nx, nz = spec; P = grid(x0, x1, z0, z1, nx, nz, axis, fixed)
+        Q, N = zip(*[(cast(p, (1, 0, 0), LIFT) if kind == "rear" else onto(p, LIFT)) for p in P]); Qa, Na = np.array([tuple(q) for q in Q]), np.array([tuple(n) for n in N])
+        F = [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(nz) for i in range(nx)]
+        f0 = F[len(F) // 2]; e = np.cross(Qa[f0[1]] - Qa[f0[0]], Qa[f0[3]] - Qa[f0[0]])     # winding must agree with the surface normal
+        if e @ Na[f0[0]] < 0: F = [f[::-1] for f in F]
+        if kind == "rear":                                      # one piece across the middle, so no mirror
+            me = bpy.data.meshes.new(name); me.from_pydata([tuple(q) for q in Qa], [], F); a = me.attributes.new("custom_normal", "FLOAT_VECTOR", "POINT"); a.data.foreach_set("vector", Na.astype(np.float32).ravel())
+            me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(S.mat("LiveryPatch")); o = bpy.data.objects.new(name, me); S.COL.objects.link(o)
+        else:
+            o = put(name, "LiveryPatch", [tuple(q) for q in Qa], [tuple(n) for n in Na], F)
+        uv_by_position(o, lambda P, k=kind: LIV.patch_uv(k, P))
 
 def door_ring(bm):
     """The outside edge of the two doors as one loop round both, counter-clockwise in x-z, with the shut line between them left out."""
@@ -1073,6 +1113,7 @@ def build_all():
     S.MATS.update({"Paint": ((.88, .88, .88), 0, .20), "Glass": ((.022, .027, .032), 0, .06), "Gloss": ((.009, .009, .010), 0, .22), "Reflector": ((.55, .012, .012), 0, .18),
                    "BarGlass": ((.5, .5, .52), 0, .05), "Interior": ((.085, .085, .09), 0, .7), "LampTrim": ((.30, .30, .31), .7, .30), "LampLens": ((.62, .65, .68), .2, .10), "LampClear": ((.34, .35, .37), .2, .15), "HeadLED": ((.80, .82, .85), 0, .2), "TailLED": ((.85, .005, .005), 0, .2), "TailLens": ((.20, .004, .006), 0, .08),
                    "PlateWhite": ((.72, .74, .78), 0, .35), "LampGlass": ((.05, .05, .055), 0, .03), "LampChrome": ((.60, .61, .63), 1, .20), "Steel": ((.30, .30, .31), .9, .30), "Grille": ((.010, .010, .011), 0, .6)}); S.GLOW.update({"HeadLED": .55, "TailLED": .15}); S.MATS["Rim"] = ((.020, .020, .021), .5, .26)
+    S.MATS["LiveryPatch"] = ((.80, .80, .80), 0, .30)
     S.MATS["LiverySheriff"] = ((.80, .80, .80), 0, .20)               # door slab; the game paints it with the accent
     S.MATS["LiveryTrimSheriff"] = ((.584, .372, .042), .35, .30)      # gold line round it, 201 164 58
     build_body(); build_lamps(); build_details(); build_lightbar(); build_push_bumper(); build_spotlight(); build_small_gear(); build_interior(); join_parts(); build_sheriff(); glass_look(); build_wheels()
