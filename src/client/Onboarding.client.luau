@@ -220,7 +220,7 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 				return panelOpen("Phone")
 			end),
 			step("e_help", "Open Help (F1)", helpOpened),
-			step("e_car", "Get a vehicle from your fleet officer", inAnyCar),
+			step("e_car", "Get your car at Greenville Motors", inAnyCar),
 		},
 	},
 }
