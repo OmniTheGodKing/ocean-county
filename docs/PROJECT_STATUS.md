@@ -3,6 +3,15 @@
 Updated: 2026-12-19
 
 
+
+## Handoff 2026-12-19, early afternoon (read this first)
+- **Next:** Durango gate C. Brief is at the bottom of `docs/DURANGO_REVISION.md`. Gates A and B passed. Taurus waits for the Durango.
+- **Committed and looked at in Studio:** fleet menu with the real car, trees and flags, fountain mist, quiet button bar. Plate rules tested on Studio memory only.
+- **Not tested:** plates on the real DataStore, moving cuffs with two players, phones, rain sway and car gusts, placeholder map shading.
+- **Blocked on Kendrick:** asset read and write in Studio's MCP permissions (Striker and ambulance uploads), a yes on ambient audio.
+- **Tell Kendrick if they haven't seen it:** an agent force-closed their Blender at 11:41. Copy of the autosave: `refs/recovered-blender-2026-12-19/`. It matches `tools/blender/map/greenville.blend` in objects, positions and point counts.
+- Paused at 79% of the 5-hour limit. It resets at 4:20 PM Eastern.
+
 ## Handoff 2026-12-19
 - **Sheriff Striker, textured:** look approved by Kendrick, committed. Seen in Studio Edit by day and night. The last crest, tire and text tweak was seen in Blender only. Not driven.
 - **Uploads are blocked** until Kendrick turns on asset read/write in Studio (Assistant settings, MCP Permissions). Waiting: ambulance, Striker. Check that the uploaded Striker keeps its SurfaceAppearance textures and cutouts.

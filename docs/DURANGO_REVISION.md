@@ -127,4 +127,16 @@ Claude looks at every gate's renders itself, and runs the LLM Council on the ren
 
 ## Progress
 - **Gate A, proportions: passed 2026-12-19.** Panel edges drawn through solved cameras over 7 photos: 361 points, mean miss 0.83 cm, 91% within 2 cm, worst 6.3 cm. Many of those points also shaped the model, so it's a fit, not independent proof. No square-on photos were found. Renders in `docs/previews/mesa_v3/ortho_*.jpg`. Known misses: rocker and front lip hang too low. Tires are 255/60R18 per the Stellantis fleet sheet.
-- **Gate B, surfaces: in progress.** Fix list: kinked door seam, ragged bumper seam, faceted outlines, pinched glass corners, missing body creases.
+- **Gate B, surfaces: passed with conditions 2026-12-19** (lead review plus LLM Council on the clay and zebra renders). The clay is clean in front 3/4, rear 3/4 and side. Reflections on the game mesh still zigzag at the rear pillar, both bumper corners and the hood crease; they run clean on the finer copy. About 23,400 triangles for the body against a 12,000 target, 44,456 for the whole file. Width is 1 to 3 cm over published. The front lip still misses by up to 5 cm at its far end.
+- **Council verdict:** go to gate C with the conditions below. Biggest risk: spending on smoothness nobody sees while the face of the car stays blank. The fascia, lamps and wheels decide whether it reads as a Durango. Dissent: the bumper bright spots could look like dents in gloss black, so check them in gloss before gate D.
+
+### Gate C brief (next)
+Continue `tools/blender/danton_mesa_v3.py`, same method, no booleans.
+1. Conditions from B: bake a normal map from the fine surface onto the game mesh so highlights run clean, rather than adding triangles. Soften the rear bumper corner's two bright spots and the closed rings at the front corner. Fix the windshield's lower corner sliver, the spoiler ends and the tail lamp edge.
+2. Budget: 45,000 triangles for the finished vehicle with police kit and cabin. Tires from 16,800 down to about 6,000 for all four, with tread depth in the normal map and the shoulder blocks kept in the outline. Cut hidden inward edges and seam backing.
+3. Front: recessed black grille with real mesh depth and a surround, headlamps with housing, two projectors and the running light outline behind clear lenses, lower intake with bar and mesh, fog pockets with lamps. No Dodge name or logo.
+4. Rear: full-width lamp bar with inner depth, plate recess, reflectors, exhaust tips.
+5. Glass: separate panes with thickness, black edge band, rubber seals, dark pillars. Roof rails, mirrors, handles, wipers.
+6. Wheels: black steel pursuit wheels with vents, lug nuts and a small center cap, seated properly in the tire.
+7. Evidence: clay and gloss black, front 3/4, rear 3/4 and side, close crops of lamp, grille, wheel, tail lamp, beside Kendrick's k1 to k4 photos. Stop for review.
+Blender rule: record each PID, stop only that one, time limit on every run. Never kill by image name (it closed Kendrick's own Blender on 2026-12-19).
