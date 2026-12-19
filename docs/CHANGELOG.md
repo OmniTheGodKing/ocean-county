@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-19
+- A traffic stop always shows the standard reason; the client can no longer send its own text to the driver.
 - Nearby trees sway, more in rain, and rustle when a fast car passes. GPD's flags move. The fountain has mist.
 - Calmer button bar: red is only for 911 and Panic.
 - The placeholder map has softer grass and building shades and darker road verges.

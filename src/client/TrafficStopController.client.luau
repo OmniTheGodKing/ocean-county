@@ -85,7 +85,7 @@ end)
 
 local function startStop()
 	if isLaw() and player.Character then
-		trafficStop:FireServer("start", "Traffic violation")
+		trafficStop:FireServer("start")
 	end
 end
 

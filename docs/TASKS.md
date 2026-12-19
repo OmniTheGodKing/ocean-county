@@ -145,4 +145,5 @@ One at a time, each checked in Studio before the next.
 - [ ] Seasonal events, more vehicles, bigger county
 - [ ] Streetlight glow through lighting (bloom), not particles
 - [ ] Ground and building shade variation on the downtown map (only the placeholder map has it)
+- [ ] Putting your car away (or switching teams) ends a traffic stop as a plain closure, so a driver stopped with grounds can dodge it. Decide: count it as failure to stop, or keep the stop running on foot
 - [ ] Measure wind and mist on a phone; check a car's gust and rain sway by eye

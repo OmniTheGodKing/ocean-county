@@ -3,7 +3,7 @@
 -- the normal ticket tool (T), then closes the stop as a warning, citation, assistance or closure.
 -- Active stops live in memory only; finished stops are saved to the driver's profile.
 --
---   Client -> server:  TrafficStop:FireServer("start", reason) / ("resolve", "warning"|"citation"|"assist"|"close")
+--   Client -> server:  TrafficStop:FireServer("start") / ("resolve", "warning"|"citation"|"assist"|"close")
 --   Server -> client:  TrafficStop:FireClient(p, "state", { ref, role, other, plate, reason }) or ("state", nil)
 -- K only SIGNALS a pull-over, always, at the officer's discretion (nearest civilian driver). Whether the stop is
 -- GROUNDED is decided here on the server: an observed-violation grant ("traffic_stop", 120s) or a suspended /
@@ -32,7 +32,6 @@ local FLEE_DISTANCE = 300
 local FLEE_SECONDS = 20
 local MAX_STOP_SECONDS = 600
 local START_COOLDOWN = 10
-local MAX_REASON = 60
 local DEFAULT_REASON = "Traffic violation"
 
 local remotes = ReplicatedStorage.Remotes
@@ -154,7 +153,7 @@ local function finish(stop: Stop, resolution: string, cancelled: boolean, save: 
 	sendState(stop, true)
 end
 
-local function onStart(officer: Player, rawReason: unknown)
+local function onStart(officer: Player)
 	if not Util.isLaw(officer) or stops[officer] then
 		return
 	end
@@ -163,14 +162,8 @@ local function onStart(officer: Player, rawReason: unknown)
 		notify:FireClient(officer, `Wait {math.ceil(left)}s before another stop.`)
 		return
 	end
+	-- Fixed text: the driver sees it and it is saved on their record, so client text is never used here
 	local reason = DEFAULT_REASON
-	if typeof(rawReason) == "string" then
-		local cleaned = string.gsub(string.gsub(rawReason, "[\r\n]+", " "), "^%s+", "")
-		cleaned = string.sub(string.gsub(cleaned, "%s+$", ""), 1, MAX_REASON)
-		if cleaned ~= "" then
-			reason = cleaned
-		end
-	end
 
 	local vehicle, driver = findTarget(officer)
 	if not vehicle or not driver then
@@ -305,7 +298,7 @@ function TrafficStopService.start()
 			return
 		end
 		if action == "start" then
-			onStart(player, arg)
+			onStart(player)
 		elseif action == "resolve" then
 			onResolve(player, arg)
 		end
