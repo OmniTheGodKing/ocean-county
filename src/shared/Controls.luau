@@ -29,7 +29,7 @@ export type Tab = "basics" | "police" | "fire" | "jobs"
 local list: { Control } = {
 	-- Everyone
 	{ key = "F1 or ?", action = "Open Help", who = { "all" } },
-	{ key = "M", action = "Jobs: switch team or job", who = { "all" } },
+	{ key = "M", action = "Menu", who = { "all" }, note = "Everything you can do right now: Panic, 911, phone, vehicles, jobs (switch team or job), help. Opens the job picker by itself until you have a team." },
 	{ key = "O", action = "Phone", who = { "all" }, note = "Bank, mail, your cars, jobs, 911 and your status." },
 	{ key = ";", action = "Call 911", who = { "all" } },
 	{ key = "'", action = "Surrender (hands up)", who = { "all" }, note = "Press again to put them down." },
@@ -51,7 +51,7 @@ local list: { Control } = {
 	{ key = "K", action = "Start a traffic stop", who = { "law" } },
 	{ key = "P", action = "Panic button", who = { "law" } },
 	{ key = "Click", action = "Taser and baton", who = { "law" }, note = "Taser: 18 studs, 2 shots, then 12 seconds to reload. Baton: up close, a short stun." },
-	{ key = "R", action = "Reload, or turn the item you're placing", who = { "all" }, note = "With a gun or placeable in hand. Otherwise police, fire and EMS get the radio." },
+	{ key = "R", action = "Reload, or turn the item you're placing", who = { "all" }, note = "With a gun or placeable in hand." },
 	{ key = "E", action = "Get a vehicle", who = { "law", "fireems" }, note = "Talk to the fleet officer at your station." },
 	{ key = "Q (hold)", action = "Pick weapons", who = { "law", "fireems" }, note = "At your vehicle pads." },
 	{ key = "F", action = "Open the store, pick up placed gear, work a cell door", who = { "law" } },
@@ -61,7 +61,7 @@ local list: { Control } = {
 	-- Police and Fire/EMS
 	{ key = "C", action = "Open calls", who = { "law" }, note = "Opens the MDT on its dispatch list. Attach to a call for the details and a waypoint." },
 	{ key = "C", action = "Calls board", who = { "fireems", "job:Tow", "job:Mechanic", "job:PublicWorks" }, note = "Respond to a call to get a waypoint." },
-	{ key = "R", action = "Radio panel", who = { "law", "fireems", "job:PublicWorks" }, note = "Pick a channel first. Send Location, VC Radio, Deafen and Panic live here too." },
+	{ key = "\\", action = "Radio panel", who = { "law", "fireems", "job:PublicWorks" }, note = "Pick a channel first. Send Location, VC Radio, Deafen and Panic live here too." },
 	{ key = "U", action = "Body cam on / off", who = { "law", "fireems" } },
 	{ key = "L", action = "Emergency lights: Off, Rear only, All", who = { "agencydriver" } },
 	{ key = "H", action = "Siren (turns all lights on)", who = { "agencydriver" } },
@@ -70,6 +70,7 @@ local list: { Control } = {
 
 	-- Fire and EMS
 	{ key = "F (hold)", action = "Put out a fire, assess and treat a patient", who = { "fireems" }, note = "Hold F at the prompt." },
+	{ key = "E (hold)", action = "Rescue a trapped fire victim", who = { "fireems" }, note = "Hold E at the prompt." },
 
 	-- Civilian jobs
 	{ key = "F (hold)", action = "Work a spot", who = { "job:Stocker", "job:Construction", "job:Farmer", "job:Logger" }, note = "Hold F at a work spot." },

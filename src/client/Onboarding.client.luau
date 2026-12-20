@@ -1,7 +1,7 @@
 --!strict
 -- First-join onboarding. The server says whether this player still needs it (PrivateStatus "tutorial").
--- Step 1: a welcome card to pick a path. Step 2: a small checklist (top right on desktop, top middle on
--- phones, collapsible) whose steps tick themselves by watching state the client already has: team, Job,
+-- Step 1: a welcome card to pick a path. Step 2: a checklist (the HUD objective card shows the next step, the
+-- Menu lists them all) whose steps tick themselves by watching state the client already has: team, Job,
 -- seat, which panels are open, the call waypoint, prompts you trigger, cash going up.
 -- Ticks are remembered for this session only. Until the server has a remote for it (see TutorialService),
 -- Picking a path and Dismiss/finishing are saved via the Tutorial remote; the server also marks it done after 30 minutes.
@@ -15,6 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
+local Money = require(script.Parent:WaitForChild("Money"))
+local OnboardingState = require(script.Parent:WaitForChild("OnboardingState"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local privateStatus = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PrivateStatus") :: RemoteEvent
@@ -69,24 +71,17 @@ player:GetPropertyChangedSignal("Team"):Connect(function()
 	sawNeedsAcademy = false -- a different agency has its own academy
 end)
 
-player:GetAttributeChangedSignal("Cash"):Connect(function()
-	local cash = player:GetAttribute("Cash")
-	if typeof(cash) ~= "number" then
-		return
-	end
+-- Money is read through Money.getMoney, so a separate bank balance later changes nothing here
+Money.onChanged(function()
+	local cash = Money.getMoney()
 	local before = lastCash
 	lastCash = cash
-	-- A task paid out: cash went up while working a job, and it wasn't the small base paycheck
+	-- A task paid out: money went up while working a job, and it wasn't the small base paycheck
 	if before and cash > before and player:GetAttribute("Job") ~= nil and cash - before ~= Economy.PAYCHECKS.Civilian then
 		taskCount += 1
 	end
 end)
-do
-	local cash = player:GetAttribute("Cash")
-	if typeof(cash) == "number" then
-		lastCash = cash
-	end
-end
+lastCash = Money.getMoney()
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if who == player then
@@ -172,11 +167,11 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 	police = {
 		title = "Police",
 		steps = {
-			step("p_join", "Join an agency (M)", inLawTeam),
+			step("p_join", "Join an agency (Menu > Jobs)", inLawTeam),
 			step("p_academy", "Take the academy", academyPassed),
 			step("p_patrol", "Drive a patrol car (V)", inPatrolCar),
 			step("p_call", "Answer a call (C)", respondingToCall),
-			step("p_radio", "Try the radio (R)", function()
+			step("p_radio", "Try the radio (\\)", function()
 				return panelOpen("Radio")
 			end),
 		},
@@ -184,7 +179,7 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 	fire = {
 		title = "Fire & EMS",
 		steps = {
-			step("f_join", "Join OCFD or OCEMS (M)", inFireEms),
+			step("f_join", "Join OCFD or OCEMS (Menu > Jobs)", inFireEms),
 			step("f_academy", "Take the academy", academyPassed),
 			step("f_call", "Respond to a call (C)", respondingToCall),
 			step("f_work", "Treat a patient or put out a fire", function()
@@ -195,7 +190,7 @@ local PATHS: { [string]: { title: string, steps: { Step } } } = {
 	civilian = {
 		title = "Civilian job",
 		steps = {
-			step("c_job", "Get a job (Job Center or phone)", function()
+			step("c_job", "Get a job (Menu > Jobs, or the phone)", function()
 				return player:GetAttribute("Job") ~= nil
 			end),
 			{
@@ -256,110 +251,17 @@ welcome:GetPropertyChangedSignal("Visible"):Connect(function()
 	end
 end)
 
--- Checklist widget -------------------------------------------------------------------------------
+-- Checklist ---------------------------------------------------------------------------------------
+-- No card over the world any more: the steps go to OnboardingState. The HUD's objective card shows the next
+-- unfinished one as a line, and the Menu's Help section lists them all (with a Hide button).
 
-local card = Instance.new("Frame")
-card.Name = "Checklist"
-card.Size = UDim2.fromOffset(240, 0)
-card.AutomaticSize = Enum.AutomaticSize.Y
-card.BackgroundColor3 = UI.DARK
-card.BackgroundTransparency = 0.1
-card.Visible = false
-card.Parent = gui
-UI.corner(card, 10)
-UI.fitWidth(card, 12)
-
-local cardPad = Instance.new("UIPadding")
-for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-	(cardPad :: any)[side] = UDim.new(0, 10)
-end
-cardPad.Parent = card
-
-local cardLayout = Instance.new("UIListLayout")
-cardLayout.Padding = UDim.new(0, 6)
-cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
-cardLayout.Parent = card
-
-local header = Instance.new("Frame")
-header.LayoutOrder = 0
-header.Size = UDim2.new(1, 0, 0, 34)
-header.BackgroundTransparency = 1
-header.Parent = card
-
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(1, -44, 1, 0)
-titleLabel.BackgroundTransparency = 1
-titleLabel.TextColor3 = UI.TEXT
-titleLabel.Font = Enum.Font.GothamBold
-titleLabel.TextSize = 15
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-titleLabel.Parent = header
-
-local collapseButton = Instance.new("TextButton")
-collapseButton.AnchorPoint = Vector2.new(1, 0)
-collapseButton.Position = UDim2.new(1, 0, 0, 0)
-collapseButton.Size = UDim2.fromOffset(40, 34)
-collapseButton.BackgroundColor3 = UI.PANEL
-collapseButton.Text = "-"
-collapseButton.TextColor3 = UI.TEXT
-collapseButton.Font = Enum.Font.GothamBold
-collapseButton.TextSize = 18
-collapseButton.Parent = header
-UI.corner(collapseButton, 6)
-
-local body = Instance.new("Frame")
-body.LayoutOrder = 1
-body.Size = UDim2.new(1, 0, 0, 0)
-body.AutomaticSize = Enum.AutomaticSize.Y
-body.BackgroundTransparency = 1
-body.Parent = card
-local bodyLayout = Instance.new("UIListLayout")
-bodyLayout.Padding = UDim.new(0, 4)
-bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
-bodyLayout.Parent = body
-
-local collapsed = false
-collapseButton.Activated:Connect(function()
-	collapsed = not collapsed
-	body.Visible = not collapsed
-	collapseButton.Text = if collapsed then "+" else "-"
-end)
-
-local function layoutCard()
-	if UI.isCompact() then
-		card.AnchorPoint = Vector2.new(0.5, 0)
-		card.Position = UDim2.new(0.5, 0, 0, 56)
-	else
-		card.AnchorPoint = Vector2.new(0, 0) -- left, since cash and the mic sit on the right
-		card.Position = UDim2.new(0, 16, 0.12, 0)
-	end
-end
-layoutCard()
-UI.onCompactChanged(layoutCard)
-
-local builtFor: string? = nil
-local rows: { TextLabel } = {}
 local doneAt: number? = nil
 
-local function buildRows(pathId: string)
-	UI.clear(body)
-	rows = {}
-	builtFor = pathId
-	doneAt = nil
-	for _, s in PATHS[pathId].steps do
-		table.insert(rows, UI.label(body, s.text(), 15, UI.MUTED))
-	end
-	UI.button(body, "Dismiss", function()
-		dismissed = true
-		tutorialRemote:FireServer("done")
-	end, UI.PANEL)
-end
-
-local function updateRows(pathId: string)
+local function publish(pathId: string)
 	local def = PATHS[pathId]
 	local count = 0
-	for i, s in def.steps do
+	local rows: { OnboardingState.Row } = {}
+	for _, s in def.steps do
 		if not ticked[s.id] and s.test() then
 			ticked[s.id] = true
 		end
@@ -367,11 +269,9 @@ local function updateRows(pathId: string)
 		if done then
 			count += 1
 		end
-		local row = rows[i]
-		row.Text = `{if done then "[x]" else "[ ]"} {s.text()}`
-		row.TextColor3 = if done then Color3.fromRGB(120, 220, 130) else UI.TEXT
+		table.insert(rows, { text = s.text(), done = done })
 	end
-	titleLabel.Text = if count == #def.steps then `{def.title}: all done` else `{def.title}  {count}/{#def.steps}`
+	OnboardingState.set({ title = def.title, rows = rows })
 	if count == #def.steps then
 		local now = os.clock()
 		if not doneAt then
@@ -382,6 +282,11 @@ local function updateRows(pathId: string)
 		end
 	end
 end
+
+OnboardingState.setDismiss(function()
+	dismissed = true
+	tutorialRemote:FireServer("done")
+end)
 
 -- Show / hide ---------------------------------------------------------------------------------------
 
@@ -397,15 +302,17 @@ task.spawn(function()
 		local wantWelcome = active and path == nil
 		if wantWelcome ~= welcome.Visible then
 			welcomeWanted = wantWelcome
-			welcome.Visible = wantWelcome
-		end
-		local wantCard = active and path ~= nil and PATHS[path] ~= nil
-		card.Visible = wantCard
-		if wantCard and path then
-			if builtFor ~= path then
-				buildRows(path)
+			if wantWelcome then
+				UI.openPanel(welcome)
+			else
+				UI.closePanel(welcome)
 			end
-			updateRows(path)
+		end
+		if active and path ~= nil and PATHS[path] ~= nil then
+			publish(path)
+		else
+			OnboardingState.set(nil)
+			doneAt = nil
 		end
 		task.wait(0.5)
 	end

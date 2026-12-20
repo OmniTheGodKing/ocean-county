@@ -1,5 +1,5 @@
 --!strict
--- Traffic stops (blueprint 10.1). Law players get a "Stop (K)" button on the action bar.
+-- Traffic stops (blueprint 10.1). Law players get a "Stop" row in the Menu (K).
 -- While you have a stop open, a small panel lets you close it. Drivers see a banner.
 
 local Players = game:GetService("Players")
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local trafficStop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TrafficStop") :: RemoteEvent
@@ -23,9 +24,9 @@ end
 
 -- Officer panel ---------------------------------------------------------------------
 
-local panel, list, heading = UI.panel(gui, "Traffic stop", 280)
-panel.AnchorPoint = Vector2.new(1, 0.5)
-panel.Position = UDim2.new(1, -16, 0.5, 0)
+local panel, list, heading = UI.panel(gui, "Traffic stop", 280, { prompt = true })
+panel.AnchorPoint = Vector2.new(1, 0)
+panel.Position = UDim2.new(1, -8, 0, 64)
 
 local function resolveButton(text: string, kind: string, color: Color3?)
 	UI.button(list, text, function()
@@ -36,18 +37,22 @@ end
 -- Driver banner ---------------------------------------------------------------------
 
 local banner = Instance.new("TextLabel")
-banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.new(0.5, 0, 0, 12)
-banner.Size = UDim2.fromOffset(420, 36)
-banner.BackgroundColor3 = UI.BAD
+banner.LayoutOrder = -1 -- above the objective card and toasts
+banner.AutomaticSize = Enum.AutomaticSize.X
+banner.Size = UDim2.fromOffset(0, 36)
+banner.BackgroundColor3 = UI.EDGE
 banner.TextColor3 = UI.TEXT
-banner.Font = Enum.Font.GothamBold
-banner.TextSize = 15
-banner.Visible = false
-banner.Parent = gui
-UI.corner(banner)
-UI.fitWidth(banner)
+banner.Font = UI.FONT_BOLD
+banner.TextSize = UI.SIZE.body
 banner.TextTruncate = Enum.TextTruncate.AtEnd
+banner.Visible = false
+banner.Parent = UI.slot("top")
+UI.corner(banner, UI.RADIUS.control)
+local bannerPad = Instance.new("UIPadding")
+bannerPad.PaddingLeft = UDim.new(0, 14)
+bannerPad.PaddingRight = UDim.new(0, 14)
+bannerPad.Parent = banner
+UI.fitWidth(banner)
 
 local function applyState(state: unknown)
 	panel.Visible = false
@@ -89,27 +94,32 @@ local function startStop()
 	end
 end
 
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
+-- True while sitting in a patrol car's seat
+local function inPatrolCar(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	local model = if seat then seat:FindFirstAncestorWhichIsA("Model") else nil
+	while model and model:GetAttribute("Police") ~= true do
+		model = model:FindFirstAncestorWhichIsA("Model")
 	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.ACCENT
-	b.Text = "Stop (K)"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 21
-	b.Visible = false
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(startStop)
-	button = b
-end)
+	return model ~= nil
+end
+
+-- Always usable by key (K). Menu row for police; on the HUD while you drive a patrol car.
+Actions.register({
+	id = "traffic_stop",
+	label = "Stop",
+	key = "K",
+	section = "role",
+	order = 70,
+	run = startStop,
+	available = function()
+		return isLaw() and player.Character ~= nil
+	end,
+	context = function()
+		return if isLaw() and inPatrolCar() then 32 else nil
+	end,
+})
 
 -- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -118,16 +128,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 	if input.KeyCode == Enum.KeyCode.K then
 		startStop()
-	end
-end)
-
-task.spawn(function()
-	while true do
-		local b = button
-		if b then
-			b.Visible = player.Character ~= nil and isLaw()
-		end
-		task.wait(0.5)
 	end
 end)
 

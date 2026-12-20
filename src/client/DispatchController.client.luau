@@ -1,7 +1,7 @@
 --!strict
 -- 911 (;) for everyone. For fire / EMS and the jobs that get calls: the calls board (C) with a waypoint
 -- to the call you're on. Police use the MDT (MDTController, J or C) instead; here they keep the panic button (P).
--- Also owns the ActionBar other scripts dock their buttons into (keep the name and path: PlayerGui.Dispatch.ActionBar),
+-- Registers 911, Calls and Panic as actions (the HUD draws them) and publishes your attached call (Objective),
 -- and shows the instant "NEW 911 CALL" toast.
 
 local Players = game:GetService("Players")
@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
+local Objective = require(script.Parent:WaitForChild("Objective"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -19,7 +21,6 @@ local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
 local callToast = remotes:WaitForChild("CallToast") :: RemoteEvent
 local towRequest = remotes:WaitForChild("TowRequest") :: RemoteEvent
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
-local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local player = Players.LocalPlayer
 local gui = UI.screen("Dispatch")
@@ -229,181 +230,70 @@ dispatchUpdate.OnClientEvent:Connect(function(list: unknown)
 	end
 end)
 
--- Buttons and keys -------------------------------------------------------------------
-
--- Other scripts parent their buttons to "ActionBar" (Radio, Academy, Stop, Tag, Cam, Home, Report...)
--- and just set Size / LayoutOrder / Visible. Here it has two looks:
---   desktop: a horizontal row along the bottom (buttons keep their own size)
---   compact (phone, or a window under 900px wide): hidden until the "Menu" button is tapped, then
---   a grid panel above that button. The grid sets every cell to the same size (at least 44px tall).
-local bar = Instance.new("ScrollingFrame")
-bar.Name = "ActionBar"
-bar.BackgroundColor3 = UI.PANEL
-bar.BackgroundTransparency = 1
-bar.BorderSizePixel = 0
-bar.CanvasSize = UDim2.new()
-bar.ScrollBarThickness = 0
-bar.Parent = gui
-UI.corner(bar, 10)
-
-local barPad = Instance.new("UIPadding")
-barPad.Parent = bar
-
-local barLayout = Instance.new("UIListLayout")
-barLayout.FillDirection = Enum.FillDirection.Horizontal
-barLayout.SortOrder = Enum.SortOrder.LayoutOrder
-barLayout.Padding = UDim.new(0, 8)
-barLayout.Parent = bar
-
-local barGrid = Instance.new("UIGridLayout")
-barGrid.SortOrder = Enum.SortOrder.LayoutOrder
-barGrid.CellPadding = UDim2.fromOffset(6, 6)
-barGrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
--- parented only while compact
-
-local menuButton = Instance.new("TextButton")
-menuButton.Name = "MenuToggle"
-menuButton.AnchorPoint = Vector2.new(0.5, 1)
-menuButton.Position = UDim2.new(0.5, 0, 1, -8)
-menuButton.Size = UDim2.fromOffset(104, 44)
-menuButton.BackgroundColor3 = UI.ACCENT
-menuButton.Text = "Menu"
-menuButton.TextColor3 = UI.TEXT
-menuButton.Font = Enum.Font.GothamBold
-menuButton.TextSize = 16
-menuButton.Visible = false
-menuButton.Parent = gui
-UI.corner(menuButton)
-
-local menuOpen = false
-
-local MENU_BUTTON_SPACE = 60 -- menu button height plus gaps
-
-local function layoutBar()
-	if not UI.isCompact() then
-		bar.AnchorPoint = Vector2.new(0, 1)
-		bar.Position = UDim2.new(0, 312, 1, -16)
-		bar.Size = UDim2.new(1, -328, 0, 36)
-		return
-	end
-	local space = gui.AbsoluteSize
-	if space.X < 100 or space.Y < 100 then
-		space = (workspace.CurrentCamera :: Camera).ViewportSize
-	end
-	local panelWidth = math.min(space.X - 16, 520)
-	local inner = panelWidth - 16
-	local columns = math.clamp(math.floor((inner + 6) / 110), 2, 4)
-	local cellWidth = math.floor((inner - 6 * (columns - 1)) / columns)
-	barGrid.CellSize = UDim2.fromOffset(cellWidth, 44)
-	local height = math.min(barGrid.AbsoluteContentSize.Y + 16, space.Y - MENU_BUTTON_SPACE - 8)
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -MENU_BUTTON_SPACE)
-	bar.Size = UDim2.fromOffset(panelWidth, math.max(height, 60))
-end
-
-local function applyBarMode()
-	local compact = UI.isCompact()
-	if compact then
-		barLayout.Parent = nil
-		barGrid.Parent = bar
-		bar.BackgroundTransparency = 0.05
-		bar.ScrollingDirection = Enum.ScrollingDirection.Y
-		bar.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		bar.ScrollBarThickness = 4
-		bar.Visible = menuOpen
-		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-			(barPad :: any)[side] = UDim.new(0, 8)
-		end
-	else
-		barGrid.Parent = nil
-		barLayout.Parent = bar
-		bar.BackgroundTransparency = 1
-		bar.ScrollingDirection = Enum.ScrollingDirection.X
-		bar.AutomaticCanvasSize = Enum.AutomaticSize.None -- no scrolling: the buttons shrink to fit
-		bar.ScrollBarThickness = 0
-		bar.Visible = true
-		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-			(barPad :: any)[side] = UDim.new(0, 0)
-		end
-	end
-	menuButton.Text = if menuOpen then "Close" else "Menu"
-	layoutBar()
-end
-
-local function setMenuOpen(open: boolean)
-	menuOpen = open
-	applyBarMode()
-end
-
-menuButton.Activated:Connect(function()
-	setMenuOpen(not menuOpen)
-end)
-
--- Buttons other scripts add: wrap long labels, and close the menu after a tap so whatever
--- the button opened isn't hidden behind the grid
-local hookedButtons: { [Instance]: boolean } = InstanceMap() :: any
-local function hookBarChild(child: Instance)
-	if child:IsA("TextButton") and not hookedButtons[child] then
-		hookedButtons[child] = true
-		child.TextWrapped = true
-		-- On the desktop row, buttons get narrower (two lines of text) rather than run off the screen
-		local flex = Instance.new("UIFlexItem")
-		flex.FlexMode = Enum.UIFlexMode.Shrink
-		flex.Parent = child
-		child.Activated:Connect(function()
-			if UI.isCompact() and menuOpen then
-				setMenuOpen(false)
-			end
-		end)
-	end
-end
-for _, child in bar:GetChildren() do
-	hookBarChild(child)
-end
-bar.ChildAdded:Connect(hookBarChild)
-
-barGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(layoutBar)
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBar)
-UI.onViewportChanged(layoutBar)
-UI.onCompactChanged(applyBarMode)
-applyBarMode()
-
-local function barButton(text: string, color: Color3, order: number, callback: () -> ()): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = color
-	b.Text = text
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = order
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(callback)
-	return b
-end
+-- Actions and keys -------------------------------------------------------------------
 
 local function toggle(frame: Frame, onOpen: (() -> ())?)
-	frame.Visible = not frame.Visible
-	if frame.Visible and onOpen then
-		onOpen()
+	if frame.Visible then
+		UI.closePanel(frame)
+	else
+		UI.openPanel(frame)
+		if onOpen then
+			onOpen()
+		end
 	end
 end
 
-local b911 = barButton("911 (;)", UI.BAD, 1, function()
-	toggle(callMenu)
-end)
-local bCalls = barButton("Calls (C)", UI.PANEL, 2, function()
-	toggle(board, refreshBoard)
-end)
-local bPanic = barButton("Panic (P)", Color3.fromRGB(140, 30, 30), 4, function()
+local function pressPanic()
 	dispatchAction:FireServer("panic")
 	Toast.show("Panic button pressed. Units notified.")
-end)
+end
+
+local function alive(): boolean
+	return player.Character ~= nil and player:GetAttribute("InCustody") ~= true
+end
+
+-- The Menu's Panic row comes first (and red) for police; 911 is in the You section for everyone.
+Actions.register({
+	id = "panic",
+	label = "Panic",
+	key = "P",
+	section = "role",
+	order = 0,
+	run = pressPanic,
+	available = function()
+		return alive() and isLaw()
+	end,
+	danger = true,
+})
+Actions.register({
+	id = "calls",
+	label = "Calls",
+	key = "C",
+	section = "role",
+	order = 10,
+	run = function()
+		toggle(board, refreshBoard)
+	end,
+	available = function()
+		return alive() and isResponder() and not isLaw()
+	end,
+})
+Actions.register({
+	id = "call_911",
+	label = "Call 911",
+	key = ";",
+	section = "you",
+	order = 1,
+	run = function()
+		toggle(callMenu)
+	end,
+	available = alive,
+	danger = true,
+})
 
 -- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or not player.Character then
+	if gameProcessed or not player.Character or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local key = input.KeyCode
@@ -412,8 +302,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif key == Enum.KeyCode.C and isResponder() and not isLaw() then
 		toggle(board, refreshBoard) -- police: MDTController opens the MDT on C
 	elseif key == Enum.KeyCode.P and isLaw() then
-		dispatchAction:FireServer("panic")
-		Toast.show("Panic button pressed. Units notified.")
+		pressPanic()
 	end
 end)
 
@@ -426,16 +315,9 @@ end)
 
 local onSceneSent: { [number]: boolean } = {}
 
--- Keep buttons and the waypoint current
+-- Keep the objective card's call and the waypoint current
 task.spawn(function()
 	while true do
-		local alive = player.Character ~= nil
-		local jailed = player:GetAttribute("InCustody") == true
-		b911.Visible = alive and not jailed
-		bCalls.Visible = alive and isResponder() and not isLaw()
-		bPanic.Visible = alive and isLaw()
-		menuButton.Visible = alive and UI.isCompact()
-
 		local target: CallInfo? = nil
 		for _, c in calls do
 			if c.attached == true then
@@ -444,6 +326,12 @@ task.spawn(function()
 		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if target and root and root:IsA("BasePart") then
+			Objective.setCall({
+				ref = target.ref or ("#" .. tostring(target.id)),
+				kind = target.kind,
+				text = target.title or target.text,
+				position = target.position,
+			})
 			marker.Position = target.position
 			local distance = math.floor((target.position - root.Position).Magnitude)
 			markerText.Text = `#{target.id}  {distance} studs`
@@ -454,6 +342,7 @@ task.spawn(function()
 				dispatchAction:FireServer("status", "onscene")
 			end
 		else
+			Objective.setCall(nil)
 			marker.Parent = nil
 		end
 		task.wait(0.5)

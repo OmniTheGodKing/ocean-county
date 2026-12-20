@@ -54,6 +54,7 @@ backdrop.BackgroundTransparency = 0.25
 backdrop.Active = true
 backdrop.Visible = false
 backdrop.Parent = gui
+UI.registerPanel(backdrop)
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"

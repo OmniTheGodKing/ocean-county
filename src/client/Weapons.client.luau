@@ -92,13 +92,12 @@ end)
 
 local hud = UI.screen("WeaponHUD", 12)
 local box = Instance.new("Frame")
-box.AnchorPoint = Vector2.new(1, 1)
-box.Position = UDim2.new(1, -16, 1, -96)
+
 box.Size = UDim2.fromOffset(150, 62)
 box.BackgroundColor3 = UI.PANEL
 box.BackgroundTransparency = 0.15
 box.Visible = false
-box.Parent = hud
+box.Parent = UI.slot("tool")
 UI.corner(box, 8)
 local nameLabel = Instance.new("TextLabel")
 nameLabel.BackgroundTransparency = 1
@@ -147,9 +146,8 @@ local function requestReload()
 end
 
 local reloadButton = UI.button(hud, "Reload", requestReload, UI.PANEL)
-reloadButton.AnchorPoint = Vector2.new(1, 1)
-reloadButton.Position = UDim2.new(1, -16, 1, -166)
-reloadButton.Size = UDim2.fromOffset(100, 40)
+reloadButton.Size = UDim2.fromOffset(150, UI.TOUCH_MIN)
+reloadButton.Parent = UI.slot("tool")
 reloadButton.Visible = false
 
 RunService.RenderStepped:Connect(function()

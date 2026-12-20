@@ -1,11 +1,12 @@
 --!strict
 -- Home panel: your home, lease time left, spawn / lock toggles, guest list, and (at the Realty
--- office) the buy / rent list. A "Home" button sits on the Dispatch action bar. The server
+-- office) the buy / rent list. A "Home" row sits in the Menu. The server
 -- decides everything; this just asks and shows.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
@@ -174,40 +175,20 @@ openMenu.OnClientEvent:Connect(function(name: unknown)
 	end
 end)
 
--- Button on the shared action bar
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Home"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 24
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(function()
+-- Menu: You section
+Actions.register({
+	id = "home",
+	label = "Home",
+	section = "you",
+	order = 4,
+	run = function()
 		if panel.Visible then
-			panel.Visible = false
+			UI.closePanel(panel)
 		else
 			open()
 		end
-	end)
-	button = b
-end)
-
-task.spawn(function()
-	while true do
-		local b = button
-		if b then
-			b.Visible = player.Character ~= nil
-		end
-		task.wait(0.5)
-	end
-end)
+	end,
+	available = function()
+		return player.Character ~= nil
+	end,
+})

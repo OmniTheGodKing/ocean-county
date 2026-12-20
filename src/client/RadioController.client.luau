@@ -1,5 +1,5 @@
 --!strict
--- Radio panel (R or the Radio button) and mic state chip (N). Channels, mic, deafen and the rest are
+-- Radio panel (\ or the Menu) and mic state chip (N). Channels, mic, deafen and the rest are
 -- decided by the server (RadioService); this file only asks and shows what the server says.
 -- Voice routing itself is on the server (VoiceService). Speech bubbles are in VoiceIndicator.
 
@@ -9,8 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Radio = require(Shared:WaitForChild("Radio"))
-local StoreItems = require(Shared:WaitForChild("StoreItems"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
@@ -97,20 +97,20 @@ local function channelLabel(): string
 	return if c then c.name else "No Channel"
 end
 
--- Mic chip and feed (right side, above the speedometer area; clear of the action bar and bottom left) ---
+-- Mic chip and feed (left, above the map; see layoutStack) ---
 
 local stack = Instance.new("Frame")
 stack.Name = "MicStack"
 stack.BackgroundTransparency = 1
-stack.AnchorPoint = Vector2.new(1, 1)
+
 stack.Size = UDim2.fromOffset(300, 0)
 stack.AutomaticSize = Enum.AutomaticSize.Y
 stack.Visible = false
-stack.Parent = gui
+stack.Parent = UI.slot("radio")
 local stackLayout = Instance.new("UIListLayout")
 stackLayout.SortOrder = Enum.SortOrder.LayoutOrder
 stackLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-stackLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+stackLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 stackLayout.Padding = UDim.new(0, 4)
 stackLayout.Parent = stack
 
@@ -153,18 +153,21 @@ chipStroke.Color = UI.MUTED
 chipStroke.Transparency = 0.4
 chipStroke.Parent = chip
 
+-- The feed sits in the HUD's "radio" slot (left, above the map). On a phone the mic chip moves into the status
+-- plate beside the map as a 44px chip; on desktop it stays under the feed.
 local function layoutStack()
 	if UI.isCompact() then
-		-- Phone: top right, under the HUD card
-		stack.AnchorPoint = Vector2.new(1, 0)
-		stack.Position = UDim2.new(1, -8, 0.28, 0)
-		stack.Size = UDim2.fromOffset(230, 0)
-		stackLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+		stack.Parent = nil
+		chip.Parent = UI.slot("chips")
+		chip.Size = UDim2.fromOffset(0, UI.TOUCH_MIN)
+		chip.AutomaticSize = Enum.AutomaticSize.X
+		feed.Parent = UI.slot("radio")
 	else
-		stack.AnchorPoint = Vector2.new(1, 1)
-		stack.Position = UDim2.new(1, -16, 0.4, -8)
-		stack.Size = UDim2.fromOffset(300, 0)
-		stackLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		chip.AutomaticSize = Enum.AutomaticSize.None
+		chip.Size = UDim2.fromOffset(190, 30)
+		chip.Parent = stack
+		feed.Parent = stack
+		stack.Parent = UI.slot("radio")
 	end
 end
 layoutStack()
@@ -377,6 +380,7 @@ local function draw()
 
 	-- Chip
 	stack.Visible = state.radio and player.Character ~= nil
+	chip.Visible = stack.Visible
 	local chipText: string
 	local chipColor = UI.MUTED
 	if state.mic and state.channel then
@@ -388,6 +392,9 @@ local function draw()
 		chipText = "MIC OFF"
 	else
 		chipText = "MIC OFF (text only)"
+	end
+	if UI.isCompact() then
+		chipText = if state.mic and state.channel then "MIC ON" else "MIC OFF"
 	end
 	chip.Text = chipText
 	chipStroke.Color = chipColor
@@ -628,40 +635,46 @@ local function toggle()
 	end
 end
 
--- Button on the shared action bar (DispatchController makes it)
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Radio (R)"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 10
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(toggle)
-	button = b
-end)
+-- Menu: Role section. The panel key is \ (R is reload / rotate for a gun or placeable in hand).
+Actions.register({
+	id = "radio",
+	label = "Radio",
+	key = "\\",
+	section = "role",
+	order = 30,
+	run = toggle,
+	available = function()
+		return player.Character ~= nil and state.radio
+	end,
+	active = function()
+		return panel.Visible
+	end,
+})
+Actions.register({
+	id = "mic",
+	label = function()
+		return if state.mic then "Mic: on" else "Mic: off"
+	end,
+	key = "N",
+	section = "role",
+	order = 31,
+	run = function()
+		toggleMic()
+	end,
+	available = function()
+		return player.Character ~= nil and state.radio
+	end,
+	active = function()
+		return state.mic
+	end,
+})
 
 -- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or not player.Character then
+	if gameProcessed or not player.Character or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.R then
-		-- R reloads a gun or turns the item you're placing. The Radio button still works with one in hand
-		local held = player.Character:FindFirstChildOfClass("Tool")
-		local item = held and StoreItems.byId[(held:GetAttribute("ItemId") :: string?) or ""]
-		if held and (held:GetAttribute("WeaponTool") or (item and item.place)) then
-			return
-		end
+	if input.KeyCode == Enum.KeyCode.BackSlash then
 		toggle()
 	elseif input.KeyCode == Enum.KeyCode.N then
 		toggleMic()
@@ -687,11 +700,8 @@ end)
 
 task.spawn(function()
 	while true do
-		local b = button
-		if b then
-			b.Visible = player.Character ~= nil and state.radio
-		end
 		stack.Visible = state.radio and player.Character ~= nil
+		chip.Visible = stack.Visible
 		applyDeafen()
 		task.wait(1)
 	end

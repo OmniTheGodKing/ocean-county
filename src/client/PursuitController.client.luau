@@ -1,5 +1,5 @@
 --!strict
--- Dart-tag pursuit (blueprint 10.2). Law players get a "Tag (Y)" button on the action bar while
+-- Dart-tag pursuit (blueprint 10.2). Law players get a "Tag" row in the Menu (and on the HUD) while
 -- driving a patrol car. Tagged cars (listed by the server's TagUpdate event, sent to law only) get a
 -- billboard marker showing distance and time left. The server decides everything; this only displays.
 
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local vehicleTag = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("VehicleTag") :: RemoteEvent
@@ -46,27 +47,22 @@ local function tryTag()
 	end
 end
 
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.BAD
-	b.Text = "Tag (Y)"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 22
-	b.Visible = false
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(tryTag)
-	button = b
-end)
+-- Always usable by key (Y). Menu row for police; on the HUD while you drive a patrol car. Nothing here says
+-- whether anyone is wanted: the server decides what a tag does.
+Actions.register({
+	id = "tag",
+	label = "Tag",
+	key = "Y",
+	section = "role",
+	order = 71,
+	run = tryTag,
+	available = function()
+		return isLaw() and player.Character ~= nil
+	end,
+	context = function()
+		return if isLaw() and inPatrolCar() then 30 else nil
+	end,
+})
 
 -- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -137,11 +133,6 @@ end
 
 local function refresh()
 	local law = isLaw()
-	local button_ = button
-	if button_ then
-		button_.Visible = law and player.Character ~= nil and inPatrolCar()
-	end
-
 	local t = workspace:GetServerTimeNow()
 	local seen: { [Model]: boolean } = {}
 	if law then

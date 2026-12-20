@@ -1,7 +1,7 @@
 --!strict
 -- Officer side, handcuffs out: hold E near someone to cuff them (progress bar, the server times it),
 -- E on a cuffed person to take hold, E while holding to let go, G to seat. Click a cuffed person to uncuff.
--- Suspect side: hides the backpack and reset button while cuffed.
+-- Suspect side: hides the backpack while cuffed and stops jumping (the reset button is ResetGuard's).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -35,39 +36,17 @@ end)
 local hookedTools: { [Tool]: boolean } = InstanceMap() :: any
 local cuffsOut = false
 
--- Hint shown while holding cuffs
-local hintGui = Instance.new("ScreenGui")
-hintGui.Name = "CuffHint"
-hintGui.ResetOnSpawn = false
-hintGui.Parent = player:WaitForChild("PlayerGui")
-
-local hint = Instance.new("TextLabel")
-hint.AnchorPoint = Vector2.new(0.5, 1)
-hint.Position = UDim2.new(0.5, 0, 1, -90)
-hint.Size = UDim2.fromOffset(420, 28)
-hint.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-hint.BackgroundTransparency = 0.25
-hint.TextColor3 = Color3.fromRGB(220, 225, 235)
-hint.Font = Enum.Font.Gotham
-hint.TextSize = 14
-hint.Visible = false
-hint.Parent = hintGui
-UI.corner(hint, 6)
-UI.fitWidth(hint)
-
--- Hold progress bar
+-- Hold progress bar: lives in the HUD's tool slot, so it never sits on the radar readout or the context stack
 local barBack = Instance.new("Frame")
-barBack.AnchorPoint = Vector2.new(0.5, 1)
-barBack.Position = UDim2.new(0.5, 0, 1, -130)
 barBack.Size = UDim2.fromOffset(220, 14)
-barBack.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+barBack.BackgroundColor3 = UI.DARK
 barBack.BackgroundTransparency = 0.2
 barBack.Visible = false
-barBack.Parent = hintGui
+barBack.Parent = UI.slot("tool")
 UI.corner(barBack, 7)
 local barFill = Instance.new("Frame")
 barFill.Size = UDim2.fromScale(0, 1)
-barFill.BackgroundColor3 = UI.ACCENT
+barFill.BackgroundColor3 = UI.SAND
 barFill.BorderSizePixel = 0
 barFill.Parent = barBack
 UI.corner(barFill, 7)
@@ -222,11 +201,9 @@ local function hookTool(tool: Instance)
 	end)
 	tool.Equipped:Connect(function()
 		cuffsOut = true
-		hint.Visible = true
 	end)
 	tool.Unequipped:Connect(function()
 		cuffsOut = false
-		hint.Visible = false
 		endHold(true)
 		-- Putting the cuffs away does NOT let the suspect go: the server keeps holding them
 	end)
@@ -242,7 +219,6 @@ end
 player.CharacterAdded:Connect(function(character)
 	cuffsOut = false
 	escorting = false
-	hint.Visible = false
 	endHold(false)
 	watchContainer(character)
 	watchContainer(player:WaitForChild("Backpack"))
@@ -269,79 +245,100 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- Phones have no E / G keys: while the cuffs are out, the Menu gets Cuff (hold), Hold / Let go,
--- Uncuff and Put in car buttons. They act on the nearest player.
-local touchButtons: { TextButton } = {}
-local handleButton: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
+-- Actions: while the cuffs are out the HUD shows Cuff (hold), Take hold / Let go, Uncuff and Put in car as context
+-- buttons (and in the Menu), on every device. Each does what its key does. They act on the nearest player.
+local nearCheckAt = 0
+local nearCuffed = false
+local function cuffedNearby(): boolean
+	local now = os.clock()
+	if now - nearCheckAt > 0.2 then
+		nearCheckAt = now
+		nearCuffed = pickTarget(true, true) ~= nil
 	end
-	local function addButton(text: string, order: number, color: Color3): TextButton
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.fromOffset(100, 36)
-		b.BackgroundColor3 = color
-		b.Text = text
-		b.TextColor3 = UI.TEXT
-		b.Font = Enum.Font.GothamMedium
-		b.TextSize = 14
-		b.LayoutOrder = order
-		b.Visible = false
-		b.Parent = bar
-		UI.corner(b)
-		table.insert(touchButtons, b)
-		return b
-	end
-	-- Hold to cuff: press starts the hold, lifting your finger cancels it
-	local cuffButton = addButton("Cuff (hold)", 25, UI.ACCENT)
-	cuffButton.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			beginHold(true)
-		end
-	end)
-	cuffButton.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			endHold(true)
-		end
-	end)
-	local hold = addButton("Take hold", 26, UI.PANEL)
-	hold.Activated:Connect(function()
-		if escorting then
-			cuffAction:FireServer("release")
-		else
-			local cuffed = pickTarget(true, true)
-			if cuffed then
-				cuffAction:FireServer("escort", cuffed)
-			else
-				Toast.show("Get close to a cuffed player.")
-			end
-		end
-	end)
-	handleButton = hold
-	addButton("Uncuff", 27, UI.PANEL).Activated:Connect(function()
-		onUncuff(true)
-	end)
-	addButton("Put in car", 28, UI.PANEL).Activated:Connect(function()
-		cuffAction:FireServer("seat")
-	end)
-end)
+	return nearCuffed
+end
 
-task.spawn(function()
-	while true do
-		local show = cuffsOut and UI.isCompact()
-		for _, b in touchButtons do
-			b.Visible = show
+local function takeOrLetGo()
+	if escorting then
+		cuffAction:FireServer("release")
+	else
+		local cuffed = pickTarget(true, true)
+		if cuffed then
+			cuffAction:FireServer("escort", cuffed)
+		else
+			Toast.show("Get close to a cuffed player.")
 		end
-		local handle = handleButton
-		if handle and show then
-			handle.Text = if escorting then "Let go" else "Take hold"
-		end
-		hint.Text = if UI.isCompact() then "Menu: cuff, hold, uncuff, put in car" else "Hold E: cuff   E: take hold / let go   G: put in car   Click: uncuff"
-		task.wait(0.3)
 	end
-end)
+end
+
+local function cuffsAvailable(): boolean
+	return cuffsOut and player.Character ~= nil
+end
+
+Actions.register({
+	id = "cuff",
+	label = "Cuff (hold)",
+	key = "E",
+	section = "role",
+	order = 50,
+	-- Touch and the HUD button hold: press starts the hold, lifting your finger cancels it. The Menu's tap
+	-- starts one that runs to the end while the target stays in range.
+	run = function()
+		beginHold(true)
+	end,
+	holdBegin = function()
+		beginHold(true)
+	end,
+	holdEnd = function()
+		endHold(true)
+	end,
+	available = cuffsAvailable,
+	context = function()
+		return if cuffsOut and not escorting and not cuffedNearby() then 60 else nil
+	end,
+})
+Actions.register({
+	id = "cuff_hold",
+	label = function()
+		return if escorting then "Let go" else "Take hold"
+	end,
+	key = "E",
+	section = "role",
+	order = 51,
+	run = takeOrLetGo,
+	available = cuffsAvailable,
+	context = function()
+		return if cuffsOut and (escorting or cuffedNearby()) then 58 else nil
+	end,
+})
+Actions.register({
+	id = "uncuff",
+	label = "Uncuff",
+	key = "Click",
+	section = "role",
+	order = 52,
+	run = function()
+		onUncuff(true)
+	end,
+	available = cuffsAvailable,
+	context = function()
+		return if cuffsOut and cuffedNearby() then 50 else nil
+	end,
+})
+Actions.register({
+	id = "seat",
+	label = "Put in car",
+	key = "G",
+	section = "role",
+	order = 53,
+	run = function()
+		cuffAction:FireServer("seat")
+	end,
+	available = cuffsAvailable,
+	context = function()
+		return if cuffsOut and (escorting or cuffedNearby()) then 54 else nil
+	end,
+})
 
 -- Being cuffed
 local function setCoreSafe(method: () -> ())
@@ -358,9 +355,6 @@ local function onCuffedChanged()
 	local cuffed = player:GetAttribute("Cuffed") == true
 	setCoreSafe(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not cuffed)
-	end)
-	setCoreSafe(function()
-		StarterGui:SetCore("ResetButtonCallback", not cuffed)
 	end)
 	-- No jumping, which also means no climbing out of a car seat
 	local character = player.Character

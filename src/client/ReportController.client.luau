@@ -1,11 +1,12 @@
 --!strict
--- Player reports (blueprint 13). Everyone gets a "Report" button on the Dispatch action bar. The
+-- Player reports (blueprint 13). Everyone gets a "Report a player" row in the Menu. The
 -- panel picks a player, a category and optional text, then sends it to the server. The server's
 -- Notify toast says whether it went through.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local report = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Report") :: RemoteEvent
@@ -165,21 +166,14 @@ Players.PlayerRemoving:Connect(function()
 	end
 end)
 
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Report"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 30
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(toggle)
-end)
+-- Menu: Help section
+Actions.register({
+	id = "report",
+	label = "Report a player",
+	section = "help",
+	order = 2,
+	run = toggle,
+	available = function()
+		return player.Character ~= nil
+	end,
+})

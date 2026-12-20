@@ -11,6 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Economy"))
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
+local Money = require(script.Parent:WaitForChild("Money"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
 
@@ -113,7 +115,7 @@ end
 
 local function homeView()
 	heading.Text = "Phone"
-	UI.label(list, UI.money((player:GetAttribute("Cash") :: number?) or 0), 22, Color3.fromRGB(120, 220, 130)).Font = Enum.Font.GothamBold
+	UI.label(list, UI.money(Money.getMoney()), 22, Color3.fromRGB(120, 220, 130)).Font = Enum.Font.GothamBold
 	local mailText = if mailUnread > 0 then `Mail ({mailUnread} new)` else "Mail"
 	local owed = 0
 	for _, v in myVehicles do
@@ -387,36 +389,24 @@ local function toggle()
 	panel.Visible = true
 end
 
--- Phone button lives in the Dispatch ActionBar (desktop row / phone Menu grid)
-local button = Instance.new("TextButton")
-button.Size = UDim2.fromOffset(100, 36)
-button.BackgroundColor3 = UI.PANEL
-button.Text = "Phone (O)"
-button.TextColor3 = UI.TEXT
-button.Font = Enum.Font.GothamMedium
-button.TextSize = 14
-button.LayoutOrder = 9
-button.Visible = false
-button.Parent = gui
-UI.corner(button)
-button.Activated:Connect(toggle)
+-- Menu: You section (O does the same)
+Actions.register({
+	id = "phone",
+	label = function()
+		return if mailUnread > 0 then `Phone ({mailUnread} new)` else "Phone"
+	end,
+	key = "O",
+	section = "you",
+	order = 2,
+	run = toggle,
+	available = function()
+		return player.Character ~= nil and player:GetAttribute("InCustody") ~= true
+	end,
+})
 
 function refreshBadge()
-	button.Text = if mailUnread > 0 then `Phone ({mailUnread})` else "Phone (O)"
-	button.BackgroundColor3 = if mailUnread > 0 then UI.ACCENT else UI.PANEL
+	Actions.refresh()
 end
-
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if bar then
-		button.Parent = bar
-	end
-	while true do
-		button.Visible = player.Character ~= nil and player:GetAttribute("InCustody") ~= true
-		task.wait(0.5)
-	end
-end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then

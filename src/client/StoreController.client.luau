@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StoreItems = require(Shared:WaitForChild("StoreItems"))
+local Money = require(script.Parent:WaitForChild("Money"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local storeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Store") :: RemoteFunction
 local openMenu = ReplicatedStorage.Remotes:WaitForChild("OpenMenu") :: RemoteEvent
@@ -42,6 +43,7 @@ backdrop.BackgroundTransparency = 0.25
 backdrop.Active = true
 backdrop.Visible = false
 backdrop.Parent = gui
+UI.registerPanel(backdrop)
 
 local panel = Instance.new("Frame")
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -270,8 +272,7 @@ for _, item in StoreItems.list do
 end
 
 draw = function()
-	local cash = player:GetAttribute("Cash")
-	cashLabel.Text = if typeof(cash) == "number" then `You have {UI.money(cash)}` else ""
+	cashLabel.Text = `You have {UI.money(Money.getMoney())}`
 	for _, item in StoreItems.list do
 		local row = rows[item.id]
 		local entry = entries[item.id]

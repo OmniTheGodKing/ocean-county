@@ -55,6 +55,7 @@ panel.BackgroundColor3 = UI.PANEL
 panel.Active = true
 panel.Visible = false
 panel.Parent = gui
+UI.registerPanel(panel)
 UI.corner(panel, 12)
 local pad = Instance.new("UIPadding")
 for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -88,7 +89,7 @@ local closeButton = Instance.new("TextButton")
 closeButton.Name = "Close"
 closeButton.AnchorPoint = Vector2.new(1, 0)
 closeButton.Position = UDim2.fromScale(1, 0)
-closeButton.Size = UDim2.fromOffset(36, 28)
+closeButton.Size = UDim2.fromOffset(UI.TOUCH_MIN, 32)
 closeButton.BackgroundColor3 = UI.DARK
 closeButton.Text = "X"
 closeButton.TextColor3 = UI.MUTED
@@ -133,6 +134,21 @@ end
 local listFrame = scroller("List")
 local detail = scroller("Details")
 
+-- The one action for the selected vehicle (Take it out, Buy, Save) is pinned here, outside the scrolling details
+local footer = Instance.new("Frame")
+footer.Name = "Footer"
+footer.AnchorPoint = Vector2.new(0, 1)
+footer.BackgroundTransparency = 1
+footer.Visible = false
+footer.Parent = panel
+local footerLayout = Instance.new("UIListLayout")
+footerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+footerLayout.Padding = UDim.new(0, 6)
+footerLayout.Parent = footer
+local FOOTER_HEIGHT = UI.TOUCH_MIN + 4
+local footerHeight = 0
+local layoutPanel: () -> ()
+
 local previewHolder = Instance.new("Frame")
 previewHolder.Name = "Preview"
 previewHolder.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient below sets the colors
@@ -171,7 +187,8 @@ hint.Parent = previewHolder
 
 local HEADER = 76
 
-local function layoutPanel()
+function layoutPanel()
+	local footerSpace = if footerHeight > 0 then footerHeight + 6 else 0
 	local space = gui.AbsoluteSize
 	if space.X < 100 or space.Y < 100 then
 		local cam = workspace.CurrentCamera :: Camera?
@@ -186,14 +203,20 @@ local function layoutPanel()
 		previewHolder.Position = UDim2.new(0, 0, 0.22, HEADER + 6)
 		previewHolder.Size = UDim2.new(1, 0, 0.3, -6)
 		detail.Position = UDim2.new(0, 0, 0.52, HEADER + 6)
-		detail.Size = UDim2.new(1, 0, 0.48, -HEADER - 6)
+		detail.Size = UDim2.new(1, 0, 0.48, -HEADER - 6 - footerSpace)
+		footer.AnchorPoint = Vector2.new(0, 1)
+		footer.Position = UDim2.fromScale(0, 1)
+		footer.Size = UDim2.new(1, 0, 0, footerHeight)
 	else
 		listFrame.Position = UDim2.fromOffset(0, HEADER)
 		listFrame.Size = UDim2.new(0.38, -6, 1, -HEADER)
 		previewHolder.Position = UDim2.new(0.38, 6, 0, HEADER)
 		previewHolder.Size = UDim2.new(0.62, -6, 0.42, 0)
 		detail.Position = UDim2.new(0.38, 6, 0.42, HEADER + 6)
-		detail.Size = UDim2.new(0.62, -6, 0.58, -HEADER - 6)
+		detail.Size = UDim2.new(0.62, -6, 0.58, -HEADER - 6 - footerSpace)
+		footer.Position = UDim2.fromScale(1, 1)
+		footer.AnchorPoint = Vector2.new(1, 1)
+		footer.Size = UDim2.new(0.62, -6, 0, footerHeight)
 	end
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPanel)
@@ -585,6 +608,14 @@ end
 
 local function renderDetails(v: any)
 	UI.clear(detail)
+	UI.clear(footer)
+	local hasFooter = false
+	local function mainButton(text: string, callback: () -> (), color: Color3?): TextButton
+		local b = UI.button(footer, text, callback, color)
+		b.Size = UDim2.new(1, 0, 0, UI.TOUCH_MIN)
+		hasFooter = true
+		return b
+	end
 	local draft = drafts[v.id]
 	local config = Vehicles.byId[v.id]
 	showPreview(config, draft)
@@ -633,7 +664,7 @@ local function renderDetails(v: any)
 	local packageOwned = picked ~= nil and picked.owned
 	if tab == "Browse" then
 		if v.owned and packageOwned then
-			UI.button(detail, "Save as my setup", function()
+			mainButton("Save as my setup", function()
 				act("setup", v.id, draft.package, draft.lights)
 			end, UI.ACCENT)
 		else
@@ -641,11 +672,11 @@ local function renderDetails(v: any)
 		end
 	elseif tab == "Purchase" then
 		if not v.owned then
-			UI.button(detail, `Buy vehicle ({UI.money(v.price)})`, function()
+			mainButton(`Buy vehicle ({UI.money(v.price)})`, function()
 				act("buy", v.id)
 			end, UI.GOOD)
 		elseif picked and not picked.owned then
-			UI.button(detail, `Buy package ({UI.money(picked.price)})`, function()
+			mainButton(`Buy package ({UI.money(picked.price)})`, function()
 				act("buypackage", v.id, draft.package)
 			end, UI.GOOD)
 		else
@@ -656,7 +687,7 @@ local function renderDetails(v: any)
 		end
 	else
 		local ready = v.owned and packageOwned and v.here
-		local spawnButton = UI.button(detail, if data.usesDesk then "Take it out" else "Spawn Vehicle", function()
+		local spawnButton = mainButton(if data.usesDesk then "Take it out" else "Spawn Vehicle", function()
 			if ready then
 				act("spawn", v.id, draft.package, draft.lights)
 				if messageOk then
@@ -681,6 +712,9 @@ local function renderDetails(v: any)
 			end
 		end)
 	end
+	footerHeight = if hasFooter then FOOTER_HEIGHT else 0
+	footer.Visible = hasFooter
+	layoutPanel()
 end
 
 function render()
@@ -724,6 +758,10 @@ function render()
 		renderDetails(v)
 	else
 		UI.clear(detail)
+		UI.clear(footer)
+		footerHeight = 0
+		footer.Visible = false
+		layoutPanel()
 		UI.label(detail, if tab == "Spawn" then "You don't have a vehicle to spawn yet. Buy one on the Purchase tab." else "Nothing to show here.", 14)
 	end
 end

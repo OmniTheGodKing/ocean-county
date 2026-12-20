@@ -1,14 +1,14 @@
 --!strict
 -- The Jobs menu: every agency and civilian job on the left, the selected one on the right with its
--- callsign and the Choose button. Shows on join, and again from the Jobs button or M.
+-- callsign and the Choose button. Shows on join, and again from Menu > Jobs.
 -- The server decides everything (TeamService). Slot counts here are just for show.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local JobList = require(Shared:WaitForChild("JobList"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local chooseTeam = remotes:WaitForChild("ChooseTeam") :: RemoteFunction
@@ -38,6 +38,7 @@ backdrop.BackgroundColor3 = UI.DARK
 backdrop.BackgroundTransparency = 0.25
 backdrop.Active = true -- clicks don't reach the world behind it
 backdrop.Parent = gui
+UI.registerPanel(backdrop)
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -305,23 +306,28 @@ end
 
 -- Open and close -----------------------------------------------------------------------------
 
-local openButton = UI.button(gui, "Jobs (M)", function() end, UI.PANEL)
-openButton.Name = "OpenJobs"
-openButton.AnchorPoint = Vector2.new(0, 1)
-openButton.Position = UDim2.new(0, 16, 1, -16)
-openButton.Size = UDim2.fromOffset(160, 36)
-openButton.TextSize = 14
-UI.dockInBar(openButton, 40) -- phones: joins the Menu grid instead of sitting under the thumbstick
-
 local function setOpen(open: boolean)
 	local was = backdrop.Visible
 	backdrop.Visible = open
-	openButton.Visible = not open
 	if open and not was then
 		selectEntry(JobList.entryOf(player) or selected)
 		task.spawn(refresh, true)
 	end
 end
+
+-- The Menu's Jobs row (M now opens the Menu, and Jobs lives in it). With no team yet this opens by itself.
+Actions.register({
+	id = "jobs",
+	label = "Jobs",
+	section = "you",
+	order = 5,
+	run = function()
+		setOpen(true)
+	end,
+	available = function()
+		return player.Character ~= nil
+	end,
+})
 
 chooseButton.Activated:Connect(function()
 	if busy or not chooseButton.Active then
@@ -344,21 +350,6 @@ end)
 
 closeButton.Activated:Connect(function()
 	setOpen(false)
-end)
-openButton.Activated:Connect(function()
-	setOpen(true)
-end)
-
--- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or input.KeyCode ~= Enum.KeyCode.M then
-		return
-	end
-	if not backdrop.Visible then
-		setOpen(true)
-	elseif player.Character then
-		setOpen(false)
-	end
 end)
 
 -- Spawning in always closes it, including when the server picks your team (admin :team, respawns)

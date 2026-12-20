@@ -1,5 +1,5 @@
 --!strict
--- Officer side: Arrest button (B) for the person you hold or the nearest cuffed one, then a charge menu.
+-- Officer side: Arrest (B, also on the HUD) for the person you hold or the nearest cuffed one, then a charge menu.
 -- Inmate side: countdown timer while jailed.
 
 local Players = game:GetService("Players")
@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Charges = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Charges"))
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -39,11 +40,11 @@ local heldSuspect: Player? = nil
 	heldSuspect = if state == true and typeof(who) == "Instance" and who:IsA("Player") then who else nil
 end)
 
-local DARK = Color3.fromRGB(18, 22, 30)
-local PANEL = Color3.fromRGB(30, 36, 48)
+local DARK = UI.DARK
+local PANEL = UI.PANEL
 local TEXT = Color3.fromRGB(235, 238, 245)
-local MUTED = Color3.fromRGB(150, 158, 175)
-local ACCENT = Color3.fromRGB(60, 120, 255)
+local MUTED = UI.MUTED
+local ACCENT = UI.ACCENT
 
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -64,8 +65,6 @@ gui.Parent = player:WaitForChild("PlayerGui")
 -- Inmate timer ------------------------------------------------------------
 
 local timer = Instance.new("TextLabel")
-timer.AnchorPoint = Vector2.new(0.5, 0)
-timer.Position = UDim2.new(0.5, 0, 0, 56)
 timer.Size = UDim2.fromOffset(0, 40)
 timer.AutomaticSize = Enum.AutomaticSize.X
 timer.BackgroundColor3 = Color3.fromRGB(60, 20, 20)
@@ -74,7 +73,8 @@ timer.TextColor3 = TEXT
 timer.Font = Enum.Font.GothamBold
 timer.TextSize = 18
 timer.Visible = false
-timer.Parent = gui
+timer.LayoutOrder = -2
+timer.Parent = UI.slot("top")
 corner(timer, 8)
 local timerPad = Instance.new("UIPadding")
 timerPad.PaddingLeft = UDim.new(0, 18)
@@ -82,20 +82,6 @@ timerPad.PaddingRight = UDim.new(0, 18)
 timerPad.Parent = timer
 UI.fitWidth(timer)
 
--- Book button -------------------------------------------------------------
-
-local bookButton = Instance.new("TextButton")
-bookButton.AnchorPoint = Vector2.new(0.5, 1)
-bookButton.Position = UDim2.new(0.5, 0, 1, -130)
-bookButton.Size = UDim2.fromOffset(240, 44)
-bookButton.BackgroundColor3 = ACCENT
-bookButton.TextColor3 = TEXT
-bookButton.Font = Enum.Font.GothamBold
-bookButton.TextSize = 16
-bookButton.Visible = false
-bookButton.Parent = gui
-corner(bookButton, 8)
-UI.dockInBar(bookButton, 29) -- phones: joins the Menu grid (no B key)
 
 -- Charge menu -------------------------------------------------------------
 
@@ -107,6 +93,7 @@ menu.AutomaticSize = Enum.AutomaticSize.Y
 menu.BackgroundColor3 = PANEL
 menu.Visible = false
 menu.Parent = gui
+UI.registerPanel(menu)
 corner(menu, 12)
 
 local menuPad = Instance.new("UIPadding")
@@ -276,14 +263,12 @@ local function openMenu()
 	refreshTotal()
 	menuTitle.Text = `Arrest {suspect.DisplayName}`
 	menu.Visible = true
-	bookButton.Visible = false
 end
 
 local function closeMenu()
 	menu.Visible = false
 end
 
-bookButton.Activated:Connect(openMenu)
 cancelButton.Activated:Connect(closeMenu)
 confirmButton.Activated:Connect(function()
 	if not suspect then
@@ -307,23 +292,43 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.B and bookButton.Visible then
+	if input.KeyCode == Enum.KeyCode.B and isLaw() and suspect ~= nil and not menu.Visible and not UserInputService:GetFocusedTextBox() then
 		openMenu()
 	end
 end)
 
--- Refresh the book button and the inmate timer a few times a second
+-- Arrest: on the HUD (and in the Menu) while you hold or stand near a cuffed person. B does the same.
+Actions.register({
+	id = "arrest",
+	label = function()
+		local who = suspect
+		return if who then `Arrest {who.DisplayName}` else "Arrest"
+	end,
+	key = "B",
+	section = "role",
+	order = 54,
+	run = function()
+		if suspect and not menu.Visible then
+			openMenu()
+		end
+	end,
+	available = function()
+		return isLaw() and suspect ~= nil and not menu.Visible
+	end,
+	context = function()
+		return if isLaw() and suspect ~= nil and not menu.Visible then 80 else nil
+	end,
+})
+
+-- Refresh who can be arrested and the inmate timer a few times a second
 task.spawn(function()
 	while true do
 		-- Book button
+		-- Who the Arrest action is for (the Arrest row / button appears while there is someone)
 		if isLaw() and not menu.Visible then
 			suspect = arrestTarget()
-			if suspect then
-				bookButton.Text = `Arrest {suspect.DisplayName} (B)`
-			end
-			bookButton.Visible = suspect ~= nil
 		elseif not menu.Visible then
-			bookButton.Visible = false
+			suspect = nil
 		end
 		-- Close the menu if the suspect walked off or got uncuffed
 		if menu.Visible and (not suspect or not suspect.Parent or not suspect:GetAttribute("Cuffed")) then

@@ -27,10 +27,8 @@ local hooked: { [Tool]: boolean } = InstanceMap() :: any
 
 local gui = UI.screen("EquipmentHUD", 12)
 
--- Radar readout, bottom center
+-- Radar readout (the HUD's tool slot)
 local readout = Instance.new("TextLabel")
-readout.AnchorPoint = Vector2.new(0.5, 1)
-readout.Position = UDim2.new(0.5, 0, 1, -150)
 readout.Size = UDim2.fromOffset(150, 60)
 readout.BackgroundColor3 = Color3.fromRGB(8, 14, 10)
 readout.BackgroundTransparency = 0.1
@@ -39,7 +37,7 @@ readout.Font = Enum.Font.Code
 readout.TextSize = 40
 readout.Text = "---"
 readout.Visible = false
-readout.Parent = gui
+readout.Parent = UI.slot("tool")
 UI.corner(readout, 8)
 local unit = Instance.new("TextLabel")
 unit.BackgroundTransparency = 1
@@ -55,9 +53,8 @@ unit.Parent = readout
 local turnButton = UI.button(gui, "Turn", function()
 	yaw += TURN_STEP * 6
 end, UI.PANEL)
-turnButton.AnchorPoint = Vector2.new(1, 1)
-turnButton.Position = UDim2.new(1, -16, 1, -166)
-turnButton.Size = UDim2.fromOffset(100, 40)
+turnButton.Size = UDim2.fromOffset(150, UI.TOUCH_MIN)
+turnButton.Parent = UI.slot("tool")
 turnButton.Visible = false
 
 local function heldTool(): Tool?

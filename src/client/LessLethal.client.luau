@@ -1,5 +1,5 @@
 --!strict
--- Taser and baton clicks, the taser ammo readout, and surrender (apostrophe key or button).
+-- Taser and baton clicks, the taser ammo readout, and surrender (apostrophe key, or the Menu).
 -- The hands-up pose is drawn here for everyone who has the Surrendered attribute, so it needs no
 -- uploaded animation. Works on Motor6D rigs and AnimationConstraint rigs (both have .Transform).
 
@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -71,18 +72,15 @@ end
 
 local hooked: { [Tool]: boolean } = InstanceMap() :: any
 
-local ammoGui = UI.screen("LessLethal")
 local ammoLabel = Instance.new("TextLabel")
-ammoLabel.AnchorPoint = Vector2.new(0.5, 1)
-ammoLabel.Position = UDim2.new(0.5, 0, 1, -130)
-ammoLabel.Size = UDim2.fromOffset(160, 26)
+ammoLabel.Size = UDim2.fromOffset(176, 30)
 ammoLabel.BackgroundColor3 = UI.DARK
 ammoLabel.BackgroundTransparency = 0.25
 ammoLabel.TextColor3 = UI.TEXT
 ammoLabel.Font = Enum.Font.GothamMedium
 ammoLabel.TextSize = 14
 ammoLabel.Visible = false
-ammoLabel.Parent = ammoGui
+ammoLabel.Parent = UI.slot("tool") -- the HUD's tool slot: never over the dash or the context stack
 UI.corner(ammoLabel, 6)
 
 local taserShots = 2
@@ -168,28 +166,26 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
-local button = Instance.new("TextButton")
-button.AnchorPoint = Vector2.new(1, 1)
-button.Position = UDim2.new(1, -12, 1, -150)
-button.Size = UDim2.fromOffset(100, 36)
-button.BackgroundColor3 = UI.PANEL
-button.Text = "Surrender"
-button.TextColor3 = UI.TEXT
-button.Font = Enum.Font.GothamMedium
-button.TextSize = 14
-button.Visible = false
-button.Parent = ammoGui
-UI.corner(button)
-button.Activated:Connect(toggleSurrender)
-UI.dockInBar(button, 30) -- phones: joins the Menu grid
-local function updateButton()
-	button.Text = if player:GetAttribute("Surrendered") == true then "Hands down" else "Surrender"
-	-- On desktop the key is enough; keep the on-screen button for touch (it sits in the Menu there)
-	button.Visible = UI.isCompact() or player:GetAttribute("Surrendered") == true
-end
-player:GetAttributeChangedSignal("Surrendered"):Connect(updateButton)
-UI.onCompactChanged(updateButton)
-updateButton()
+-- Surrender: on the HUD only while surrendered ("Hands down"); otherwise a row in the Menu. The key always works.
+Actions.register({
+	id = "surrender",
+	label = function()
+		return if player:GetAttribute("Surrendered") == true then "Hands down" else "Surrender"
+	end,
+	key = "'",
+	section = "you",
+	order = 6,
+	run = toggleSurrender,
+	available = function()
+		return player.Character ~= nil
+	end,
+	context = function()
+		return if player:GetAttribute("Surrendered") == true then 90 else nil
+	end,
+	active = function()
+		return player:GetAttribute("Surrendered") == true
+	end,
+})
 
 -- Hands-up pose. The animator rewrites Transform each frame, so we add our offset after it.
 local armCache: { [Model]: { { joint: any, offset: CFrame } } } = InstanceMap() :: any

@@ -1,6 +1,6 @@
 --!strict
 -- Help panel: keys for your current team and job, plus what your rights are as a civilian.
--- Open with F1, "?" (Shift + /), the Help button on the action bar, or fire the "Open" BindableEvent
+-- Open with F1, "?" (Shift + /), the Menu, or fire the "Open" BindableEvent
 -- under the "Help" ScreenGui (optionally with a tab name: "basics", "police", "fire", "jobs", "rights").
 -- Keys come from Shared.Controls, so keep that file in sync with the controllers.
 
@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Controls = require(Shared:WaitForChild("Controls"))
 local Jobs = require(Shared:WaitForChild("Jobs"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local player = Players.LocalPlayer
@@ -212,28 +213,17 @@ player:GetPropertyChangedSignal("Team"):Connect(refreshIfOpen)
 player:GetAttributeChangedSignal("Job"):Connect(refreshIfOpen)
 UI.onCompactChanged(refreshIfOpen)
 
--- Button on the shared action bar
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Help (F1)"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 30
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(toggle)
-	while true do
-		b.Visible = player.Character ~= nil
-		task.wait(0.5)
-	end
-end)
+-- Menu: Help section
+Actions.register({
+	id = "help",
+	label = "Help",
+	key = "F1",
+	section = "help",
+	order = 1,
+	run = toggle,
+	available = function()
+		return player.Character ~= nil
+	end,
+})
 
 heading.Text = "Help"

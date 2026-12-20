@@ -1,5 +1,5 @@
 --!strict
--- Request ID. Law players press I (or the "Request ID (I)" button) to ask the nearest person within 10 studs.
+-- Request ID. Law players press I (or the Menu) to ask the nearest person within 10 studs.
 -- The server decides whether the request is required or optional; this client only shows what it is told.
 -- Civilians get a prompt: Provide / Refuse (required) or Provide / Decline (optional).
 
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
@@ -58,27 +59,27 @@ local function requestId()
 	idRequest:FireServer("request", target)
 end
 
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(120, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Request ID (I)"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 22
-	b.Visible = false
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(requestId)
-	button = b
-end)
+local function onFoot(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.SeatPart == nil
+end
+
+-- Menu row for police; on the HUD when someone is within range on foot (the server still decides what an
+-- ask means, and nothing here says who is wanted)
+Actions.register({
+	id = "request_id",
+	label = "Request ID",
+	key = "I",
+	section = "role",
+	order = 60,
+	run = requestId,
+	available = function()
+		return player.Character ~= nil and isLawPlayer(player)
+	end,
+	context = function()
+		return if onFoot() and nearestCivilian() ~= nil then 40 else nil
+	end,
+})
 
 -- Keybinds are listed in Shared/Controls.luau. Change a key here, change it there.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -90,22 +91,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
-task.spawn(function()
-	while true do
-		local b = button
-		if b then
-			b.Visible = player.Character ~= nil and isLawPlayer(player)
-		end
-		task.wait(0.5)
-	end
-end)
-
 -- Civilian side ---------------------------------------------------------------------
 
 local gui = UI.screen("IDRequest", 30)
-local panel, list, heading = UI.panel(gui, "ID request", 340)
-panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -120)
+local panel, list, heading = UI.panel(gui, "ID request", 340, { prompt = true })
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.Position = UDim2.new(0.5, 0, 0, 120) -- under the objective card and toasts, clear of the dash
 local currentId: number? = nil
 
 local function respond(provide: boolean)

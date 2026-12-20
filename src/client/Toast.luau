@@ -1,77 +1,68 @@
 --!strict
--- Short messages at the top of the screen. Toast.show("Get closer.")
+-- Short messages under the objective card. Toast.show("Get closer.")
+-- Up to 3 show at once (newest at the bottom); a fourth pushes the oldest out. They live in the HUD's "top" slot.
 
-local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+
+local UI = require(script.Parent:WaitForChild("UI"))
 
 local Toast = {}
 
-local label: TextLabel? = nil
-local showId = 0
-local limit: UISizeConstraint? = nil
+local MAX_TOASTS = 3
 
-local function getLabel(): TextLabel
-	if label and label.Parent then
-		return label
+type Entry = { label: TextLabel, id: number }
+local entries: { Entry } = {}
+local nextId = 0
+
+local function dismiss(entry: Entry)
+	local at = table.find(entries, entry)
+	if not at then
+		return
 	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Toast"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 50
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	table.remove(entries, at)
+	local label = entry.label
+	TweenService:Create(label, TweenInfo.new(UI.FADE * 2.5), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+	task.delay(UI.FADE * 2.5, function()
+		label:Destroy()
+	end)
+end
 
-	local l = Instance.new("TextLabel")
-	l.AnchorPoint = Vector2.new(0.5, 0)
-	l.Position = UDim2.new(0.5, 0, 0, 12)
-	l.Size = UDim2.fromOffset(0, 36)
-	l.AutomaticSize = Enum.AutomaticSize.XY
-	l.TextWrapped = true
-	l.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	l.TextColor3 = Color3.fromRGB(235, 238, 245)
-	l.Font = Enum.Font.GothamMedium
-	l.TextSize = 16
-	l.Visible = false
-	l.Parent = gui
+function Toast.show(text: string, duration: number?)
+	nextId += 1
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = nextId
+	label.Size = UDim2.fromOffset(0, 36)
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.TextWrapped = true
+	label.BackgroundColor3 = UI.DARK
+	label.BackgroundTransparency = 1
+	label.TextColor3 = UI.TEXT
+	label.TextTransparency = 1
+	label.Font = UI.FONT
+	label.TextSize = UI.SIZE.action
+	label.Text = text
+	label.Parent = UI.slot("top")
 
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 16)
 	pad.PaddingRight = UDim.new(0, 16)
 	pad.PaddingTop = UDim.new(0, 6)
 	pad.PaddingBottom = UDim.new(0, 6)
-	pad.Parent = l
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
-	c.Parent = l
+	pad.Parent = label
+	UI.corner(label, UI.RADIUS.control)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(0, 36)
+	limit.MaxSize = Vector2.new(math.max(UI.viewportSize().X - 24, 200), math.huge)
+	limit.Parent = label
+	TweenService:Create(label, TweenInfo.new(UI.FADE), { BackgroundTransparency = 0.1, TextTransparency = 0 }):Play()
 
-	local constraint = Instance.new("UISizeConstraint")
-	limit = constraint
-	constraint.MinSize = Vector2.new(0, 36)
-	constraint.Parent = l
-	label = l
-	return l
-end
-
-function Toast.show(text: string, duration: number?)
-	local l = getLabel()
-	showId += 1
-	local myId = showId
-	l.Text = text
-	if limit then
-		limit.MaxSize = Vector2.new(math.max(workspace.CurrentCamera.ViewportSize.X - 24, 200), math.huge)
+	local entry: Entry = { label = label, id = nextId }
+	table.insert(entries, entry)
+	while #entries > MAX_TOASTS do
+		dismiss(entries[1])
 	end
-	l.BackgroundTransparency = 0.1
-	l.TextTransparency = 0
-	l.Visible = true
 	task.delay(duration or 2.5, function()
-		if showId ~= myId then
-			return
-		end
-		local fade = TweenInfo.new(0.3)
-		TweenService:Create(l, fade, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-		task.wait(0.3)
-		if showId == myId then
-			l.Visible = false
-		end
+		dismiss(entry)
 	end)
 end
 

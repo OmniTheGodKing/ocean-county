@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Charges = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Charges"))
 local TeamConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -103,31 +104,28 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- "Ticket" button in the Menu for phones (no T key). It uses the nearest player.
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.PANEL
-	b.Text = "Ticket"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 28
-	b.Visible = false
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(function()
-		if isLaw() then
+-- Menu row for police (T does the same). It shows on the HUD when another player is within range on foot.
+Actions.register({
+	id = "ticket",
+	label = "Ticket",
+	key = "T",
+	section = "role",
+	order = 61,
+	run = function()
+		if ticket.Visible then
+			UI.closePanel(ticket)
+		else
 			openTicket(true)
 		end
-	end)
-	while true do
-		b.Visible = UI.isCompact() and player.Character ~= nil and isLaw()
-		task.wait(0.5)
-	end
-end)
+	end,
+	available = function()
+		return player.Character ~= nil and isLaw()
+	end,
+	context = function()
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.SeatPart == nil and nearest(14) ~= nil then
+			return 38
+		end
+		return nil
+	end,
+})

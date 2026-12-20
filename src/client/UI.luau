@@ -1,26 +1,45 @@
 --!strict
--- Small helpers so every menu looks the same.
+-- Small helpers so every menu looks the same: theme, panels (one main panel at a time), key chips,
+-- input mode, and the shared HUD slots that keep the corner widgets from overlapping.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local InstanceMap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InstanceMap"))
 
 local UI = {}
 
-UI.DARK = Color3.fromRGB(18, 22, 30)
-UI.PANEL = Color3.fromRGB(30, 36, 48)
-UI.NEUTRAL = Color3.fromRGB(52, 61, 78)
-UI.TEXT = Color3.fromRGB(235, 238, 245)
-UI.MUTED = Color3.fromRGB(150, 158, 175)
-UI.ACCENT = Color3.fromRGB(60, 120, 255)
-UI.GOOD = Color3.fromRGB(40, 150, 80)
-UI.BAD = Color3.fromRGB(180, 50, 50)
+-- Theme (docs/UI_SPEC.md "Look"): deep navy-slate surfaces, a thin county blue edge on the active thing, one warm
+-- sand accent for money and objectives, red only for danger, wanted and Panic. The older names stay and point at
+-- the new palette, so panels nobody has touched yet follow along.
+UI.DARK = Color3.fromRGB(14, 19, 28) -- deepest surface
+UI.PANEL = Color3.fromRGB(24, 32, 46) -- panels and cards
+UI.NEUTRAL = Color3.fromRGB(42, 54, 74) -- raised controls
+UI.TEXT = Color3.fromRGB(234, 238, 245)
+UI.MUTED = Color3.fromRGB(150, 162, 182)
+UI.EDGE = Color3.fromRGB(0, 98, 155) -- county blue, the thin line on the active thing
+UI.ACCENT = UI.EDGE -- primary buttons (UI.TEXT on it is about 5.6:1)
+UI.SAND = Color3.fromRGB(228, 190, 120) -- money and objectives
+UI.GOOD = Color3.fromRGB(38, 140, 88)
+UI.BAD = Color3.fromRGB(190, 52, 52) -- danger, wanted, Panic only
 
--- Quiet palette (opt-in: nothing above changed, so existing screens keep their colors).
--- Most buttons sit on QUIET, a lit/active one on QUIET_ON, red stays for Panic and 911 (UI.BAD),
--- and ACCENT_QUIET marks the one most useful next action. UI.TEXT on each is at least 4.5:1.
-UI.QUIET = Color3.fromRGB(40, 47, 62)
-UI.QUIET_ON = Color3.fromRGB(72, 84, 108)
-UI.ACCENT_QUIET = Color3.fromRGB(36, 92, 210)
+UI.QUIET = Color3.fromRGB(34, 44, 62)
+UI.QUIET_ON = Color3.fromRGB(58, 76, 104)
+UI.ACCENT_QUIET = UI.EDGE
+
+-- Type sizes, spacing, corners, motion
+UI.SIZE = { caption = 12, body = 14, action = 16, title = 20, speed = 28 }
+UI.SPACE = { xs = 4, sm = 8, md = 12, lg = 16 }
+UI.RADIUS = { control = 6, panel = 10 }
+UI.FADE = 0.12
+UI.FONT = Enum.Font.GothamMedium -- the face the game already renders
+UI.FONT_BOLD = Enum.Font.GothamBold
+UI.TOUCH_MIN = 44 -- smallest tap target
+
+-- Sizes the HUD layout is built around
+UI.MAP_DESKTOP = 168
+UI.MAP_PHONE = 96
 
 local order = 0
 local function nextOrder(): number
@@ -71,6 +90,69 @@ function UI.effectsTier(): number
 	return 2
 end
 
+-- Input mode ---------------------------------------------------------------------------
+-- UserInputService.PreferredInput decides key chips (keyboard), button glyphs (gamepad) or touch buttons, live.
+
+export type InputMode = "keyboard" | "gamepad" | "touch"
+
+local function readInputMode(): InputMode
+	local ok, preferred = pcall(function()
+		return (UserInputService :: any).PreferredInput
+	end)
+	if ok and preferred ~= nil then
+		local name = (preferred :: any).Name
+		if name == "Touch" then
+			return "touch"
+		elseif name == "Gamepad" then
+			return "gamepad"
+		end
+		return "keyboard"
+	end
+	-- Older clients without PreferredInput
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return "touch"
+	end
+	return "keyboard"
+end
+
+local inputMode: InputMode = readInputMode()
+local inputListeners: { (InputMode) -> () } = {}
+
+local function recheckInputMode()
+	local now: InputMode = readInputMode()
+	if now ~= inputMode then
+		inputMode = now
+		for _, callback in table.clone(inputListeners) do
+			task.spawn(callback, now)
+		end
+	end
+end
+do
+	local ok, signal = pcall(function()
+		return UserInputService:GetPropertyChangedSignal("PreferredInput")
+	end)
+	if ok then
+		signal:Connect(recheckInputMode)
+	else
+		UserInputService.LastInputTypeChanged:Connect(recheckInputMode)
+	end
+end
+
+function UI.inputMode(): InputMode
+	return inputMode
+end
+
+-- Calls back (with the new mode) whenever it changes. Returns a function that stops the callbacks.
+function UI.onInputModeChanged(callback: (InputMode) -> ()): () -> ()
+	table.insert(inputListeners, callback)
+	return function()
+		local at = table.find(inputListeners, callback)
+		if at then
+			table.remove(inputListeners, at)
+		end
+	end
+end
+
 -- Phone / small-window detection ------------------------------------------------------
 
 local COMPACT_WIDTH = 900 -- narrower than this counts as a phone-sized window
@@ -106,11 +188,15 @@ local function recheck()
 end
 
 local hookedCamera: Camera? = nil
+local cameraConnection: RBXScriptConnection? = nil
 local function hookCamera()
 	local camera = workspace.CurrentCamera :: Camera?
 	if camera and camera ~= hookedCamera then
 		hookedCamera = camera
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(recheck)
+		if cameraConnection then
+			cameraConnection:Disconnect()
+		end
+		cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(recheck)
 	end
 	recheck()
 end
@@ -134,17 +220,29 @@ function UI.onViewportChanged(callback: () -> ())
 	table.insert(viewportListeners, callback)
 end
 
+function UI.viewportSize(): Vector2
+	return viewportSize()
+end
+
+function UI.mapSize(): number
+	return if compact then UI.MAP_PHONE else UI.MAP_DESKTOP
+end
+
 function UI.corner(parent: Instance, radius: number?)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius or 8)
 	c.Parent = parent
 end
 
+-- A ScreenGui in PlayerGui. It sits inside the safe area (notches, the Roblox top bar) via CoreUISafeInsets.
 function UI.screen(name: string, displayOrder: number?): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = displayOrder or 10
+	pcall(function()
+		gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return gui
 end
@@ -161,36 +259,112 @@ function UI.fitWidth(obj: GuiObject, margin: number?)
 	UI.onViewportChanged(update)
 end
 
--- Moves a button that lives in its own ScreenGui into the Dispatch ActionBar while compact
--- (so it joins the Menu grid instead of sitting under the thumbstick), and back on desktop.
-function UI.dockInBar(button: TextButton, barOrder: number)
-	local homeParent = button.Parent
-	local homeOrder = button.LayoutOrder
-	task.spawn(function()
-		local dispatchGui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-		local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-		if not bar or not homeParent then
+-- Key chip: a small rounded square with the key on it. Only shown to keyboard players (it follows the input
+-- mode live), so touch and gamepad screens don't carry key letters nobody can press.
+function UI.keyChip(parent: Instance, key: string, textSize: number?): TextLabel
+	local chip = Instance.new("TextLabel")
+	chip.Name = "KeyChip"
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.Size = UDim2.fromOffset(0, 22)
+	chip.BackgroundColor3 = UI.NEUTRAL
+	chip.TextColor3 = UI.TEXT
+	chip.Font = UI.FONT_BOLD
+	chip.TextSize = textSize or UI.SIZE.caption + 2
+	chip.Text = key
+	chip.Visible = inputMode == "keyboard"
+	chip.Parent = parent
+	UI.corner(chip, 4)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = UI.MUTED
+	stroke.Transparency = 0.5
+	stroke.Thickness = 1
+	stroke.Parent = chip
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingRight = UDim.new(0, 6)
+	pad.Parent = chip
+	local stop = UI.onInputModeChanged(function(mode)
+		chip.Visible = mode == "keyboard"
+	end)
+	chip.Destroying:Once(stop)
+	return chip
+end
+
+-- Main panels: one at a time ------------------------------------------------------------
+-- A "main" panel is a big window (menu, MDT, phone, store). Showing one hides the others. Prompts that need an
+-- answer (ID request, traffic stop) are made with { prompt = true }: they never join, so they are never closed by
+-- opening something else and never close anything themselves. Code that just sets frame.Visible = true on a
+-- registered panel gets the same behavior, so untouched controllers follow the rule.
+
+local mainPanels: { [GuiObject]: boolean } = InstanceMap() :: any
+local panelListeners: { (GuiObject) -> () } = {}
+
+-- Makes a frame one of the main panels (UI.panel does this for you; call it for hand-built frames)
+function UI.registerPanel(frame: GuiObject)
+	if mainPanels[frame] then
+		return
+	end
+	mainPanels[frame] = true
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not frame.Visible then
 			return
 		end
-		local function apply(isCompact: boolean)
-			if isCompact then
-				button.LayoutOrder = barOrder
-				button.Parent = bar
-			else
-				button.LayoutOrder = homeOrder
-				button.Parent = homeParent
+		for other in mainPanels :: any do
+			if other ~= frame and (other :: GuiObject).Visible then
+				(other :: GuiObject).Visible = false
 			end
 		end
-		apply(compact)
-		UI.onCompactChanged(apply)
+		for _, callback in panelListeners do
+			task.spawn(callback, frame)
+		end
 	end)
 end
 
+function UI.openPanel(frame: GuiObject)
+	UI.registerPanel(frame)
+	frame.Visible = true
+end
+
+function UI.closePanel(frame: GuiObject)
+	frame.Visible = false
+end
+
+-- True while any main panel is showing
+function UI.isPanelOpen(): boolean
+	for panel in mainPanels :: any do
+		if (panel :: GuiObject).Visible then
+			return true
+		end
+	end
+	return false
+end
+
+-- Calls back with the panel that just opened
+function UI.onPanelOpened(callback: (GuiObject) -> ())
+	table.insert(panelListeners, callback)
+end
+
+-- B on a gamepad closes the open panel (Escape belongs to Roblox)
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.ButtonB and not UserInputService:GetFocusedTextBox() then
+		for panel in mainPanels :: any do
+			(panel :: GuiObject).Visible = false
+		end
+	end
+end)
+
+export type PanelOptions = {
+	prompt: boolean?, -- needs an answer: never closed by, and never closes, other panels
+	footer: boolean?, -- adds a pinned footer under the scrolling list (the 4th return value)
+}
+
 -- A centered panel with a title and a close button. Content goes in the returned list frame,
 -- which scrolls. The panel is as tall as its content up to the screen height, and never wider
--- than the screen, so it fits a phone.
-function UI.panel(parent: Instance, title: string, width: number?): (Frame, ScrollingFrame, TextLabel)
+-- than the screen, so it fits a phone. With opts.footer the main action goes in the returned footer
+-- frame (list layout, always visible, outside the scrolling part).
+function UI.panel(parent: Instance, title: string, width: number?, opts: PanelOptions?): (Frame, ScrollingFrame, TextLabel, Frame)
 	local maxWidth = width or 380
+	local wantsFooter = opts ~= nil and opts.footer == true
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
@@ -198,7 +372,12 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 	frame.BackgroundColor3 = UI.PANEL
 	frame.Visible = false
 	frame.Parent = parent
-	UI.corner(frame, 12)
+	UI.corner(frame, UI.RADIUS.panel)
+	local edge = Instance.new("UIStroke")
+	edge.Color = UI.EDGE
+	edge.Thickness = 1
+	edge.Transparency = 0.35
+	edge.Parent = frame
 
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -207,12 +386,12 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 	pad.Parent = frame
 
 	local heading = Instance.new("TextLabel")
-	heading.Size = UDim2.new(1, -44, 0, 32)
+	heading.Size = UDim2.new(1, -52, 0, 40)
 	heading.BackgroundTransparency = 1
 	heading.Text = title
 	heading.TextColor3 = UI.TEXT
-	heading.Font = Enum.Font.GothamBold
-	heading.TextSize = 20
+	heading.Font = UI.FONT_BOLD
+	heading.TextSize = UI.SIZE.title
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	heading.TextTruncate = Enum.TextTruncate.AtEnd
 	heading.Parent = frame
@@ -221,22 +400,22 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 	close.Name = "Close"
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, 0, 0, 0)
-	close.Size = UDim2.fromOffset(36, 32)
+	close.Size = UDim2.fromOffset(UI.TOUCH_MIN, 40)
 	close.BackgroundColor3 = UI.DARK
 	close.Text = "X"
 	close.TextColor3 = UI.MUTED
-	close.Font = Enum.Font.GothamBold
-	close.TextSize = 14
+	close.Font = UI.FONT_BOLD
+	close.TextSize = UI.SIZE.body
 	close.Parent = frame
-	UI.corner(close, 6)
+	UI.corner(close, UI.RADIUS.control)
 	close.Activated:Connect(function()
-		frame.Visible = false
+		UI.closePanel(frame)
 	end)
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
-	list.Position = UDim2.fromOffset(0, 40)
-	list.Size = UDim2.new(1, 0, 1, -40)
+	list.Position = UDim2.fromOffset(0, 48)
+	list.Size = UDim2.new(1, 0, 1, -48)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.CanvasSize = UDim2.new()
@@ -250,6 +429,20 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
+	local footer = Instance.new("Frame")
+	footer.Name = "Footer"
+	footer.AnchorPoint = Vector2.new(0, 1)
+	footer.Position = UDim2.fromScale(0, 1)
+	footer.Size = UDim2.new(1, 0, 0, 0)
+	footer.AutomaticSize = Enum.AutomaticSize.Y
+	footer.BackgroundTransparency = 1
+	footer.Visible = wantsFooter
+	footer.Parent = frame
+	local footerLayout = Instance.new("UIListLayout")
+	footerLayout.Padding = UDim.new(0, 6)
+	footerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	footerLayout.Parent = footer
+
 	-- Size the panel to its content, capped to the space the screen has
 	local function fit()
 		local host = frame.Parent
@@ -260,12 +453,15 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 		if space.X < 100 or space.Y < 100 then
 			space = viewportSize()
 		end
+		local footerHeight = if wantsFooter and footerLayout.AbsoluteContentSize.Y > 0 then footerLayout.AbsoluteContentSize.Y + 8 else 0
+		list.Size = UDim2.new(1, 0, 1, -(48 + footerHeight))
 		local w = math.max(math.min(maxWidth, space.X - 16), 200)
-		local wanted = layout.AbsoluteContentSize.Y + 40 + 32 -- header row + padding
+		local wanted = layout.AbsoluteContentSize.Y + 48 + 32 + footerHeight -- header row + padding + footer
 		local h = math.min(wanted, space.Y - 16)
 		frame.Size = UDim2.fromOffset(w, math.max(h, 90))
 	end
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	frame:GetPropertyChangedSignal("Visible"):Connect(fit)
 	UI.onViewportChanged(fit)
 	if parent:IsA("GuiBase2d") then
@@ -273,7 +469,11 @@ function UI.panel(parent: Instance, title: string, width: number?): (Frame, Scro
 	end
 	fit()
 
-	return frame, list, heading
+	if not (opts ~= nil and opts.prompt == true) then
+		UI.registerPanel(frame)
+	end
+
+	return frame, list, heading, footer
 end
 
 function UI.clear(list: Instance)
@@ -304,7 +504,7 @@ end
 function UI.button(parent: Instance, text: string, callback: () -> (), color: Color3?): TextButton
 	local b = Instance.new("TextButton")
 	b.LayoutOrder = nextOrder()
-	b.Size = UDim2.new(1, 0, 0, if compact then 40 else 34)
+	b.Size = UDim2.new(1, 0, 0, if compact then UI.TOUCH_MIN else 34)
 	-- A panel-colored button would vanish on its panel, so that means "neutral": a shade lighter
 	b.BackgroundColor3 = if color == UI.PANEL then UI.NEUTRAL else color or UI.DARK
 	b.Text = text
@@ -313,7 +513,7 @@ function UI.button(parent: Instance, text: string, callback: () -> (), color: Co
 	b.TextSize = 15
 	b.TextWrapped = true
 	b.Parent = parent
-	UI.corner(b, 6)
+	UI.corner(b, UI.RADIUS.control)
 	b.Activated:Connect(callback)
 	return b
 end
@@ -321,7 +521,7 @@ end
 function UI.textbox(parent: Instance, placeholder: string): TextBox
 	local box = Instance.new("TextBox")
 	box.LayoutOrder = nextOrder()
-	box.Size = UDim2.new(1, 0, 0, if compact then 40 else 34)
+	box.Size = UDim2.new(1, 0, 0, if compact then UI.TOUCH_MIN else 34)
 	box.BackgroundColor3 = UI.DARK
 	box.PlaceholderText = placeholder
 	box.PlaceholderColor3 = UI.MUTED
@@ -331,7 +531,7 @@ function UI.textbox(parent: Instance, placeholder: string): TextBox
 	box.TextSize = 15
 	box.ClearTextOnFocus = false
 	box.Parent = parent
-	UI.corner(box, 6)
+	UI.corner(box, UI.RADIUS.control)
 	return box
 end
 
@@ -342,6 +542,146 @@ function UI.money(n: number): string
 		formatted = formatted:sub(2)
 	end
 	return "$" .. formatted
+end
+
+-- HUD slots --------------------------------------------------------------------------------
+-- Corner widgets (the menu chip, the context stack, the driving dash, ammo / radar / taser, the radio feed, the
+-- objective card and toasts) live in slots instead of at hand-picked coordinates. A slot is a Frame with its own
+-- list layout and the rail stacks slots, so nothing placed in one can overlap another. Parent your element to
+-- UI.slot("tool") and set its Size; position and anchor are ignored. Empty or hidden slots take no room.
+--
+--   desktop, right rail (bottom up): menu, dash, tool, context     phone, right edge above jump: tool, context
+--   "menu": phone top right        "dash": phone bottom center, between thumbstick and jump
+--   "radio": left, above the map (phone: under it)      "top": objective card and toasts (phone: beside the plate)
+
+local PHONE_JUMP_RESERVE = 172 -- bottom right px kept clear for the jump button
+local PHONE_LEFT_COLUMN = 232
+
+local slotGui: ScreenGui? = nil
+local rail: Frame? = nil
+local slots: { [string]: Frame } = {}
+
+local function makeSlotFrame(name: string): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.new()
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = f
+	return f
+end
+
+local function layoutSlots()
+	local g, r = slotGui, rail
+	if not g or not r then
+		return
+	end
+	local view = viewportSize()
+	local top, radio, dash, menu = slots.top, slots.radio, slots.dash, slots.menu
+	local mapPx = UI.mapSize()
+	if compact then
+		r.AnchorPoint = Vector2.new(1, 1)
+		r.Position = UDim2.new(1, -8, 1, -PHONE_JUMP_RESERVE)
+		menu.Parent = g
+		menu.AnchorPoint = Vector2.new(1, 0)
+		menu.Position = UDim2.new(1, -8, 0, 8)
+		menu.AutomaticSize = Enum.AutomaticSize.XY
+		dash.Parent = g
+		local dashWidth = math.clamp(view.X - 2 * 190, 240, 560)
+		dash.AnchorPoint = Vector2.new(0.5, 1)
+		dash.Position = UDim2.new(0.5, 0, 1, -8)
+		dash.Size = UDim2.fromOffset(dashWidth, 0)
+		dash.AutomaticSize = Enum.AutomaticSize.Y
+		radio.AnchorPoint = Vector2.new(0, 0)
+		radio.Position = UDim2.fromOffset(8, 8 + mapPx + 8)
+		radio.Size = UDim2.fromOffset(PHONE_LEFT_COLUMN, 0)
+		radio.AutomaticSize = Enum.AutomaticSize.Y
+		top.AnchorPoint = Vector2.new(0, 0)
+		top.Position = UDim2.fromOffset(8 + PHONE_LEFT_COLUMN + 8, 64)
+		top.Size = UDim2.fromOffset(math.max(view.X - (8 + PHONE_LEFT_COLUMN + 8) - 64, 180), 0)
+		top.AutomaticSize = Enum.AutomaticSize.Y
+	else
+		r.AnchorPoint = Vector2.new(1, 1)
+		r.Position = UDim2.new(1, -16, 1, -16)
+		menu.Parent = r
+		menu.Position = UDim2.new()
+		menu.AnchorPoint = Vector2.zero
+		dash.Parent = r
+		dash.AnchorPoint = Vector2.zero
+		dash.Position = UDim2.new()
+		dash.Size = UDim2.new()
+		dash.AutomaticSize = Enum.AutomaticSize.XY
+		radio.AnchorPoint = Vector2.new(0, 1)
+		radio.Position = UDim2.new(0, 16, 1, -(16 + mapPx + 8))
+		radio.Size = UDim2.fromOffset(300, 0)
+		radio.AutomaticSize = Enum.AutomaticSize.Y
+		top.AnchorPoint = Vector2.new(0.5, 0)
+		top.Position = UDim2.new(0.5, 0, 0, 8)
+		top.Size = UDim2.fromOffset(math.min(440, view.X - 24), 0)
+		top.AutomaticSize = Enum.AutomaticSize.Y
+	end
+	-- Order inside the rail, top to bottom (so the menu chip is the bottom one on desktop)
+	slots.context.LayoutOrder = 1
+	slots.tool.LayoutOrder = 2
+	dash.LayoutOrder = 3
+	menu.LayoutOrder = 4
+end
+
+local function ensureSlots()
+	if slotGui then
+		return
+	end
+	local g = UI.screen("HUDSlots", 6)
+	slotGui = g
+	local r = Instance.new("Frame")
+	r.Name = "Rail"
+	r.BackgroundTransparency = 1
+	r.Size = UDim2.new()
+	r.AutomaticSize = Enum.AutomaticSize.XY
+	r.Parent = g
+	local railLayout = Instance.new("UIListLayout")
+	railLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	railLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	railLayout.Padding = UDim.new(0, 8)
+	railLayout.Parent = r
+	rail = r
+	for _, name in { "context", "tool", "dash", "menu", "radio", "top", "chips" } do
+		local f = makeSlotFrame(name)
+		slots[name] = f
+		if name == "chips" then
+			-- Small chips in the status plate (REC, mic). The HUD parents this into the plate.
+			local chipLayout = f:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+			chipLayout.FillDirection = Enum.FillDirection.Horizontal
+			chipLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+			chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+			chipLayout.Padding = UDim.new(0, 6)
+		else
+			f.Parent = if name == "radio" or name == "top" then g else r
+		end
+	end
+	-- Left and top slots stack top-down / left-aligned
+	for _, name in { "radio", "top" } do
+		local layout = slots[name]:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+		layout.HorizontalAlignment = if name == "top" then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+		layout.VerticalAlignment = if name == "top" then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+	end
+	layoutSlots()
+	UI.onCompactChanged(layoutSlots)
+	UI.onViewportChanged(layoutSlots)
+end
+
+-- "context", "tool", "dash", "menu", "radio", "top" or "chips"
+function UI.slot(name: string): Frame
+	ensureSlots()
+	local f = slots[name]
+	assert(f, `UI.slot: no slot called {name}`)
+	return f
 end
 
 return UI

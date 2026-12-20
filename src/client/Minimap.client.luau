@@ -218,12 +218,14 @@ task.spawn(function()
 	end
 end)
 
--- Layout: bottom left. On phones smaller, and high enough to stay clear of the thumbstick.
+-- Layout: bottom left with the status plate to its right. On phones it is smaller and sits top left, clear of the
+-- thumbstick (the plate sits beside it; see HUD.client).
 local function layout()
 	local compact = UI.isCompact()
-	local newSize = if compact then 96 else 168
+	local newSize = UI.mapSize()
 	clip.Size = UDim2.fromOffset(newSize, newSize)
-	clip.Position = if compact then UDim2.new(0, 10, 1, -250) else UDim2.new(0, 14, 1, -66) -- above the button bar
+	clip.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 1)
+	clip.Position = if compact then UDim2.fromOffset(8, 8) else UDim2.new(0, 16, 1, -16)
 	size = newSize
 	scale = size / 2 / VIEW_RADIUS
 end

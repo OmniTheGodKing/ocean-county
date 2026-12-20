@@ -1,10 +1,11 @@
 --!strict
--- Academy quiz. An "Academy" button shows on the action bar until you pass your agency's academy.
+-- Academy quiz. An "Academy" row shows in the Menu until you pass your agency's academy.
 -- One question at a time; answers are checked on the server.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 local academy = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Academy") :: RemoteFunction
@@ -104,39 +105,18 @@ local function open()
 	end, UI.ACCENT)
 end
 
--- Button on the shared action bar
-local button: TextButton? = nil
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if not bar then
-		return
-	end
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(100, 36)
-	b.BackgroundColor3 = UI.GOOD
-	b.Text = "Academy"
-	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 14
-	b.LayoutOrder = 20
-	b.Parent = bar
-	UI.corner(b)
-	b.Activated:Connect(open)
-	button = b
-end)
+-- Menu: Help section, until you pass your agency's academy
+Actions.register({
+	id = "academy",
+	label = "Academy",
+	section = "help",
+	order = 3,
+	run = open,
+	available = function()
+		return player.Character ~= nil and needsAcademy
+	end,
+})
 
 player:GetPropertyChangedSignal("Team"):Connect(function()
 	panel.Visible = false
 end)
-
-task.spawn(function()
-	while true do
-		local b = button
-		if b then
-			b.Visible = player.Character ~= nil and needsAcademy
-		end
-		task.wait(0.5)
-	end
-end)
-

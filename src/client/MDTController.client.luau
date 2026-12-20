@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapConfig = require(Shared:WaitForChild("MapConfig"))
 local MapData = require(Shared:WaitForChild("MapData"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -68,6 +69,7 @@ panel.BackgroundColor3 = UI.PANEL
 panel.Active = true -- clicks don't fall through to the world
 panel.Visible = false
 panel.Parent = gui
+UI.registerPanel(panel)
 UI.corner(panel, 12)
 local pad = Instance.new("UIPadding")
 for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -85,11 +87,11 @@ subtitle.Size = UDim2.new(1, -48, 0, 18)
 subtitle.AutomaticSize = Enum.AutomaticSize.None
 
 local closeButton = UI.button(panel, "X", function()
-	panel.Visible = false
+	UI.closePanel(panel)
 end)
 closeButton.AnchorPoint = Vector2.new(1, 0)
 closeButton.Position = UDim2.fromScale(1, 0)
-closeButton.Size = UDim2.fromOffset(36, 36)
+closeButton.Size = UDim2.fromOffset(UI.TOUCH_MIN, UI.TOUCH_MIN)
 closeButton.TextColor3 = UI.MUTED
 
 local TAB_Y = 46
@@ -819,44 +821,59 @@ end
 
 local function toggle(tab: string)
 	if panel.Visible and currentTab == tab then
-		panel.Visible = false
+		UI.closePanel(panel)
 	else
 		open(tab)
 	end
 end
 
--- The button in the Dispatch ActionBar (the bar is built by DispatchController and keeps that name and path)
-local mdtButton = Instance.new("TextButton")
-mdtButton.Name = "MDT"
-mdtButton.Size = UDim2.fromOffset(100, 36)
-mdtButton.BackgroundColor3 = UI.PANEL
-mdtButton.Text = "MDT (J)"
-mdtButton.TextColor3 = UI.TEXT
-mdtButton.Font = Enum.Font.GothamMedium
-mdtButton.TextSize = 14
-mdtButton.LayoutOrder = 3
-mdtButton.Visible = false
-UI.corner(mdtButton)
-mdtButton.Activated:Connect(function()
-	toggle("Queries")
-end)
-task.spawn(function()
-	local dispatchGui = player:WaitForChild("PlayerGui"):WaitForChild("Dispatch", 30)
-	local bar = dispatchGui and dispatchGui:WaitForChild("ActionBar", 30)
-	if bar then
-		mdtButton.Parent = bar
+-- C: the MDT on its dispatch / calls view (Queries tab; on a phone that is the Dispatch sub-tab)
+local function toggleCalls()
+	if panel.Visible and currentTab == "Queries" and (subShown == "Dispatch" or not subBar.Visible) then
+		UI.closePanel(panel)
+	else
+		subShown = "Dispatch"
+		open("Queries")
 	end
-end)
+end
 
--- Keybinds are listed in Shared/Controls.luau. J opens the MDT; C opens it on Queries for law (others get the calls board).
+local function lawOnFoot(): boolean
+	return isLaw() and player.Character ~= nil
+end
+
+-- Menu: Role section. It also shows on the HUD while you have no call but there are open ones.
+Actions.register({
+	id = "mdt",
+	label = function()
+		if attachedCall == nil and #calls > 0 then
+			return `MDT: {#calls} open`
+		end
+		return "MDT"
+	end,
+	key = "J",
+	section = "role",
+	order = 20,
+	run = function()
+		toggle(currentTab)
+	end,
+	available = lawOnFoot,
+	context = function()
+		if attachedCall == nil and #calls > 0 and not panel.Visible then
+			return 30
+		end
+		return nil
+	end,
+})
+
+-- Keybinds are listed in Shared/Controls.luau. J opens the MDT; C opens it on the dispatch view for law (others get the calls board).
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or not player.Character or not isLaw() then
+	if gameProcessed or not player.Character or not isLaw() or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.J then
 		toggle(currentTab)
 	elseif input.KeyCode == Enum.KeyCode.C then
-		toggle("Queries")
+		toggleCalls()
 	end
 end)
 
@@ -867,7 +884,7 @@ task.spawn(function()
 		task.wait(1)
 		tick += 1
 		local law = isLaw()
-		mdtButton.Visible = law and player.Character ~= nil
+
 		if not law and panel.Visible then
 			panel.Visible = false
 		end

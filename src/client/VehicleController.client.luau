@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local KeysUI = require(script.Parent:WaitForChild("KeysUI"))
 local VehicleDash = require(script.Parent:WaitForChild("VehicleDash"))
@@ -619,26 +620,17 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Mobile / mouse users get a button too
-local vButton = Instance.new("TextButton")
-vButton.AnchorPoint = Vector2.new(0, 1)
-vButton.Position = UDim2.new(0, 184, 1, -16)
-vButton.Size = UDim2.fromOffset(120, 36)
-vButton.BackgroundColor3 = UI.PANEL
-vButton.Text = "Vehicles (V)"
-vButton.TextColor3 = UI.TEXT
-vButton.TextSize = 14
-vButton.Font = Enum.Font.GothamMedium
-vButton.Parent = gui
-UI.corner(vButton)
-UI.dockInBar(vButton, 8) -- phones: joins the Menu grid instead of sitting under the thumbstick
-vButton.Activated:Connect(function()
-	toggleDealer:Fire()
-end)
-
-task.spawn(function()
-	while true do
-		vButton.Visible = player.Character ~= nil and not player:GetAttribute("InCustody")
-		task.wait(0.5)
-	end
-end)
+-- The Menu's Vehicles row (V key does the same)
+Actions.register({
+	id = "vehicles",
+	label = "Vehicles",
+	key = "V",
+	section = "you",
+	order = 3,
+	run = function()
+		toggleDealer:Fire()
+	end,
+	available = function()
+		return player.Character ~= nil and not player:GetAttribute("InCustody")
+	end,
+})
