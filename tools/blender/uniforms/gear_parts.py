@@ -26,6 +26,11 @@ def make_materials(C):
     M["leather"] = material("leather", srgb(b["leather"]), 0.3, kind="plastic", bump=0.7, edge=1.3)
     M["polymer"] = material("polymer", srgb(b["polymer"]), 0.35, kind="plastic", bump=0.6, edge=1.4)
     M["gun"] = material("gun", srgb(b["gun"]), 0.2, metal=0.0, kind="plastic", bump=0.2, edge=1.8)
+    M["slide"] = material("slide", srgb(b.get("slide", "#16171A")), 0.6, metal=0.25, kind="metal", bump=0.3, var=0.05, edge=0.7)
+    M["frame"] = material("frame", srgb(b.get("frame", "#2A2C31")), 0.62, kind="plastic", bump=0.4, var=0.05, edge=0.9)
+    M["grip_tex"] = material("grip_tex", srgb(b.get("frame", "#2A2C31")), 0.8, kind="plastic", bump=4.0, var=0.05, edge=0.5)
+    M["shell"] = material("shell", srgb(b.get("shell", "#0F1012")), 0.45, kind="plastic", bump=1.8, var=0.07, edge=1.2)
+    M["mag"] = material("mag", srgb("#33353B"), 0.5, kind="plastic", bump=0.6, var=0.05, edge=1.0)
     M["grip"] = material("grip", srgb(b["polymer"]), 0.42, kind="plastic", bump=2.0, edge=1.2)
     M["case"] = material("case", srgb("#2B2D32"), 0.45, kind="plastic", bump=0.8, edge=1.2)
     M["record"] = material("record", srgb("#D8242A"), 0.3, kind="flat", var=0, edge=0)
@@ -417,29 +422,55 @@ def build_belt(g, M, C):
     hi.append(box(m, 0, 0, 0.058, 0.05, 0.02, 0.012, 0.004, 2, M["steel"]))
     g.add("buckle", N, lo, hi, 1.0)
 
-    # two spare magazines in open carriers, bases up
-    for i, a in enumerate((-0.56, -0.79)):
-        m = FRONT @ Matrix.Translation((a, z, 0.53))
-        P = M["polymer"]
-        car = [(-0.095, -0.19), (0.095, -0.19), (0.1, 0.06), (0.05, 0.03), (-0.05, 0.03), (-0.1, 0.06)]
-        carl = [(-0.095, -0.19), (0.095, -0.19), (0.1, 0.05), (-0.1, 0.05)]
-        lo = [prism(m, carl, 0, 0.16, 0.02, 1), box(m, 0, 0.09, 0.03, 0.15, 0.22, 0.1, 0.012, 1), box(m, 0, 0.205, 0.02, 0.17, 0.04, 0.12, 0.01, 1)]
-        hi = [prism(m, car, 0, 0.16, 0.02, 5, P), box(m, 0, 0.09, 0.03, 0.15, 0.22, 0.1, 0.012, 4, M["gun"]), box(m, 0, 0.205, 0.02, 0.17, 0.04, 0.12, 0.01, 4, M["grip"])]
-        for q in (0.065, 0.1, 0.135):
-            hi.append(box(m, 0, q, 0.125, 0.1, 0.01, 0.008, 0.002, 1, M["pit"]))
-        for s in (-0.055, 0.055):
-            hi.append(box(m, s, -0.08, 0.15, 0.014, 0.17, 0.018, 0.005, 3, P))
-        g.add("magazine_%d" % (i + 1), N, lo, hi, 1.2)
+    # double magazine holder, open top: two polymer sleeves, the magazines stand out with their base plates up
+    m = FRONT @ Matrix.Translation((-0.62, 0, 0))
+    P, n0 = M["polymer"], 0.55
+    lo = [box(m, 0, 2.185, n0, 0.215, 0.25, 0.028, 0.008, 1)]
+    hi = [box(m, 0, 2.185, n0, 0.215, 0.25, 0.028, 0.008, 3, P)]
+    for s in (-1, 0, 1):  # side walls and the middle wall
+        lo.append(box(m, s * 0.1, 2.16, n0, 0.016, 0.2, 0.135, 0.006, 1))
+        hi.append(box(m, s * 0.1, 2.16, n0, 0.016, 0.2, 0.135, 0.006, 3, P))
+    for a in (-0.05, 0.05):
+        lo.append(box(m, a, 2.12, n0 + 0.118, 0.1, 0.12, 0.018, 0.008, 1))  # low front wall, the magazine shows above it
+        hi.append(box(m, a, 2.12, n0 + 0.118, 0.1, 0.12, 0.018, 0.008, 4, P))
+        lo.append(box(m, a, 2.07, n0, 0.1, 0.02, 0.135, 0.004, 1))
+        hi.append(box(m, a, 2.07, n0, 0.1, 0.02, 0.135, 0.004, 2, P))
+        hi.append(box(m, a, 2.13, n0 + 0.134, 0.05, 0.035, 0.004, 0.002, 1, M["pit"]))  # drain slot
+    for s in (-1, 1):  # tension screws
+        c = m @ Matrix.Translation((s * 0.108, 2.12, n0 + 0.07)) @ Matrix.Rotation(math.radians(90 * s), 4, "Y")
+        hi.append(lathe(c, [(0.014, 0), (0.013, 0.006), (0.006, 0.008), (0, 0.008)], 16, M["steel_dark"]))
+    g.add("mag_holder", N, lo, hi, 1.1)
+    lo, hi = [], []
+    for a in (-0.05, 0.05):
+        lo.append(box(m, a, 2.225, n0 + 0.03, 0.07, 0.31, 0.09, 0.008, 1))
+        hi.append(box(m, a, 2.225, n0 + 0.03, 0.07, 0.31, 0.09, 0.008, 3, M["mag"]))
+        lo.append(box(m, a, 2.392, n0 + 0.022, 0.084, 0.03, 0.122, 0.008, 1))  # base plate with the front lip
+        hi.append(box(m, a, 2.392, n0 + 0.022, 0.084, 0.03, 0.122, 0.008, 3, M["frame"]))
+        hi.append(box(m, a, 2.408, n0 + 0.04, 0.05, 0.004, 0.07, 0.002, 1, M["pit"]))
+        hi.append(box(m, a, 2.31, n0 + 0.118, 0.022, 0.1, 0.004, 0.002, 1, M["frame"]))  # spine rib
+    g.add("magazines", N, lo, hi, 1.2)
 
-    # steel handcuffs in an open carrier
-    m = FRONT @ Matrix.Translation((-0.285, z, 0.53))
-    pocket = [(-0.13, -0.19), (0.13, -0.19), (0.135, 0.0), (-0.135, 0.0)]
-    lo = [prism(m, pocket, 0, 0.16, 0.025, 1)]
-    hi = [prism(m, pocket, 0, 0.16, 0.025, 5, M["polymer"]), stitch(m, rect(0, -0.095, 0.21, 0.14), 0.1595, M["thread"], closed=True, h=0.003)]
-    for nn, da in ((0.055, -0.012), (0.11, 0.012)):
-        pts = lambda k: [(da + 0.098 * math.cos(2 * math.pi * i / k), 0.055 + 0.098 * math.sin(2 * math.pi * i / k)) for i in range(k)]
-        lo.append(ribbon(m, pts(16), 0.034, nn - 0.014, nn + 0.014, closed=True))
-        hi.append(ribbon(m, pts(48), 0.03, nn - 0.014, nn + 0.014, M["steel"], closed=True, bev=0.004))
+    # double handcuff case, open top, two pairs of steel cuffs stand up out of it
+    m = FRONT @ Matrix.Translation((-0.3, 0, 0))
+    hw, d = 0.125, 0.16
+    lo = [box(m, 0, 2.18, n0, 2 * hw, 0.24, 0.028, 0.008, 1), box(m, 0, 2.07, n0, 2 * hw, 0.02, d, 0.004, 1), box(m, 0, 2.15, n0 + d - 0.018, 2 * hw, 0.18, 0.018, 0.008, 1)]
+    hi = [box(m, 0, 2.18, n0, 2 * hw, 0.24, 0.028, 0.008, 3, P), box(m, 0, 2.07, n0, 2 * hw, 0.02, d, 0.004, 2, P), box(m, 0, 2.15, n0 + d - 0.018, 2 * hw, 0.18, 0.018, 0.008, 4, P)]
+    for s in (-1, 1):
+        lo.append(box(m, s * (hw - 0.008), 2.16, n0, 0.016, 0.2, d, 0.006, 1))
+        hi.append(box(m, s * (hw - 0.008), 2.16, n0, 0.016, 0.2, d, 0.006, 3, P))
+        hi.append(lathe(m @ Matrix.Translation((s * 0.085, 2.12, n0 + d)), [(0.013, 0), (0.012, 0.005), (0.006, 0.007), (0, 0.007)], 16, M["steel_dark"]))
+    hi.append(stitch(m, rect(0, 2.15, 0.2, 0.13), n0 + d - 0.0005, M["thread"], closed=True, h=0.003))
+    g.add("cuff_case", N, lo, hi, 1.1)
+    lo, hi = [], []
+    ring = lambda k, r, a0, b0: [(a0 + r * math.cos(2 * math.pi * i / k), b0 + r * math.sin(2 * math.pi * i / k)) for i in range(k)]
+    for nn, sh in ((n0 + 0.055, -0.006), (n0 + 0.11, 0.008)):
+        for a in (-0.043, 0.043):
+            lo.append(ribbon(m, ring(14, 0.062, a + sh, 2.265), 0.028, nn - 0.012, nn + 0.012, closed=True))
+            hi.append(ribbon(m, ring(56, 0.062, a + sh, 2.265), 0.022, nn - 0.011, nn + 0.011, M["steel"], closed=True, bev=0.004))
+            hi.append(box(m, a + sh, 2.205, nn - 0.014, 0.05, 0.05, 0.028, 0.006, 2, M["steel"]))  # lock body, mostly inside the case
+        lo.append(box(m, sh, 2.33, nn - 0.012, 0.045, 0.03, 0.024, 0.006, 1))
+        hi.append(box(m, sh, 2.33, nn - 0.012, 0.045, 0.03, 0.024, 0.006, 3, M["steel"]))  # hinge between the two cuffs
+        hi.append(box(m, sh, 2.33, nn + 0.012, 0.02, 0.012, 0.003, 0.001, 1, M["pit"]))
     g.add("handcuffs", N, lo, hi, 1.3)
 
     for side, a in ((FRONT, 0.42), (BACK, -0.6), (BACK, -0.2), (BACK, 0.2), (BACK, 0.6)):  # belt keepers
@@ -457,52 +488,100 @@ def build_belt(g, M, C):
     g.add("radio", N, lo, hi, 0.85)
 
 
-def gun_shape(m, M, body, grip_mat, depth):
-    """Pistol muzzle down, grip to the rear at a real grip angle. Returns low and high pieces."""
-    d = depth
-    slide = lambda k: rrect(0.075, 0.28, 0.175, 0.42, (0, 0, 0.025, 0.035), k)
-    grip = [(0.0, 0.22), (0.02, 0.44), (-0.04, 0.445), (-0.375, 0.575), (-0.442, 0.408), (-0.12, 0.275), (-0.06, 0.2)]
-    sight = lambda seg, mt: box(m, 0.075, 0.49, -0.03, 0.05, 0.022, 0.06, 0.006, seg, mt)
-    lo = [prism(m, slide(2), -d, d, 0.016, 1, top_only=False), prism(m, grip, -d * 0.88, d * 0.88, 0.022, 2, top_only=False), sight(1, None)]
-    hi = [prism(m, slide(5), -d, d, 0.014, 4, body, top_only=False), prism(m, grip, -d * 0.88, d * 0.88, 0.022, 6, grip_mat, top_only=False), sight(3, body)]
-    for k in range(7):  # slide serrations
-        hi.append(box(m, 0.095, 0.335 + k * 0.02, d - 0.004, 0.12, 0.008, 0.008, 0.002, 1, M["pit"]))
-    hi.append(box(m, 0.005, 0.34, d - 0.006, 0.01, 0.26, 0.007, 0.002, 1, M["pit"]))
-    hi.append(prism(m, [(-0.09, 0.305), (-0.06, 0.425), (-0.335, 0.53), (-0.385, 0.425)], d * 0.75, d * 0.97, 0.008, 3, grip_mat))  # grip panel
-    hi.append(prism(m, [(-0.36, 0.585), (-0.392, 0.578), (-0.46, 0.405), (-0.43, 0.4)], -d * 0.95, d * 0.97, 0.006, 3, M["gun"], top_only=False))  # magazine base
+# ---------------------------------------------------------------- duty pistol in a hooded duty holster
+# Pistol space: u runs from the back of the slide to the muzzle, v toward the sights, w to the pistol's right.
+SLIDE = dict(l=0.46, h=0.088, w=0.037)
+FRAME_W = 0.034
+FRAME = [(0.0, 0.0), (0.44, 0.0), (0.44, -0.04), (0.145, -0.044), (0.133, -0.09), (0.118, -0.14), (0.1, -0.19), (0.082, -0.24), (0.064, -0.285), (0.068, -0.3),
+         (-0.095, -0.3), (-0.09, -0.285), (-0.068, -0.2), (-0.046, -0.12), (-0.028, -0.068), (-0.044, -0.042), (-0.042, -0.024), (-0.012, -0.012), (0.0, -0.004)]
+GRIP_PANEL = [(0.128, -0.085), (0.114, -0.135), (0.097, -0.185), (0.08, -0.232), (0.066, -0.27), (-0.078, -0.27), (-0.06, -0.2), (-0.041, -0.13), (-0.028, -0.085)]
+GUARD = [(0.3, -0.036), (0.298, -0.08), (0.285, -0.118), (0.262, -0.132), (0.18, -0.132), (0.138, -0.108)]
+
+
+def pistol(G, M):
+    """Polymer striker pistol: flat sided slide, rear serrations, sights, railed dust cover, square trigger guard, textured grip."""
+    sl, sh, sw = SLIDE["l"], SLIDE["h"], SLIDE["w"]
+    slide = [(0.0, 0.0), (sl, 0.0), (sl, 0.066), (sl - 0.024, sh), (0.006, sh), (0.0, sh - 0.006)]
+    base = [(-0.1, -0.298), (0.072, -0.298), (0.082, -0.312), (0.076, -0.326), (-0.106, -0.326), (-0.112, -0.31)]
+    fw = FRAME_W
+    lo = [prism(G, slide, -sw, sw, 0.008, 1, top_only=False), prism(G, FRAME, -fw, fw, 0.006, 1, top_only=False), prism(G, base, -fw - 0.004, fw + 0.004, 0.004, 1, top_only=False),
+          ribbon(G, GUARD[::2] + GUARD[-1:], 0.02, -0.022, 0.022)]
+    hi = [prism(G, slide, -sw, sw, 0.007, 3, M["slide"], top_only=False), prism(G, FRAME, -fw, fw, 0.006, 3, M["frame"], top_only=False),
+          prism(G, base, -fw - 0.004, fw + 0.004, 0.004, 2, M["frame"], top_only=False), ribbon(G, smooth_path(GUARD, 16).tolist(), 0.018, -0.022, 0.022, M["frame"], bev=0.004)]
+    hi.append(prism(G, GRIP_PANEL, -fw - 0.004, fw + 0.004, 0.004, 2, M["grip_tex"], top_only=False))  # stippled grip, both sides
+    hi.append(ribbon(G, [(0.215, -0.044), (0.224, -0.075), (0.214, -0.104)], 0.012, -0.007, 0.007, M["frame"]))  # trigger
+    for s in (-1, 1):
+        for k in range(8):  # rear serrations, square to the bore
+            u = 0.014 + k * 0.0085
+            hi.append(box(G, u, 0.046, s * (sw + 0.0005) - 0.003, 0.0042, 0.068, 0.006, 0.0, 1, M["pit"]))
+        hi.append(box(G, 0.39, -0.03, s * (fw + 0.0005) - 0.003, 0.09, 0.007, 0.006, 0.0, 1, M["pit"]))  # rail groove
+        hi.append(box(G, 0.405, -0.03, s * (fw + 0.0005) - 0.003, 0.008, 0.02, 0.006, 0.0, 1, M["pit"]))  # rail cross slot
+        hi.append(box(G, 0.035, sh + 0.009, s * 0.016 - 0.008, 0.022, 0.02, 0.016, 0.003, 2, M["slide"]))  # rear sight posts
+    hi.append(box(G, 0.035, sh + 0.004, -0.024, 0.022, 0.01, 0.048, 0.002, 1, M["slide"]))
+    hi.append(box(G, 0.43, sh + 0.008, -0.006, 0.014, 0.018, 0.012, 0.003, 2, M["slide"]))  # front sight
+    hi.append(box(G, 0.17, sh - 0.004, 0.006, 0.1, 0.012, 0.03, 0.002, 1, M["pit"]))  # ejection port, right side
+    hi.append(box(G, -0.0015, 0.045, -0.02, 0.004, 0.05, 0.04, 0.002, 1, M["frame"]))  # slide cover plate
+    lo.append(box(G, 0.035, sh + 0.008, -0.024, 0.022, 0.018, 0.048, 0.0, 1))
+    lo.append(box(G, 0.43, sh + 0.008, -0.006, 0.014, 0.018, 0.012, 0.0, 1))
     return lo, hi
 
 
-SHELL = [(-0.10, -0.60), (0.125, -0.60), (0.155, -0.57), (0.165, -0.30), (0.175, 0.10), (0.17, 0.25), (0.02, 0.25), (-0.05, 0.19), (-0.15, 0.15), (-0.205, 0.08), (-0.21, -0.08), (-0.165, -0.17), (-0.13, -0.28), (-0.12, -0.58)]
+SHELL = [(0.085, -0.062), (0.125, -0.068), (0.128, -0.15), (0.158, -0.168), (0.305, -0.162), (0.338, -0.115), (0.39, -0.082), (0.5, -0.076), (0.525, -0.05),
+         (0.525, 0.112), (0.505, 0.134), (0.105, 0.134), (0.085, 0.118)]
+SHELL_W = 0.076
+HOOD = [(-0.068, 0.018), (-0.068, 0.1), (-0.056, 0.13), (-0.03, 0.138), (0.03, 0.138), (0.056, 0.13), (0.068, 0.1), (0.068, 0.018),
+        (0.046, 0.018), (0.046, 0.094), (0.036, 0.114), (-0.036, 0.114), (-0.046, 0.094), (-0.046, 0.018)]
+LEVER = [(0.018, 0.012), (0.078, 0.012), (0.09, -0.03), (0.076, -0.062), (0.032, -0.068), (0.012, -0.04)]
 
 
-def shell_shape(m, M, d):
-    lo = [prism(m, SHELL, -d, d, 0.034, 2, top_only=False)]
-    hi = [prism(m, SHELL, -d, d, 0.034, 6, M["polymer"], top_only=False)]
-    guard = smooth_path([(-0.04, 0.12), (-0.13, 0.10), (-0.175, 0.04), (-0.175, -0.05), (-0.12, -0.12), (-0.04, -0.13)], 18).tolist()
-    hi.append(prism(m, guard, d - 0.012, d + 0.014, 0.016, 5, M["polymer"]))
-    hi.append(prism(m, [(-0.01, -0.54), (0.10, -0.54), (0.12, 0.2), (0.02, 0.2)], d - 0.012, d + 0.01, 0.012, 4, M["polymer"]))
-    for p in ((-0.075, -0.32), (-0.075, -0.47)):
-        hi.append(lathe(m @ Matrix.Translation((*p, d - 0.002)), [(0.015, 0), (0.014, 0.006), (0.008, 0.007), (0.007, 0.003), (0, 0.003)], 16, M["gun"]))
+def holster_shell(G, M):
+    """Molded shell round the slide and trigger guard, hood over the back of the slide, thumb release behind it."""
+    W, S = SHELL_W, M["shell"]
+    lo = [prism(G, SHELL, -W, W, 0.03, 1, top_only=False)]
+    hi = [prism(G, SHELL, -W, W, 0.03, 6, S, top_only=False)]
+    hi.append(prism(G, rrect(0.31, 0.058, 0.39, 0.1, 0.035, 6), W - 0.01, W + 0.009, 0.012, 4, S))  # molded over the slide
+    hi.append(prism(G, rrect(0.228, -0.112, 0.14, 0.075, 0.03, 6), W - 0.01, W + 0.006, 0.01, 4, S))  # and over the trigger guard
+    hi.append(box(G, 0.527, 0.03, -0.032, 0.006, 0.07, 0.064, 0.003, 1, M["pit"]))  # open muzzle end
+    for p in ((0.42, -0.04), (0.2, 0.1)):
+        hi.append(lathe(G @ Matrix.Translation((*p, W - 0.001)), [(0.012, 0), (0.011, 0.004), (0.006, 0.006), (0, 0.005)], 14, M["steel_dark"]))
+    hd = G @ Matrix.Rotation(math.pi / 2, 4, "Y")  # x = -w, y = v, z = u
+    lo.append(prism(hd, HOOD, 0.016, 0.082, 0.008, 1, top_only=False))
+    hi.append(prism(hd, HOOD, 0.016, 0.082, 0.008, 3, S, top_only=False))
+    arm = [(0.03, 0.034), (0.118, 0.036), (0.136, 0.056), (0.118, 0.076), (0.03, 0.084)]
+    lo.append(prism(G, arm, W - 0.012, W + 0.016, 0.006, 1, top_only=False))
+    hi.append(prism(G, arm, W - 0.012, W + 0.016, 0.006, 3, S, top_only=False))
+    hi.append(lathe(G @ Matrix.Translation((0.12, 0.056, W + 0.014)), [(0.022, 0), (0.021, 0.006), (0.012, 0.01), (0, 0.01)], 24, M["steel_dark"]))
+    lo.append(prism(G, LEVER, W - 0.03, W - 0.006, 0.006, 1, top_only=False))
+    hi.append(prism(G, LEVER, W - 0.03, W - 0.006, 0.006, 3, M["polymer"], top_only=False))
+    for k in range(4):  # thumb ribs
+        hi.append(box(G, 0.03 + k * 0.014, -0.03, W - 0.008, 0.006, 0.06, 0.006, 0.002, 1, M["polymer"]))
     return lo, hi
+
+
+HOLSTER = dict(a=0.08, b=2.14, roll=4.0, scale=1.3, thick=1.12)  # slide axis position on the right side, muzzle canted a little forward
 
 
 def build_holster(g, M, C):
-    """Duty holster on the right side of the belt, grip to the rear. Kept thin so a relaxed arm clears it.
-    Kendrick, 2026-12-20: gun on the right side, taser on the left side. Not on the leg, not on the front."""
-    N, k, d, z = "LowerTorso", 0.85, 0.085, 2.02
-    m = frame((1.0, 0.0, 0.0), 90)
-    lo = [box(m, 0.06, 2.10, 0.0, 0.2, 0.58, 0.075, 0.014, 1)]  # belt loop
-    hi = [box(m, 0.06, 2.10, 0.0, 0.2, 0.58, 0.075, 0.014, 4, M["polymer"])]
-    g.add("holster_mount", N, lo, hi, 0.8)
-    h = frame((1.065 + d * k, 0.0, z), 90) @ Matrix.Scale(k, 4)
-    lo, hi = shell_shape(h, M, d)
-    hood = [(0.0, 0.2), (0.172, 0.2), (0.182, 0.30), (0.172, 0.325), (0.02, 0.27)]
-    lo.append(prism(h, hood, -0.072, 0.072, 0.014, 1, top_only=False))
-    hi.append(prism(h, hood, -0.072, 0.072, 0.014, 4, M["polymer"], top_only=False))
-    g.add("holster", N, lo, hi, 1.0)
-    lo, hi = gun_shape(h, M, M["gun"], M["grip"], 0.058)
-    g.add("pistol", N, lo, hi, 1.1)
+    """Right side of the belt, grip to the rear, muzzle down, hung below the belt on a drop adapter.
+    Kendrick, 2026-12-20: gun on the right side, taser on the left side. Clipping into the arm is fine."""
+    N, H = "LowerTorso", HOLSTER
+    R = frame((0, 0, 0), 90)  # a forward, b up, n out from the body center
+    P = M["polymer"]
+    ac = H["a"] + 0.06
+    # drop adapter: belt loop over the belt, a short plate down from it, the shell bolts to the plate
+    lo = [box(R, ac, 2.235, 1.055, 0.24, 0.33, 0.03, 0.01, 1), box(R, ac, 2.385, 0.975, 0.24, 0.032, 0.11, 0.008, 1), box(R, ac, 1.93, 1.075, 0.19, 0.37, 0.026, 0.01, 1)]
+    hi = [box(R, ac, 2.235, 1.055, 0.24, 0.33, 0.03, 0.01, 4, P), box(R, ac, 2.385, 0.975, 0.24, 0.032, 0.11, 0.008, 3, P), box(R, ac, 1.93, 1.075, 0.19, 0.37, 0.026, 0.01, 4, P)]
+    for q in ((-0.075, 2.31), (0.075, 2.31), (-0.075, 2.15), (0.075, 2.15)):
+        hi.append(lathe(R @ Matrix.Translation((ac + q[0], q[1], 1.084)), [(0.016, 0), (0.015, 0.005), (0.008, 0.008), (0, 0.007)], 16, M["steel_dark"]))
+    for b in (2.235,):
+        hi.append(box(R, ac, b, 1.083, 0.1, 0.05, 0.004, 0.002, 1, M["pit"]))  # lightening slot
+    g.add("holster_mount", N, lo, hi, 0.9)
+    nc = 1.101 + SHELL_W * H["thick"]
+    G = R @ Matrix.Translation((H["a"], H["b"], nc)) @ Matrix.Rotation(math.radians(H["roll"]), 4, "Z") @ Matrix.Diagonal((H["scale"], H["scale"], H["thick"], 1)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")
+    lo, hi = holster_shell(G, M)
+    g.add("holster", N, lo, hi, 1.1)
+    lo, hi = pistol(G, M)
+    g.add("pistol", N, lo, hi, 1.2)
 
 
 def build_taser(g, M, C):

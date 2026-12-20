@@ -63,7 +63,7 @@ def gear(count_only=False):
                 total += n * (2 if g.name == "limbs" else 1)
                 print("TRI %-8s %-18s %5d  high %7d  open %d" % (g.name, p["name"], n, sum(U.tris(h.data) for h in p["high"]), U.open_edges(p["low"].data)))
         print("TRI total", total)
-        for n in ("holster", "taser_holster"):
+        for n in ("holster", "pistol", "taser_holster"):
             o = next(p["low"] for p in groups[1].pieces if p["name"] == n)
             print("TRI %s reaches x = %.3f, the arm starts at 1.0" % (n, max(abs(v.co.x) for v in o.data.vertices)))
         return
@@ -164,6 +164,7 @@ SHOTS = {
     "holster": (28, (1200, 1200), (0.75, 0.1, 2.05), 2.1),
     "taser": (-28, (1200, 1200), (-0.75, 0.1, 2.05), 2.1),
     "gun_side": (70, (1200, 1200), (1.1, 0, 2.0), 2.3),
+    "holster_side": (82, (1200, 1200), (1.2, 0.0, 2.05), 1.25),
     "taser_side": (-70, (1200, 1200), (-1.1, 0, 2.0), 2.3),
     "patch": (80, (1100, 1100), (1.9, 0, 3.4), 1.35),
     "boots": (35, (1400, 1000), (0.1, 0.4, 0.35), 2.0),

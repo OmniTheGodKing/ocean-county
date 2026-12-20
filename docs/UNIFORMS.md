@@ -40,3 +40,6 @@ Kendrick's calls, for every police uniform. They beat the design sheets:
 - **To wear it in game:** the shirt, trousers and gear need uploads. Shirt and trousers need Kendrick's yes, and asset read/write must be on in Studio.
 - **Preview:** `node tools/studio/vehicle_preview.js <temp> assets/uniforms/gpd/gpd_gear.glb`, rojo build, then `UniformStage.show(CFrame, manifest.nodes, shirt, pants)` in Edit.
 - **Other agencies:** add a config block in `gpd_officer.py`; each needs its own patch and badge drawing. Coats, hats and the hi-vis vest are not built yet.
+
+## GPD officer v5 (2026-12-20)
+Safariland style duty holster (shell, hood, thumb release, belt drop) with a Glock 17 shape pistol on the right belt side, grip back. Open top double mag holder and open top cuff case with the cuffs showing. Taser left (cross draw), chest cam, no vest mags, no flashlight. 9,070 tris, Blender only, not in game, not uploaded. Previews in docs/previews/uniform_gpd_v5.
