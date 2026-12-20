@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (base game push)
+- Server: grounds for pursuit tags and tickets, wanted can't go on duty, cuffs survive death, stranded cuffs release, DeathService respawn path, bleed-out tokens, server-checked robbery and job holds, no criminal rep, leave hooks once, AFK duty pay closed, rescue on E, 911 hint text.
+- HUD: Menu on M, context actions, driving panel with light/siren buttons, no bottom strip, one panel at a time, toast queue, phone layout, reset blocked while cuffed or wanted, radio panel on \.
+
 ## 2026-12-20
 - GPD uniform, fourth version: gun on the right side of the belt, Taser 10 style taser on the left, Axon style camera on the chest, visible magazines and cuffs. Blender only, not in the game yet.
 - Highway patrol Tahoe (Calder Sentinel v2): bare body modeled, rear corners and arches still need fixing. Not in the game yet.
