@@ -4,6 +4,14 @@ Updated: 2026-12-20
 
 
 
+
+## Do this first: Kendrick's order, 2026-12-20, 6:35 AM
+1. **GPD holster.** Rebuild it as a Safariland style duty holster (6360 type: hood, thumb release, molded shell, belt drop) with a Glock 17 shape pistol. Right side of the belt, grip back. Compare the mag and cuff holders with Zero9 ("09") and Rhino holsters. Look at real photos first: image search in the browser pane works, wait longer than 6 seconds for the pictures to load. Reference photos stay out of the repo, no brand names on the model. Code: `build_holster`, `gun_shape`, `shell_shape` and `build_belt` in `tools/blender/uniforms/gear_parts.py`. Rules: `docs/UNIFORMS.md`. Send Kendrick pictures.
+2. **CSHP Mustang**, before the Tahoe. Not started, no name yet.
+3. **CSHP Tahoe**: `docs/previews/sentinel/REVIEW.md`.
+
+This order beats anything older below, including "vehicles first".
+
 ## Handoff 2026-12-20, 4:35 AM (read this first)
 - **Durango (Danton Mesa): finished up to the upload.** CSHP_SUV uses it. Seen in Studio Edit, marked and unmarked, day and night with lamps forced on. Not uploaded, not driven, so players still get the code-built car. Packages on it: Regular, Unmarked, Slicktop (`printed = true` hides the lettering ones until they get their own sheets).
 - **Taurus (Forge Regent): finished up to the upload.** GPD_Sedan is back, now with this model. Seen in Studio Edit by day, marked and unmarked. Not checked: night in Studio, seat and head height in a real seat, driving. Small flaws: thin door-edge line across the navy band, no unit number, slight highlight kinks.
