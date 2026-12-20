@@ -4,6 +4,23 @@ Ordered backlog. Statuses: **impl** (code written), **static** (build + lint + t
 
 Plan: `Blueprint v1.txt`. Findings: `Audit.md`. State: `PROJECT_STATUS.md`.
 
+## BASE GAME PLAN (2026-12-20, beats everything below)
+Goal: one playable loop per role, proven in Studio, on the downtown map. No new vehicles, uniforms, map or props until it passes. Done = the checklist in `Base Game Directive v1.txt` section 5.
+
+| Wave | Work | Owner | Status | Passes when |
+| --- | --- | --- | --- | --- |
+| 1a | New HUD, menu, driving controls, phone layout (`UI_SPEC.md`) | UI/UX | building | Studio shots at desktop and phone sizes, every old button reachable |
+| 1b | Custody, grounds, robbery checks, respawn, shutdown fixes (12 items from the 2026-12-20 audit) | Backend | building | QA review, then solo Studio checks |
+| 1c | Vault notes: blueprint, alignment matrix, roadmap, decisions, backlog | Docs | drafting | Lead review |
+| 2 | Independent review of 1a and 1b, try to break them | QA | after wave 1 | Findings fixed |
+| 3 | Role walkthroughs in Studio, start to finish: GPD patrol and call, fire, EMS patient to hospital, tow, mechanic, trucker, Public Works, stocker | Lead, World for map faults | todo | Each loop finishes without admin commands |
+| 4 | Panels onto the new UI pattern: jobs, MDT, phone, store, locker, dealer | UI/UX | after the HUD prototype is reviewed | Same checks as 1a |
+| 5 | Live map choice: move published servers from the placeholder to downtown | World, Kendrick's OK | todo | Loops pass, frame rate and memory measured |
+| 6 | Two-account test: cuff, escort, seat, arrest, jail, stops, ID, tickets, shared calls, voice | Kendrick plus a second account | todo | Steps in the vault testing checklist |
+| 7 | Cash and bank split, then losing what you carry on death, evasion penalties, bank robbery losses, jurisdiction | Backend | parked: values not decided, Kendrick said not now (2026-12-20) | |
+
+Seen working in Studio 2026-12-20 (solo, old HUD): clean server start, joining GPD, fleet officer, spawning and driving a patrol car, emergency lights.
+
 ## Foundation
 | Task | Status | Commit |
 | --- | --- | --- |

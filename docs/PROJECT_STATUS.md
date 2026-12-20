@@ -2,15 +2,15 @@
 
 Updated: 2026-12-20
 
+## Checkpoint: base game push (read this first)
+Follow the BASE GAME PLAN at the top of `TASKS.md`. Wave 1 is being built. Vehicle and uniform work below is deferred by the base game directive. Open decisions (money split, penalties, robbery numbers, arrest bonus) are parked: Kendrick said they are not important right now, which is not a yes to any of the suggested values.
 
-
-
-## Do this first: Kendrick's order, 2026-12-20, 6:35 AM
+## Deferred: vehicle and uniform order from 2026-12-20, 6:35 AM
 1. **GPD holster.** Rebuild it as a Safariland style duty holster (6360 type: hood, thumb release, molded shell, belt drop) with a Glock 17 shape pistol. Right side of the belt, grip back. Compare the mag and cuff holders with Zero9 ("09") and Rhino holsters. Look at real photos first: image search in the browser pane works, wait longer than 6 seconds for the pictures to load. Reference photos stay out of the repo, no brand names on the model. Code: `build_holster`, `gun_shape`, `shell_shape` and `build_belt` in `tools/blender/uniforms/gear_parts.py`. Rules: `docs/UNIFORMS.md`. Send Kendrick pictures.
 2. **CSHP Mustang**, before the Tahoe. Not started, no name yet.
 3. **CSHP Tahoe**: `docs/previews/sentinel/REVIEW.md`.
 
-This order beats anything older below, including "vehicles first".
+Replaced by the base game push above.
 
 ## Handoff 2026-12-20, 4:35 AM (read this first)
 - **Durango (Danton Mesa): finished up to the upload.** CSHP_SUV uses it. Seen in Studio Edit, marked and unmarked, day and night with lamps forced on. Not uploaded, not driven, so players still get the code-built car. Packages on it: Regular, Unmarked, Slicktop (`printed = true` hides the lettering ones until they get their own sheets).
