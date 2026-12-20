@@ -1,4 +1,4 @@
-"""Danton Mesa Pursuit v3: original police SUV in the proportions of a 2021 to 2024 Dodge Durango Pursuit. Gates A to C: body, lamps, grille, glass, wheels and trim.
+"""Danton Mesa Pursuit v3: original police SUV in the proportions of a 2021 to 2024 Dodge Durango Pursuit. Body, lamps, grille, glass, wheels and trim.
 
 How the body is made (nothing is shared with danton_mesa.py):
   1. MASTER SURFACES. Six large cubic B-spline patches with a few widely spaced control points: side, tail, nose, cabin top
@@ -13,16 +13,14 @@ How the body is made (nothing is shared with danton_mesa.py):
 x forward from the rear axle, y left, z up, metres.
   blender -b --factory-startup --python tools/blender/danton_mesa_v3.py -- build|check|render [args]
 
-Notes for gate D (state after gate C2):
+Notes (state after gate D):
 - Axes: x forward from the rear axle, y left, z up, metres. lines(), the nets and every from_side/from_rear height are PHOTO heights. build()
-  drops everything except the wheels by RIDE at the very end, so finished height = photo height - RIDE. New parts made through put() or obj()
-  inside build(), before that drop, use photo heights and need no correction.
-- The baked paint normal map is OFF: it gave ragged highlights in gloss. --map turns it back on for a test. Paint keeps its UV sheet for the livery.
-- Hood is the only panel split once more (finer), because its facets showed. Other panels can have the same if triangles allow.
-- Materials are separate so the game can light them: TailRed (tail bar and bars), Clear (running lights), Optic (projectors, fogs), Amber, Red (reflectors).
-- Wheels: 20 in look rim (big() in steel()), tire from TREAD. Tread and lettering are in the tire maps. WheelCap hides the lug nuts, so none are built.
-- Glass is opaque until the cabin exists: change TONE Glass and drop the Core_ boxes then.
-- Budget 55,000 for the finished police car. Run: -- build, or -- render <folder> gloss|clay <view ...>. Add a time limit to every run.
+  drops everything except the wheels by RIDE at the very end, so finished height = photo height - RIDE.
+- Police gear, cabin, underbody and livery sheets: danton_mesa_gear.py (called from build(); --bare leaves them out). Livery art: mesa_livery.py.
+- Part names, textures, .glb/.fbx and the review renders from the exported file: export_mesa.py. What the game needs: docs/previews/mesa_v3/HANDOFF.md.
+- The baked paint normal map is OFF: it gave ragged highlights in gloss (--map turns it on). Paint keeps its UV sheet for dirt and shading.
+- FINER panels are split once more because their facets showed. The door paint is coarse, the printed sheet over it is fine (SMOOTH in the gear file).
+- Budget 55,000 with one wheel set: 54.7k used. Run: -- build, or -- render <folder> gloss|clay <view ...>. Add a time limit to every run.
 """
 import bpy, math, os, sys
 import numpy as np
@@ -557,8 +555,8 @@ def panels():
 
 
 # ---------------------------------------------------------------- scene
-COL, MATS, FINE, FACTS, TEX = None, {}, False, {}, {}
-TONE = {"Paint": (.27, .275, .28, .36), "Black": (.010, .010, .011, .28), "Trim": (.0085, .0085, .0095, .34), "Glass": (.012, .014, .016, .06), "Lens": (1, 1, 1, .03), "Grille": (.022, .022, .024, .42), "Dark": (.006, .006, .006, .9), "Rubber": (.010, .010, .011, .55),
+COL, MATS, FINE, FACTS, TEX, GEAR = None, {}, False, {}, {}, "--bare" not in sys.argv     # --bare builds the car without police gear and cabin
+TONE = {"Paint": (.27, .275, .28, .36), "Black": (.0035, .0035, .004, .10), "Band": (.0030, .0030, .0035, .06), "Trim": (.0085, .0085, .0095, .34), "Glass": (.012, .014, .016, .06), "Lens": (1, 1, 1, .03), "Grille": (.022, .022, .024, .42), "Dark": (.006, .006, .006, .9), "Rubber": (.010, .010, .011, .55),
         "Steel": (.026, .026, .028, .42), "Cap": (.62, .62, .64, .18), "Chrome": (.55, .56, .58, .22), "Bezel": (.030, .030, .033, .40), "Reflector": (.50, .51, .53, .22), "Clear": (.40, .42, .44, .16), "Optic": (.09, .10, .11, .04), "Red": (.23, .006, .008, .22), "TailRed": (.72, .012, .014, .20), "Silver": (.58, .59, .61, .30), "WheelCap": (.80, .81, .83, .34), "Amber": (.62, .13, .008, .28), "Plate": (.55, .56, .57, .5), "Mirror": (.35, .37, .40, .05), "Tire": (.022, .022, .023, .82)}
 METAL = ("Cap", "Chrome", "Reflector", "Mirror")
 
@@ -570,6 +568,7 @@ def mat(name):
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name); m.use_nodes = True; m.use_backface_culling = True; b = shader(m); c = TONE[name]; m.diffuse_color = (*c[:3], 1); MATS[name] = m; nt = m.node_tree
     b.inputs["Base Color"].default_value = (*c[:3], 1); b.inputs["Roughness"].default_value = c[3]; b.inputs["Specular IOR Level"].default_value = 0 if name == "Dark" else .5; b.inputs["Metallic"].default_value = 1 if name in METAL else .6 if name == "WheelCap" else 0
+    if name in ("Glass", "BarGlass") and GEAR: b.inputs["Alpha"].default_value = .55 if name == "Glass" else .16; m.surface_render_method = "BLENDED"
     if name == "Lens":                                                       # clear cover: see-through, with the reflection of the surface
         o = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"); t, g, f, x = (nt.nodes.new(k) for k in ("ShaderNodeBsdfTransparent", "ShaderNodeBsdfGlossy", "ShaderNodeFresnel", "ShaderNodeMixShader")); g.inputs["Roughness"].default_value = .04; f.inputs[0].default_value = 1.5
         for a, b_ in ((f.outputs[0], x.inputs[0]), (t.outputs[0], x.inputs[1]), (g.outputs[0], x.inputs[2]), (x.outputs[0], o.inputs[0])): nt.links.new(a, b_)
@@ -803,7 +802,8 @@ def rear(L, skins):
     pad(m([(-.976, .717, 1.131), (-.933, .763, 1.130), (-.883, .798, 1.132), (-.864, .809, 1.144), (-.851, .817, 1.163), (-.842, .822, 1.185)]).seg(0, 1, n), m([(-.976, .715, 1.106), (-.936, .757, 1.105), (-.891, .792, 1.109), (-.857, .811, 1.126), (-.838, .821, 1.156), (-.826, .828, 1.186)]).seg(0, 1, n), "TailRed")
     pad(m([(-.976, .714, 1.099), (-.935, .756, 1.098), (-.886, .793, 1.102), (-.850, .814, 1.122), (-.829, .824, 1.151), (-.817, .831, 1.187)]).seg(0, 1, n), m([(-.976, .712, 1.073), (-.934, .754, 1.072), (-.886, .791, 1.077), (-.846, .815, 1.106), (-.818, .827, 1.141), (-.800, .836, 1.188)]).seg(0, 1, n), "TailRed")
     q = L["SPLIT"]; w = unit_(np.cross(normal(q), np.gradient(q, axis=0))); put("Rear_Lamp", "Dark", ribbon(land(q - w * .0028), land(q + w * .0028), .004, -.0016, .3, out=out))
-    put("Rear_Lamp", "Silver", lettering("DANTON", .168, 1.1955, .0180, .0640, .0030, .22), 1)
+    put("Rear_Lamp", "Silver", lettering("DANTON", .200, 1.1915, .0260, .0760, .0060, .24), 1)
+    y_ = np.linspace(-.50, .50, 13); e_ = step(np.abs(y_), .36, .50); put("Rear_Lamp", "TailRed", ribbon(from_rear(y_, 1.232 - .018 * e_), from_rear(y_, 1.180 + .026 * e_), .0155, .0035, .10, out=out, mid=.0006), 1)
     # underside of the bar, over the hollow for the plate
     q = h[-9:]; q = q[q[:, 1] < .40]; q = np.concatenate([q, q[-2::-1] * (1, -1, 1)]); put("Rear_Lamp", "Black", loft([q + (.001, 0, .0005), q + (.016, 0, -.001), q + (.034, 0, .001)], closed=False, out=(-.1, 0, -1)), 1)
     c = from_rear(0, 1.083); c = c + X * (hollow(0, 1.083) - .013); e2 = unit_(from_rear(0, 1.14) + X * hollow(0, 1.14) - from_rear(0, 1.05) - X * hollow(0, 1.05)); e1 = np.array([0, -1.0, 0]); n = unit_(np.cross(e1, e2)); n = -n if n[0] > 0 else n
@@ -846,9 +846,9 @@ def on_glass(up=.0011):
 def greenhouse(L):
     Y = np.array([0, 1.0, .2]); og = on_glass(); rim = lambda a, b, up=.0030, **k: loft([og(a, up), og((a + b) / 2, up), og(b, up)], **k)
     for nm in ("FG", "RG", "QG"):
-        o = clean(L[nm], .004); put("Glass_Seal", "Rubber", loft([inset(o, -.0035, .0008), inset(o, .0085, -.0006)], out=Y)); put("Glass_Band", "Black", rim(inset(o, .007, .0034), inset(o, .030 if nm != "FG" else .022, .0034), out=Y))
-    o = whole(L["WS"]); f = np.array(L["RWE"]); f[-1, 1] = 0; i = int(np.argmax(np.linalg.norm(np.diff(f, axis=0) * (0, 1, 0), axis=1) * (np.arange(len(f) - 1) < 8))); f = np.concatenate([f[:i + 1], land(f[i] + (f[i + 1] - f[i]) * np.array([.12, .28, .5, .75])[:, None]), f[i + 1:]]); f = np.concatenate([f, f[-2::-1] * (1, -1, 1)]); k = step(-o[:, 0], -2.75, -2.3); put("Glass_Seal", "Rubber", loft([inset(o, -.0030, .0020), inset(o, .008, .0010, on=on_cab)], out=(1, 0, 1)), 1); put("Glass_Band", "Black", rim(inset(o, .006, .0042, on=on_cab), inset(o, .050 - .012 * k, .0042, on=on_cab), .0032, out=(1, 0, 1)), 1)
-    put("Glass_Seal", "Rubber", loft([inset(f, -.0035, .0008, False), inset(f, .0065, .0006, False)], closed=False, out=(-1, 0, .5)), 1); put("Glass_Band", "Black", rim(inset(f, .005, .0024, False), inset(f, .045, .0024, False), closed=False, out=(-1, 0, .5)), 1)
+        o = clean(L[nm], .004); put("Glass_Seal", "Band", loft([inset(o, -.0035, .0008), inset(o, .0085, -.0006)], out=Y)); put("Glass_Band", "Band", rim(inset(o, .007, .0034), inset(o, .030 if nm != "FG" else .022, .0034), out=Y))
+    o = whole(L["WS"]); f = np.array(L["RWE"]); f[-1, 1] = 0; i = int(np.argmax(np.linalg.norm(np.diff(f, axis=0) * (0, 1, 0), axis=1) * (np.arange(len(f) - 1) < 8))); f = np.concatenate([f[:i + 1], land(f[i] + (f[i + 1] - f[i]) * np.array([.12, .28, .5, .75])[:, None]), f[i + 1:]]); f = np.concatenate([f, f[-2::-1] * (1, -1, 1)]); k = step(-o[:, 0], -2.75, -2.3); put("Glass_Seal", "Band", loft([inset(o, -.0030, .0020), inset(o, .008, .0010, on=on_cab)], out=(1, 0, 1)), 1); put("Glass_Band", "Band", rim(inset(o, .006, .0042, on=on_cab), inset(o, .050 - .012 * k, .0042, on=on_cab), .0032, out=(1, 0, 1)), 1)
+    put("Glass_Seal", "Band", loft([inset(f, -.0035, .0008, False), inset(f, .0065, .0006, False)], closed=False, out=(-1, 0, .5)), 1); put("Glass_Band", "Band", rim(inset(f, .005, .0024, False), inset(f, .045, .0024, False), closed=False, out=(-1, 0, .5)), 1)
     # satin strip along the top of the sill
     x = np.linspace(.60, 2.50, 11); z = .418 - .010 * step(x, 1.0, 2.5); put("Sill", "Chrome", ribbon(from_side(x, z - .002), from_side(x, z - .026), .001, -.0035, .2))
     # door handles
@@ -931,7 +931,7 @@ def steel():
     fp, ff = lathe([(.1035, .2360), (.1125, .2430), (.1165, .2395), (.1100, .2300), (.0560, .2180), (.0350, .2125)], 32); ar = areas(fp, ff); rad = unit_(np.array([fp[f].mean(0) for f in ff]) * (1, 0, 1)); ok = np.array([a @ (U + r if i < 32 else U - r) for i, (a, r) in enumerate(zip(ar, rad))]); flange = (fp, [f if o > 0 else f[::-1] for f, o in zip(ff, ok)])
     cap_ = loft([oval((0, y, 0), *e, r, r, 24) for y, r in ((.046, .0930), (.080, .0915), (.0855, .0865), (.0868, .0700), (.0852, .0670), (.0852, .0400), (.0868, .0370))], out=U, cap=True); rotor = loft([oval((0, y, 0), *e, r, r, 24) for y, r in ((.004, .212), (.018, .07))], out=U); back = loft([oval((0, y, 0), *e, r, r, 20) for y, r in ((-.094, .241), (-.060, .205))], out=-U, cap=True)
     big = lambda g: (np.asarray(g[0]) * (1.082, 1, 1.082), g[1])              # 20 in look
-    return {"Steel": [big(disc), big(flange)], "WheelCap": [cap_], "Bezel": [big(rotor), big(back)]}
+    return {"Steel": [big(disc), big(flange)], "WheelCap": [cap_], "Bezel": [big(rotor), big(back), badge(np.array([0, .0850, .0]), -e[0], e[1], U, .92, .0045)]}
 
 
 def wheels():
@@ -955,6 +955,7 @@ def box(name, lo, hi):
 
 
 PARTS = []
+FINER = ("Hood", "Bumper_Rear")
 
 
 def finer(p, n=2):
@@ -1074,7 +1075,7 @@ def build(save=None):
         if isinstance(p, tuple):
             if p[0] == "SPOILER": spoiler(*p[1:])
             continue
-        if p.name == "Hood" and not FINE: q, g, m = finer(p, 1); p.P, p.F, p.N, p.skin = q, g, m, len(g)          # the one panel whose highlights show facets
+        if p.name in FINER and not FINE: q, g, m = finer(p, 1); p.P, p.F, p.N, p.skin = q, g, m, len(g)          # the panels whose highlights show facets
         if p.name in STAND: skins[p.name] = (p.P, p.F[:p.skin]); skins[p.name + "*"] = (p.P, p.F[:p.skin], p.N, p.centre); continue
         if FINE and p.mat == "Paint":
             q, g, m = finer(p); (obj if p.centre else both)(p.name, q, g, m, p.mat); continue
@@ -1084,12 +1085,16 @@ def build(save=None):
             continue
         (obj if p.centre else both)(p.name, p.P, p.F, p.N, p.mat)
     front(L, skins); rear(L, skins); greenhouse(L); seams(L)
-    for (a, m), (P, F) in GEO.items(): o = obj(a + "_" + m, *weld(P, F), None, m); o.data.set_sharp_from_angle(angle=math.radians(30 if m == "Dark" else 42))
-    c = lines(); moulding("Arch_Front", c["farch"], 0, 1, 28); moulding("Arch_Rear", c["rarch"], 0, 1, 28); wheels()
-    for nm, a, b in (("Core_Mid", (.64, -.80, .33), (2.45, .80, 1.2)), ("Core_Long", (.55, -.62, .34), (3.62, .62, 1.0)), ("Core_Tail", (-.80, -.62, .47), (.65, .62, 1.15))): box(nm, a, b)
+    if GEAR: import danton_mesa_gear as G; G.fit(globals(), L)
+    for (a, m), (P, F) in GEO.items():
+        P, F = weld(P, F)
+        if m == "Band": obj(a + "_" + m, P, F, normal(land(P)), m); continue                  # flush with the glass: it takes the normal of the body, so it can't catch light on its own
+        o = obj(a + "_" + m, P, F, None, m); o.data.set_sharp_from_angle(angle=math.radians(30 if m == "Dark" else 42))
+    c = lines(); moulding("Arch_Front", c["farch"], 0, 1, 24); moulding("Arch_Rear", c["rarch"], 0, 1, 24); wheels()
+    for nm, a, b in () if GEAR else (("Core_Mid", (.64, -.80, .33), (2.45, .80, 1.2)), ("Core_Long", (.55, -.62, .34), (3.62, .62, 1.0)), ("Core_Tail", (-.80, -.62, .47), (.65, .62, 1.15))): box(nm, a, b)
     for nm, x in (("F", WB), ("R", .02)):
         for s in (1, -1):
-            a = np.radians(np.linspace(-4, 184, 20)); P = np.array([(x + .47 * math.cos(t), s * y, .42 + .47 * math.sin(t)) for y in (.60, .915) for t in a]); n = 20; obj("Well_" + nm + ("L" if s > 0 else "R"), P, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], None, "Dark")
+            a = np.radians(np.linspace(-4, 184, 20)); P = np.array([(x + .575 * math.cos(t), s * y, .42 + .505 * math.sin(t)) for y in (.60, .895) for t in a]); n = 20; obj("Well_" + nm + ("L" if s > 0 else "R"), P, [[i, i + 1, n + i + 1, n + i] if s > 0 else [n + i, n + i + 1, i + 1, i] for i in range(n - 1)], None, "Dark")          # faces look at the axle
     for o in COL.objects:
         if not o.name.startswith(("Wheel_", "Tire")): o.data.transform(Matrix.Translation((0, 0, -RIDE)))
     if skin_:

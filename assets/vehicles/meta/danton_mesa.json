@@ -1,0 +1,25 @@
+{
+ "name": "Danton Mesa Pursuit",
+ "length": 15.429,
+ "width": 5.776,
+ "height": 5.29,
+ "frontAxleZ": -4.475,
+ "rearAxleZ": 4.475,
+ "trackHalf": 2.42,
+ "wheelRadius": 1.138,
+ "wheelWidth": 0.738,
+ "frontZ": -7.706,
+ "rearZ": 7.724,
+ "seatRowsZ": [
+  0.063,
+  2.828
+ ],
+ "dualRear": false,
+ "roofY": 5.224,
+ "lightbarZ": 0.322,
+ "liveries": [
+  "slick",
+  "cshp"
+ ],
+ "tris": 54669
+}

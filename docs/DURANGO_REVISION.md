@@ -153,3 +153,12 @@ Then gate D as written: push bar, light bar, spotlights, cabin, see-through glas
 
 ### Gate C2, 2026-12-19: passed (lead looked at side, rear and the photo sheet)
 Stance, wheels, front corner and dark trim fixed. 43,476 triangles; the finished Striker is 39,042. Carried into gate D: grey window bands, tail bar middle, ragged door and rear-corner highlights, no underbody. Still not seen in Roblox.
+
+### Gate D, 2026-12-19: built, lead saw day front, rear, side and night front. Not in Roblox yet
+54,669 triangles. Wiring notes: `docs/previews/mesa_v3/HANDOFF.md`.
+Lead notes: tires are too dusty grey for a car this clean (darken, keep the tread). Fender HIGHWAY PATROL washes out in side sun (raise roughness on the lettering). Glass could be darker. Paint is satin, the photos are gloss.
+Still to do, in order:
+1. LLM Council on the renders, then those fixes.
+2. `build.py -- --luau`, STYLES entry and CSHP_SUV row, look at it in Studio Edit with lights off and on.
+3. Package rules. Lead's plan: keep the standard printed car plus Unmarked; K-9, Supervisor and Traffic get their own printed sheets later; hide Ghost on this car. Brighter `brakeOff` for this style only.
+4. Upload once permissions are on, then drive test: wheel clearance, seat, frame rate.

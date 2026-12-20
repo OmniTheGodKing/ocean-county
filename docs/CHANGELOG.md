@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-19
+- Highway patrol Durango (Danton Mesa Pursuit) modeled with police gear, cabin and livery. Not in the game yet.
+- GPD officer uniform, second version, checked on an avatar in Studio Edit. Not in the game yet.
 - New uniforms started from Kendrick's designs: first GPD officer modeled, not in the game yet.
 - Nobody can put a car away any more. Personal cars come out only at Greenville Motors (or the repair shop after a tow there). Job vehicles still use their pads, agencies their fleet officer. Homes don't hand out cars. Greenville Motors has a second pickup pad.
 - During a traffic stop you can't switch team, take out another car or use recovery.

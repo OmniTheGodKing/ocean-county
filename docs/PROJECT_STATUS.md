@@ -4,13 +4,13 @@ Updated: 2026-12-19
 
 
 
-## Handoff 2026-12-19, evening (read this first)
+## Handoff 2026-12-19, 11 PM (read this first)
 - **Uniforms (Kendrick's newest request):** GPD officer done and seen in Studio Edit, standing, running and sitting. Not in the game: needs uploads. Notes in `docs/UNIFORMS.md`. The other five wait for Kendrick's okay on this one.
-- **Durango:** gate C2 passed. Gate D (police gear, cabin, CSHP paint, export) is running. Then council review, Studio, Vehicles.luau. Taurus after that.
+- **Durango, NEXT:** gate D is built (police gear, cabin, CSHP paint, export). Follow the four steps at the bottom of `docs/DURANGO_REVISION.md`, starting with the council. Taurus after that.
 - **Cars can't be put away** (Kendrick). Personal cars only at Greenville Motors. Tested solo. Traffic stop locks need two players.
 - **Also done:** downtown shade variation, window lights on the glass (both seen in Studio), traffic stop reason text closed, Berkeley list in TASKS corrected.
 - **Blocked on Kendrick:** asset read and write in Studio's MCP permissions, a yes on ambient audio.
-- 5-hour limit resets 9:30 PM Eastern. A restart is set for 9:43 PM while the app stays open.
+- Paused at 80% of the 5-hour limit. Resets 2:40 AM Eastern Dec 20. A restart is set for 2:53 AM while the app stays open.
 
 ## Handoff 2026-12-19, early afternoon
 - **Next:** Durango gate C. Brief is at the bottom of `docs/DURANGO_REVISION.md`. Gates A and B passed. Taurus waits for the Durango.
