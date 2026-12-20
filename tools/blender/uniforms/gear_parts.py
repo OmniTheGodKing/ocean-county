@@ -291,21 +291,18 @@ def build_collar(g, M, C):
 
 def build_chest(g, M, C):
     N = "UpperTorso"
-    # magazine pouches: open top with the magazine showing
-    for i, a in enumerate((-0.505, -0.235)):
-        lo = [box(FRONT, a, 2.665, 0.595, 0.262, 0.40, 0.105, 0.02, 1, taper=(0.94, 0.97)), box(FRONT, a, 2.91, 0.6, 0.21, 0.29, 0.065, 0.015, 1)]
-        hi = [box(FRONT, a, 2.665, 0.595, 0.262, 0.40, 0.105, 0.022, 5, M["cordura"], taper=(0.94, 0.97)), box(FRONT, a, 2.91, 0.6, 0.21, 0.29, 0.065, 0.015, 4, M["polymer"])]
-        for k in (-0.055, 0, 0.055):
-            hi.append(box(FRONT, a + k, 2.97, 0.66, 0.018, 0.14, 0.012, 0.005, 2, M["polymer"]))
-        hi.append(box(FRONT, a, 2.842, 0.685, 0.25, 0.036, 0.022, 0.007, 3, M["web"]))
-        hi.append(box(FRONT, a, 2.665, 0.693, 0.235, 0.07, 0.015, 0.005, 3, M["web"]))
-        hi.append(box(FRONT, a, 2.56, 0.693, 0.06, 0.16, 0.013, 0.005, 3, M["web"]))
-        hi.append(stitch(FRONT, rect(a, 2.66, 0.205, 0.33), 0.6985, M["thread"], closed=True))
+    # three slim magazine pouches with a pull tab over each, like the design
+    for i, a in enumerate((-0.60, -0.40, -0.20)):
+        lo = [box(FRONT, a, 2.665, 0.595, 0.185, 0.42, 0.085, 0.018, 1), box(FRONT, a, 2.80, 0.61, 0.192, 0.17, 0.09, 0.016, 1)]
+        hi = [box(FRONT, a, 2.665, 0.595, 0.185, 0.42, 0.085, 0.018, 5, M["cordura"]), box(FRONT, a, 2.80, 0.61, 0.192, 0.17, 0.09, 0.014, 5, M["cordura"])]
+        hi.append(box(FRONT, a, 2.76, 0.695, 0.07, 0.17, 0.014, 0.005, 3, M["web"]))
+        hi.append(stitch(FRONT, rect(a, 2.80, 0.16, 0.135), 0.6995, M["thread"], closed=True))
+        hi.append(stitch(FRONT, [(a - 0.07, 2.485), (a + 0.07, 2.485)], 0.6795, M["thread"]))
         g.add("mag_pouch_%d" % (i + 1), N, lo, hi, 1.0)
 
     # body camera
-    a, b = 0.135, 2.775
-    F2 = FRONT @ Matrix.Translation((a, b, 0.6)) @ Matrix.Scale(1.13, 4) @ Matrix.Translation((-a, -b, -0.6))
+    a, b = 0.14, 2.72
+    F2 = FRONT @ Matrix.Translation((a, b, 0.6)) @ Matrix.Scale(0.92, 4) @ Matrix.Translation((-a, -b, -0.6))
     lo = [prism(F2, rrect(a, b, 0.33, 0.41, 0.045, 2), 0.6, 0.735, 0.02, 1)]
     hi = [prism(F2, rrect(a, b, 0.33, 0.41, 0.045, 6), 0.6, 0.735, 0.02, 5, M["polymer"])]
     hi.append(ribbon(F2, rrect(a, b, 0.265, 0.345, 0.03, 5), 0.008, 0.728, 0.739, M["pit"], closed=True))
@@ -440,7 +437,9 @@ def build_belt(g, M, C):
     g.add("buckle", N, lo, hi, 1.0)
 
     f = lambda a, b=z: FRONT @ Matrix.Translation((a, b, 0.53))
-    flap_pouch(g, M, "cuff_case", f(-0.255, z - 0.03), 0.27, 0.36, 0.17, 1.2, snap=0.043, flap=0.72)
+    flap_pouch(g, M, "cuff_case", f(-0.275, z - 0.03), 0.25, 0.34, 0.15, 1.2, snap=0.024, flap=0.66)
+    for i, a in enumerate((-0.53, -0.765)):  # magazine pouches where the gun used to hang
+        flap_pouch(g, M, "mag_pouch_%d" % (i + 1), f(a, z - 0.03), 0.2, 0.38, 0.15, 1.1, snap=0.02, flap=0.5)
     # back row, seen left to right from behind
     b = lambda a, bb=z - 0.04: BACK @ Matrix.Translation((a, bb, 0.53))
     flap_pouch(g, M, "pouch_back_1", b(-0.82), 0.27, 0.42, 0.17, 0.95, snap=0.02)
@@ -461,61 +460,124 @@ def build_belt(g, M, C):
     hi.append(box(m, 0, 0.175, 0.035, 0.11, 0.06, 0.011, 0.004, 2, M["grip"]))
     g.add("radio", N, lo, hi, 0.85)
 
-    for a in (-0.70, 0.37):
-        m = FRONT @ Matrix.Translation((a, z, 0.53))
-        g.add("keeper", N, box(m, 0, 0, 0, 0.055, 0.31, 0.045, 0.01, 1), [box(m, 0, 0, 0, 0.055, 0.31, 0.045, 0.01, 4, M["leather"]), lathe(m @ Matrix.Translation((0, 0.06, 0.043)), [(0.014, 0), (0.01, 0.006), (0, 0.007)], 16, M["gun"])], 0.8)
+
+def gun_shape(m, M, body, grip_mat, depth):
+    """Pistol muzzle down, grip to the rear at a real grip angle. Returns low and high pieces."""
+    d = depth
+    slide = lambda k: rrect(0.075, 0.28, 0.175, 0.42, (0, 0, 0.025, 0.035), k)
+    grip = [(0.0, 0.22), (0.02, 0.44), (-0.04, 0.445), (-0.375, 0.575), (-0.442, 0.408), (-0.12, 0.275), (-0.06, 0.2)]
+    sight = lambda seg, mt: box(m, 0.075, 0.49, -0.03, 0.05, 0.022, 0.06, 0.006, seg, mt)
+    lo = [prism(m, slide(2), -d, d, 0.016, 1, top_only=False), prism(m, grip, -d * 0.88, d * 0.88, 0.022, 2, top_only=False), sight(1, None)]
+    hi = [prism(m, slide(5), -d, d, 0.014, 4, body, top_only=False), prism(m, grip, -d * 0.88, d * 0.88, 0.022, 6, grip_mat, top_only=False), sight(3, body)]
+    for k in range(7):  # slide serrations
+        hi.append(box(m, 0.095, 0.335 + k * 0.02, d - 0.004, 0.12, 0.008, 0.008, 0.002, 1, M["pit"]))
+    hi.append(box(m, 0.005, 0.34, d - 0.006, 0.01, 0.26, 0.007, 0.002, 1, M["pit"]))
+    hi.append(prism(m, [(-0.09, 0.305), (-0.06, 0.425), (-0.335, 0.53), (-0.385, 0.425)], d * 0.75, d * 0.97, 0.008, 3, grip_mat))  # grip panel
+    hi.append(prism(m, [(-0.36, 0.585), (-0.392, 0.578), (-0.46, 0.405), (-0.43, 0.4)], -d * 0.95, d * 0.97, 0.006, 3, M["gun"], top_only=False))  # magazine base
+    return lo, hi
+
+
+SHELL = [(-0.10, -0.60), (0.125, -0.60), (0.155, -0.57), (0.165, -0.30), (0.175, 0.10), (0.17, 0.25), (0.02, 0.25), (-0.05, 0.19), (-0.15, 0.15), (-0.205, 0.08), (-0.21, -0.08), (-0.165, -0.17), (-0.13, -0.28), (-0.12, -0.58)]
+
+
+def shell_shape(m, M, d):
+    lo = [prism(m, SHELL, -d, d, 0.034, 2, top_only=False)]
+    hi = [prism(m, SHELL, -d, d, 0.034, 6, M["polymer"], top_only=False)]
+    guard = smooth_path([(-0.04, 0.12), (-0.13, 0.10), (-0.175, 0.04), (-0.175, -0.05), (-0.12, -0.12), (-0.04, -0.13)], 18).tolist()
+    hi.append(prism(m, guard, d - 0.012, d + 0.014, 0.016, 5, M["polymer"]))
+    hi.append(prism(m, [(-0.01, -0.54), (0.10, -0.54), (0.12, 0.2), (0.02, 0.2)], d - 0.012, d + 0.01, 0.012, 4, M["polymer"]))
+    for p in ((-0.075, -0.32), (-0.075, -0.47)):
+        hi.append(lathe(m @ Matrix.Translation((*p, d - 0.002)), [(0.015, 0), (0.014, 0.006), (0.008, 0.007), (0.007, 0.003), (0, 0.003)], 16, M["gun"]))
+    return lo, hi
 
 
 def build_holster(g, M, C):
-    """Pistol seated in a molded holster, right front corner of the belt, canted like the design."""
-    N = "LowerTorso"
-    m = frame((0.665, 0.79, 2.265), 13, tilt=7, roll=-16)
-    # bracket to the belt
-    lo = [box(m, 0.0, -0.12, -0.26, 0.2, 0.46, 0.2, 0.02, 1)]
-    hi = [box(m, 0.0, -0.12, -0.26, 0.2, 0.46, 0.2, 0.02, 4, M["polymer"])]
-    shell = [(-0.115, -0.60), (0.135, -0.60), (0.155, -0.57), (0.165, -0.30), (0.175, 0.10), (0.165, 0.24), (0.03, 0.26), (-0.06, 0.17), (-0.15, 0.13), (-0.205, 0.06), (-0.21, -0.10), (-0.165, -0.19), (-0.15, -0.30), (-0.14, -0.57)]
-    lo.append(prism(m, shell, -0.095, 0.105, 0.032, 2, top_only=False))
-    hi.append(prism(m, shell, -0.095, 0.105, 0.032, 6, M["polymer"], top_only=False))
-    # molded relief: trigger guard, slide channel, sight rail, rolled mouth, muzzle band
-    hi.append(prism(m, smooth_path([(-0.04, 0.10), (-0.13, 0.08), (-0.18, 0.02), (-0.18, -0.07), (-0.12, -0.14), (-0.04, -0.15)], 18).tolist(), 0.09, 0.122, 0.016, 5, M["polymer"]))
-    hi.append(prism(m, [(-0.02, -0.54), (0.09, -0.54), (0.11, 0.2), (0.02, 0.2)], 0.09, 0.116, 0.012, 4, M["polymer"]))
-    hi.append(ribbon(m, [(0.125, -0.54), (0.145, 0.2)], 0.012, 0.1, 0.113, M["polymer"], bev=0))
-    hi.append(box(m, 0.005, -0.525, 0.09, 0.27, 0.05, 0.024, 0.008, 3, M["polymer"]))
-    hi.append(box(m, 0.0, -0.36, 0.095, 0.29, 0.014, 0.018, 0.005, 2, M["polymer"]))
-    for p in ((-0.1, -0.30), (-0.1, -0.45), (0.135, 0.12)):
-        hi.append(lathe(m @ Matrix.Translation((*p, 0.102)), [(0.017, 0), (0.016, 0.008), (0.009, 0.009), (0.008, 0.004), (0, 0.004)], 16, M["gun"]))
-    g.add("holster", N, lo, hi, 1.0)
+    """Duty holster on the outside of the right thigh, just under the hand. It rides on the upper leg, so it moves with it
+    and never cuts into the arm. Node "Holster" becomes the right upper leg's mesh (the cargo pocket is on the left only)."""
+    N, k, up = "Holster", 0.88, (0, 0, 1)
+    z = 1.455
+    m = frame((1.0, 0.07, z), 90)
+    # hanger plate against the leg, up to the belt
+    plate = [(-0.15, -0.30), (0.15, -0.30), (0.17, -0.26), (0.17, 0.22), (0.10, 0.34), (0.10, 0.60), (-0.10, 0.60), (-0.10, 0.34), (-0.17, 0.22), (-0.17, -0.26)]
+    lo = [prism(m, plate, -0.02, 0.05, 0.014, 1)]
+    hi = [prism(m, plate, -0.02, 0.05, 0.014, 4, M["polymer"]), stitch(m, [(-0.075, 0.36), (-0.075, 0.58)], 0.0495, M["thread"], h=0.003), stitch(m, [(0.075, 0.36), (0.075, 0.58)], 0.0495, M["thread"], h=0.003)]
 
-    # pistol: slide up out of the holster, grip to the rear
-    slide = rrect(0.075, 0.28, 0.175, 0.42, (0, 0, 0.025, 0.035), 2)
-    grip = [(0.0, 0.10), (0.02, 0.36), (-0.09, 0.41), (-0.30, 0.54), (-0.345, 0.53), (-0.405, 0.375), (-0.385, 0.335), (-0.17, 0.20), (-0.12, 0.10)]
-    lo = [prism(m, slide, -0.062, 0.062, 0.016, 1, top_only=False), prism(m, grip, -0.055, 0.055, 0.02, 1, top_only=False), box(m, 0.075, 0.47, -0.03, 0.05, 0.035, 0.06, 0.006, 1)]
-    hi = [prism(m, rrect(0.075, 0.28, 0.175, 0.42, (0, 0, 0.025, 0.035), 5), -0.062, 0.062, 0.014, 4, M["gun"], top_only=False), prism(m, grip, -0.055, 0.055, 0.02, 4, M["grip"], top_only=False), box(m, 0.075, 0.47, -0.03, 0.05, 0.035, 0.06, 0.006, 3, M["gun"])]
-    for k in range(6):
-        hi.append(box(m, 0.085, 0.345 + k * 0.02, 0.058, 0.13, 0.008, 0.009, 0.002, 1, M["pit"]))
-    hi.append(box(m, -0.02, 0.28, 0.056, 0.012, 0.33, 0.006, 0.002, 1, M["pit"]))
-    hi.append(prism(m, [(-0.1, 0.22), (-0.07, 0.35), (-0.275, 0.49), (-0.33, 0.37)], 0.045, 0.061, 0.008, 3, M["grip"]))
-    hi.append(prism(m, [(-0.30, 0.55), (-0.36, 0.54), (-0.415, 0.375), (-0.385, 0.335), (-0.365, 0.345), (-0.33, 0.505)], -0.06, 0.062, 0.006, 3, M["gun"], top_only=False))
+    def wrap(zz, n):  # strap round the outside, front and back of the thigh
+        r, e, t = 0.05, 0.03, 0.028
+        p = [((e, 0.5, zz), (0, 1, 0), t)]
+        for a in np.linspace(0, math.pi / 2, n):
+            p.append(((1 - r + r * math.sin(a), 0.5 - r + r * math.cos(a), zz), (math.sin(a), math.cos(a), 0), t))
+        return p + [((v[0], -v[1], zz), (q[0], -q[1], 0), tt) for v, q, tt in p[::-1]]
+
+    for zz in (z - 0.17,):
+        lo.append(band(WORLD, wrap(zz, 3), 0.06, -0.03, 0.028, 0.008, 1, side=up))
+        hi.append(band(WORLD, wrap(zz, 10), 0.06, -0.03, 0.028, 0.008, 4, M["belt"], side=up))
+        c = FRONT @ Matrix.Translation((-0.62, zz, 0.5))
+        lo.append(box(c, 0, 0, 0, 0.17, 0.155, 0.055, 0.014, 1))
+        hi.append(box(c, 0, 0, 0, 0.17, 0.155, 0.055, 0.014, 4, M["polymer"]))
+    g.add("holster_mount", N, lo, hi, 0.8)
+
+    h = frame((1.0 + 0.045 + 0.105 * k, 0.07, z), 90) @ Matrix.Scale(k, 4)
+    lo, hi = shell_shape(h, M, 0.105)
+    # retention hood over the back of the slide
+    hood = [(0.0, 0.2), (0.172, 0.2), (0.182, 0.30), (0.172, 0.325), (0.02, 0.27)]
+    lo.append(prism(h, hood, -0.085, 0.085, 0.014, 1, top_only=False))
+    hi.append(prism(h, hood, -0.085, 0.085, 0.014, 4, M["polymer"], top_only=False))
+    g.add("holster", N, lo, hi, 1.0)
+    lo, hi = gun_shape(h, M, M["gun"], M["grip"], 0.066)
     g.add("pistol", N, lo, hi, 1.1)
 
 
 def build_taser(g, M, C):
-    N = "LowerTorso"
-    m = frame((-0.60, 0.68, 2.165), -8, roll=3) @ Matrix.Scale(1.13, 4)
-    Y = M["yellow"]
-    sheath = [(-0.12, -0.23), (0.12, -0.23), (0.15, -0.20), (0.165, 0.17), (0.155, 0.22), (0.11, 0.23), (0.07, 0.16), (0.055, 0.06), (0.0, 0.0), (-0.13, -0.01), (-0.15, -0.04), (-0.145, -0.2)]
-    lo = [prism(m, sheath, -0.13, 0.085, 0.028, 2)]
-    hi = [prism(m, sheath, -0.13, 0.085, 0.028, 6, M["polymer"])]
-    hi.append(ribbon(m, [(0.15, 0.2), (0.11, 0.21), (0.085, 0.16), (0.07, 0.05), (0.0, -0.02), (-0.13, -0.03)], 0.016, 0.078, 0.094, M["polymer"]))
-    hi.append(box(m, 0.0, -0.17, 0.078, 0.24, 0.016, 0.014, 0.005, 2, M["polymer"]))
-    hi.append(lathe(m @ Matrix.Translation((0.0, -0.1, 0.083)), [(0.016, 0), (0.014, 0.007), (0, 0.006)], 14, M["gun"]))
+    """Ten shot conducted energy weapon: yellow slab body, black ribbed cartridge block, black grip with an open loop base.
+    Muzzle down in a low cut sheath on the front left of the belt, grip toward the buckle for a cross draw."""
+    N, k = "LowerTorso", 0.78
+    d = 0.095
+    m = frame((-0.69, 0.555 + (d + 0.035) * k, 2.16), 0) @ Matrix.Scale(k, 4)
+    Y, P = M["yellow"], M["polymer"]
+    body = [(0.16, 0.40), (0.16, -0.48), (0.03, -0.48), (-0.18, -0.46), (-0.195, -0.23), (-0.195, -0.07), (-0.15, 0.0), (-0.045, 0.06), (-0.045, 0.36), (-0.02, 0.42), (0.13, 0.425)]
+    grip = [(0.02, 0.18), (0.02, 0.40), (-0.05, 0.43), (-0.29, 0.475), (-0.31, 0.225), (-0.06, 0.175)]
+    loop = [(-0.28, 0.475), (-0.37, 0.485), (-0.385, 0.47), (-0.385, 0.245), (-0.37, 0.23), (-0.28, 0.23)]
+    cart = rrect(-0.075, -0.305, 0.21, 0.33, 0.02, 2)
+    select = [(0.10, 0.33), (0.10, 0.20), (0.055, 0.15), (0.0, 0.17), (-0.01, 0.33), (0.04, 0.36)]
+    trig = [(-0.04, 0.11), (-0.04, 0.145), (-0.13, 0.155), (-0.145, 0.135), (-0.09, 0.115)]
+
+    def build(seg, hi):
+        f = lambda x: x if hi else None
+        out = [
+            prism(m, body, -d, d, 0.022, seg, f(Y), top_only=False),
+            prism(m, grip, -d * 0.86, d * 0.86, 0.024, seg, f(M["grip"]), top_only=False),
+            prism(m, loop, -d * 0.82, d * 0.82, 0.012, seg, f(P), top_only=False),
+            prism(m, cart, -d - 0.008, d + 0.012, 0.012, seg, f(P), top_only=False),
+        ]
+        for y in (0.36, -0.42):  # sights
+            out.append(box(m, 0.168, y, -0.035, 0.035, 0.1, 0.07, 0.008, seg, f(P)))
+        return out
+
+    lo, hi = build(1, False), build(5, True)
+    for y in (-0.21, -0.275, -0.34):  # cartridge ribs
+        hi.append(box(m, -0.07, y, d + 0.004, 0.13, 0.036, 0.02, 0.008, 3, M["pit"]))
+    hi.append(prism(m, select, d - 0.01, d + 0.012, 0.01, 4, P))
+    hi.append(box(m, 0.05, 0.25, d + 0.004, 0.035, 0.09, 0.016, 0.006, 3, M["grip"]))
+    hi.append(box(m, 0.115, -0.30, d - 0.005, 0.012, 0.2, 0.009, 0.002, 1, M["pit"]))  # top slot
+    hi.append(prism(m, trig, -0.03, 0.03, 0.006, 3, P, top_only=False))
+    lo.append(prism(m, trig, -0.03, 0.03, 0.0, 1, top_only=False))
+    for i in range(4):  # grip ridges
+        hi.append(box(m, -0.10 - i * 0.048, 0.33, d * 0.8, 0.014, 0.17, 0.01, 0.004, 3, M["grip"]))
+    hi.append(prism(m, rrect(-0.335, 0.357, 0.045, 0.15, 0.015, 4), d * 0.75, d * 0.86, 0.0, 1, M["pit"]))  # loop opening
+    g.add("taser", N, lo, hi, 1.3)
+
+    # sheath, cut low on the outside so the yellow and the cartridge show
+    back = [(-0.21, -0.56), (0.18, -0.56), (0.205, -0.53), (0.205, 0.16), (0.18, 0.19), (-0.02, 0.19), (-0.22, -0.05), (-0.235, -0.53)]
+    front = [(-0.21, -0.56), (0.18, -0.56), (0.205, -0.53), (0.205, 0.04), (0.17, 0.05), (0.11, -0.12), (0.03, -0.27), (-0.235, -0.31), (-0.235, -0.53)]
+    z0, z1 = -d - 0.035, d + 0.045
+    lo = [prism(m, back, z0, z0 + 0.06, 0.014, 1, top_only=False), prism(m, front, z0 + 0.03, z1, 0.026, 2, top_only=False)]
+    hi = [prism(m, back, z0, z0 + 0.06, 0.014, 4, P, top_only=False), prism(m, front, z0 + 0.03, z1, 0.026, 6, P, top_only=False)]
+    hi.append(ribbon(m, [(-0.2, -0.335), (0.035, -0.295), (0.125, -0.13), (0.175, 0.015)], 0.014, z1 - 0.008, z1 + 0.008, P))
+    hi.append(box(m, -0.01, -0.505, z1 - 0.008, 0.34, 0.016, 0.015, 0.005, 2, P))
+    for q in ((-0.15, -0.42), (0.13, -0.42)):
+        hi.append(lathe(m @ Matrix.Translation((*q, z1 - 0.002)), [(0.016, 0), (0.014, 0.007), (0, 0.006)], 14, M["gun"]))
     g.add("taser_holster", N, lo, hi, 0.9)
-    body = [(-0.15, 0.10), (-0.05, 0.085), (-0.06, -0.06), (0.09, -0.06), (0.10, 0.10), (0.155, 0.19), (0.145, 0.275), (0.11, 0.295), (-0.13, 0.275), (-0.155, 0.25)]
-    lo = [prism(m, body, -0.07, 0.07, 0.025, 2, top_only=False), prism(m, rrect(-0.165, 0.18, 0.06, 0.15, 0.015, 1), -0.06, 0.06, 0.012, 1, top_only=False)]
-    hi = [prism(m, body, -0.07, 0.07, 0.025, 6, Y, top_only=False), prism(m, rrect(-0.165, 0.18, 0.06, 0.15, 0.015, 4), -0.06, 0.06, 0.012, 4, M["polymer"], top_only=False)]
-    hi.append(box(m, 0.02, 0.245, 0.062, 0.2, 0.012, 0.009, 0.002, 1, M["pit"]))
-    hi.append(ribbon(m, [(-0.03, 0.06), (-0.03, -0.0)], 0.02, 0.064, 0.073, M["polymer"]))
-    g.add("taser", N, lo, hi, 1.2)
 
 
 # ---------------------------------------------------------------- sleeve and boots
@@ -706,7 +768,7 @@ def build_boot(g, M, C):
     g.add("boot_sole", N, lo, hi, 0.85, seam=sole_seam)
 
 
-POCKET = dict(z0=1.03, z1=1.66, flap0=1.45, flap1=1.70, wrap=0.31)  # heights above the ground, reach round the front and back
+POCKET = dict(z0=1.10, z1=1.66, flap0=1.50, flap1=1.69, wrap=0.22)  # heights above the ground, reach round the front and back
 
 
 def build_pocket(g, M, C):
@@ -722,16 +784,16 @@ def build_pocket(g, M, C):
         return p + q
 
     lo, hi = [], []
-    for z0, z1, reach, t in ((P["z0"], P["z1"], P["wrap"], 0.06), (P["flap0"], P["flap1"], P["wrap"] + 0.015, 0.085)):
+    for z0, z1, reach, t in ((P["z0"], P["z1"], P["wrap"], 0.04), (P["flap0"], P["flap1"], P["wrap"] + 0.012, 0.058)):
         zm, h = (z0 + z1) / 2, (z1 - z0) / 2
         lo.append(band(WORLD, path(zm, reach, 3, t), h, -0.03, t, 0.02, 1, side=up))
         hi.append(band(WORLD, path(zm, reach, 10, t), h, -0.03, t, 0.018, 5, M["trouser"], side=up))
-        for s in (-1, 1) if t > 0.07 else (-1,):  # seam rows along the edges
+        for s in (-1, 1) if t > 0.05 else (-1,):  # seam rows along the edges
             e = zm + s * (h - 0.035)
             hi.append(stitch(RIGHT, [(-0.44, e), (0.44, e)], 1 + t - 0.0005, M["trouser_thread"], h=0.004))
             hi.append(stitch(FRONT, [(-0.94, e), (-1 + reach - 0.05, e)], 0.5 + t - 0.0005, M["trouser_thread"], h=0.004))
             hi.append(stitch(BACK, [(0.94, e), (1 - reach + 0.05, e)], 0.5 + t - 0.0005, M["trouser_thread"], h=0.004))
-    t = 0.06
+    t = 0.04
     for a in (-0.4, 0.4):  # pleats beside the corners
         hi.append(ribbon(RIGHT, [(a, P["z0"] + 0.03), (a, P["flap0"] + 0.02)], 0.022, 1 + t - 0.01, 1 + t + 0.009, M["trouser"], bev=0))
     for m, s in ((FRONT, -1), (BACK, 1)):

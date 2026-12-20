@@ -36,7 +36,7 @@
     1.8546,
     1.572
    ],
-   "triangles": 3464,
+   "triangles": 3552,
    "textures": "torso",
    "openEdges": 0
   },
@@ -44,15 +44,15 @@
    "bodyPart": "LowerTorso",
    "offset": [
     0.0,
-    0.0586,
-    -0.1097
+    0.0291,
+    -0.0168
    ],
    "size": [
     2.11,
-    1.2214,
-    1.6834
+    1.0118,
+    1.4976
    ],
-   "triangles": 1864,
+   "triangles": 1978,
    "textures": "belt",
    "openEdges": 0
   },
@@ -88,22 +88,6 @@
    "textures": "limbs",
    "openEdges": 0
   },
-  "RightUpperLeg": {
-   "bodyPart": "RightUpperLeg",
-   "offset": [
-    0.38,
-    -0.2142,
-    -0.0
-   ],
-   "size": [
-    0.41,
-    0.67,
-    1.17
-   ],
-   "triangles": 232,
-   "textures": "limbs",
-   "openEdges": 0
-  },
   "LeftUpperArm": {
    "bodyPart": "LeftUpperArm",
    "offset": [
@@ -123,14 +107,14 @@
   "LeftUpperLeg": {
    "bodyPart": "LeftUpperLeg",
    "offset": [
-    -0.38,
-    -0.2142,
+    -0.413,
+    -0.1842,
     -0.0
    ],
    "size": [
-    0.41,
-    0.67,
-    1.17
+    0.29,
+    0.59,
+    1.116
    ],
    "triangles": 232,
    "textures": "limbs",
@@ -151,9 +135,25 @@
    "triangles": 990,
    "textures": "limbs",
    "openEdges": 0
+  },
+  "RightUpperLeg": {
+   "bodyPart": "RightUpperLeg",
+   "offset": [
+    0.1299,
+    -0.0882,
+    -0.0135
+   ],
+   "size": [
+    1.1998,
+    1.128,
+    1.083
+   ],
+   "triangles": 576,
+   "textures": "belt",
+   "openEdges": 0
   }
  },
- "triangles": 8316,
+ "triangles": 8862,
  "nameplate": {
   "bodyPart": "UpperTorso",
   "offset": [

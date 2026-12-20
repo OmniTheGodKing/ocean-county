@@ -64,7 +64,7 @@ def gear(count_only=False):
                 print("TRI %-8s %-18s %5d  high %7d  open %d" % (g.name, p["name"], n, sum(U.tris(h.data) for h in p["high"]), U.open_edges(p["low"].data)))
         print("TRI total", total)
         grip = next(p["low"] for p in groups[1].pieces if p["name"] == "pistol")
-        print("TRI pistol reaches x = %.3f, the arm starts at 1.0" % max(v.co.x for v in grip.data.vertices))
+        print("TRI pistol top z = %.3f, the hand ends at 2.0" % max(v.co.z for v in grip.data.vertices))
         return
     print("device", U.cycles())
     if bpy.context.scene.world is None:
@@ -99,6 +99,10 @@ def gear(count_only=False):
         lf.name = "Left" + part
         mirror(lf)
         nodes["Left" + part] = lf
+    # the right thigh carries the holster instead of a pocket
+    bpy.data.objects.remove(nodes.pop("RightUpperLeg"))
+    nodes["RightUpperLeg"] = nodes.pop("Holster")
+    nodes["RightUpperLeg"].name = "RightUpperLeg"
     manifest = dict(
         agency=C["id"],
         units="studs, Roblox axes (+Y up, facing -Z, right is +X)",
@@ -160,6 +164,7 @@ SHOTS = {
     "chest": (22, (1400, 1200), (0, 0.5, 3.3), 2.0),
     "belt": (20, (1400, 1000), (0.1, 0.5, 2.25), 1.75),
     "belt_back": (200, (1400, 1000), (0, -0.5, 2.5), 2.1),
+    "holster": (62, (1200, 1200), (1.0, 0.1, 1.75), 2.0),
     "patch": (80, (1100, 1100), (1.9, 0, 3.4), 1.35),
     "boots": (35, (1400, 1000), (0.1, 0.4, 0.35), 2.0),
     "game720": (30, (1280, 720), (0, 0, 2.9), 13.0),
