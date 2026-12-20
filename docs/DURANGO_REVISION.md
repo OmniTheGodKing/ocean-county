@@ -150,3 +150,6 @@ Fix first in gate D:
 4. Tail lamps: wider, brighter red bar, as in k2. DANTON letters readable.
 5. Budget goes to 55,000 for the finished police car (Striker is the reference for parts and cost in game; check its count first). Save triangles in tires, hidden mesh and seals.
 Then gate D as written: push bar, light bar, spotlights, cabin, see-through glass, CSHP paint, lights off and on, LLM Council on the renders. Then Studio.
+
+### Gate C2, 2026-12-19: passed (lead looked at side, rear and the photo sheet)
+Stance, wheels, front corner and dark trim fixed. 43,476 triangles; the finished Striker is 39,042. Carried into gate D: grey window bands, tail bar middle, ragged door and rear-corner highlights, no underbody. Still not seen in Roblox.
