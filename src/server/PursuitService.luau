@@ -15,8 +15,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DispatchService = require(script.Parent.DispatchService)
+local Grounds = require(script.Parent.Grounds)
 local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
+local TrafficStopService = require(script.Parent.TrafficStopService)
 local Util = require(ReplicatedStorage.Shared.Util)
 
 local TAG_SECONDS = 90
@@ -144,8 +146,11 @@ local function clearTag(tag: Tag)
 end
 
 -- Robbery call about this driver, else the officer's own call, else a fresh pursuit call
-local function incidentFor(officer: Player, driver: Player, plate: string, position: Vector3): IncidentService.Incident
+local function incidentFor(officer: Player, driver: Player, plate: string, position: Vector3, grounded: boolean): IncidentService.Incident
 	local found = IncidentService.findBySubject(driver, "robbery") or IncidentService.assignedTo(officer)
+	if found and grounded and found.category == "pursuit" and found.subject == driver then
+		found.grounded = true -- a reused pursuit call for this driver, now with real grounds
+	end
 	local incident: IncidentService.Incident = found or DispatchService.open({
 		audience = "police",
 		category = "pursuit",
@@ -154,10 +159,20 @@ local function incidentFor(officer: Player, driver: Player, plate: string, posit
 		position = position,
 		caller = officer.Name,
 		subject = driver,
+		grounded = grounded, -- server only: Grounds counts a pursuit only if the officer had grounds when it opened
 		origin = "officer",
 	})
 	IncidentService.assign(officer, incident.id)
 	return incident
+end
+
+-- Real grounds on this driver before the tag: detention grounds (stop, observed violation, incident, wanted + known identity),
+-- a grounded stop they fled, or a live robbery call naming them
+local function hadGrounds(officer: Player, driver: Player): boolean
+	if Grounds.forDetention(officer, driver) or TrafficStopService.fledGroundedStop(officer, driver) then
+		return true
+	end
+	return IncidentService.findBySubject(driver, "robbery") ~= nil
 end
 
 local function onTag(officer: Player)
@@ -182,7 +197,9 @@ local function onTag(officer: Player)
 
 	local plate = vehicle:GetAttribute("Plate")
 	local plateText = if typeof(plate) == "string" and plate ~= "" then plate else "NO PLATE"
-	local incident = incidentFor(officer, driver, plateText, vehicle:GetPivot().Position)
+	-- Tagging is free, but the call only counts as grounds if the officer already had them. Same feedback either way.
+	local grounded = hadGrounds(officer, driver)
+	local incident = incidentFor(officer, driver, plateText, vehicle:GetPivot().Position, grounded)
 
 	local tag: Tag = {
 		officer = officer,

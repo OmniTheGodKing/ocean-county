@@ -159,7 +159,7 @@ local function addPrompt(case: Case, root: BasePart, actionText: string, hold: n
 			return
 		end
 		if not isMedic(player) then
-			notify:FireClient(player, "Leave it to EMS. Call 911 (N) if nobody's coming.")
+			notify:FireClient(player, "Leave it to EMS. Call 911 (; or the phone) if nobody's coming.")
 			return
 		end
 		case.medics[player] = true

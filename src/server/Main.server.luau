@@ -12,6 +12,7 @@ local CrimeService = require(script.Parent.CrimeService)
 local CustomizationService = require(script.Parent.CustomizationService)
 local CuffService = require(script.Parent.CuffService)
 local DataService = require(script.Parent.DataService)
+local DeathService = require(script.Parent.DeathService)
 local DispatchService = require(script.Parent.DispatchService)
 local Grounds = require(script.Parent.Grounds)
 local IdentificationService = require(script.Parent.IdentificationService)
@@ -68,12 +69,14 @@ start("VehicleAssets", VehicleAssets.start) -- downloads in the background
 start("MapBuilder", MapBuilder.start)
 start("WeatherService", WeatherService.start)
 start("DataService", DataService.start)
+start("DeathService", DeathService.start)
 start("CuffService", CuffService.start)
 start("JailService", function()
 	JailService.start({
 		release = CuffService.release,
 		isCuffed = CuffService.isCuffed,
 		cuffedWithGrounds = CuffService.cuffedWithGrounds,
+		clearDowned = WeaponService.clearDowned,
 	})
 end)
 CuffService.onLeftWhileCuffed = JailService.onLeftWhileCuffed
@@ -87,6 +90,7 @@ start("ProgressionService", ProgressionService.start)
 start("AcademyService", AcademyService.start)
 start("CrimeService", CrimeService.start)
 Grounds.setWantedCheck(CrimeService.isWanted)
+DeathService.setWantedCheck(CrimeService.isWanted)
 BoloService.setWarrantIssuer(CrimeService.makeWanted)
 start("IdentificationService", IdentificationService.start)
 start("TrafficStopService", TrafficStopService.start)

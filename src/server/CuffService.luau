@@ -10,6 +10,9 @@
 -- Exit paths for a held suspect (all end in stopEscort, which restores parts, collision group,
 -- PlatformStand and network owner): let go, uncuff, seat, jail, suspect dies/respawns/leaves/changes
 -- team, officer dies/respawns/leaves/changes team, and the 1s watchdog if the weld is ever lost.
+-- A suspect who dies or loses their character while still in the game keeps the cuffs: they come back on
+-- after the respawn (recuff). Real release (uncuff, booking, admin, team change) never brings them back.
+-- No law player near for 180s (none online for 60s) takes the cuffs off, so nobody is stranded.
 
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
@@ -17,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
+local DeathService = require(script.Parent.DeathService)
 local Grounds = require(script.Parent.Grounds)
 local ModerationService = require(script.Parent.ModerationService)
 local Authorization = require(script.Parent.Authorization)
@@ -56,6 +60,8 @@ type CuffState = {
 	grounded: boolean, -- server-side only: had real grounds when cuffed (gates the MDT grant and arrest)
 	cuffedAt: number,
 	warnedUngrounded: boolean,
+	lawNearAt: number, -- last time any law player was within STRAND_RANGE (or driving them)
+	lawOnlineAt: number, -- last time any law player was on the server
 }
 
 type Modifier = { speed: number?, noJump: boolean }
@@ -64,6 +70,10 @@ type Pending = { target: Player, startedAt: number, misses: number }
 
 local UNCUFF_GRANT_SECONDS = 300
 local UNGROUNDED_WARN_SECONDS = 180 -- held this long without grounds: tell the officer once (no auto-release)
+local STRAND_RANGE = 100 -- no law player this close for STRAND_SECONDS: the cuffs come off
+local STRAND_SECONDS = 180
+local NO_LAW_SECONDS = 60 -- no law player on the server at all
+local OFFICER_NEAR = 200 -- re-cuff: put them by the officer if the officer is this close to where they were
 
 local CuffService = {}
 
@@ -74,6 +84,10 @@ CuffService.subdued = nil :: ((Player) -> boolean)? -- tased or hands up
 CuffService.clearSubdue = nil :: ((Player) -> ())? -- end a tase ragdoll / surrender right now
 
 local states: { [Player]: CuffState } = {}
+-- Cuffs waiting for a respawn (reset, void, forced death, bleed-out). Real release never leaves one behind.
+type Recuff = { officer: Player, grounded: boolean, cuffedAt: number, warned: boolean, position: Vector3? }
+local recuff: { [Player]: Recuff } = {}
+local leaving: { [Player]: boolean } = {} -- set as a player leaves: no post-uncuff grounds for a goner
 local pending: { [Player]: Pending } = {}
 local modifiers: { [Player]: { [string]: Modifier } } = {}
 local baseMove: { [Player]: BaseMove } = {}
@@ -335,11 +349,8 @@ local function startEscort(officer: Player, target: Player): string?
 	return nil
 end
 
-local function clearState(target: Player)
-	local state = states[target]
-	if not state then
-		return
-	end
+-- Tears the live cuff state down without deciding what it means (release or suspend)
+local function dismantle(target: Player, state: CuffState)
 	stopEscort(target)
 	for _, connection in state.connections do
 		connection:Disconnect()
@@ -349,45 +360,83 @@ local function clearState(target: Player)
 	end
 	states[target] = nil
 	CuffService.clearModifier(target, "cuff")
-	if target.Parent then
+end
+
+-- A waiting re-cuff ends for real (uncuffed, booked, admin, team change, left)
+local function dropRecuff(target: Player)
+	local rec = recuff[target]
+	if not rec then
+		return
+	end
+	recuff[target] = nil
+	if rec.grounded and rec.officer.Parent == Players and target.Parent == Players and not leaving[target] then
+		Authorization.grant(rec.officer, target, "identity", "cuff", Util.now() + UNCUFF_GRANT_SECONDS)
+	end
+	if target.Parent == Players then
+		target:SetAttribute("Cuffed", nil)
+	end
+end
+
+-- Real release: the cuffs come off and nothing brings them back
+local function clearState(target: Player)
+	local state = states[target]
+	if not state then
+		dropRecuff(target)
+		return
+	end
+	dismantle(target, state)
+	if target.Parent == Players then
 		-- Grounds stay open for 5 minutes after the cuffs come off (only if the cuffing was grounded)
-		if state.grounded then
+		if state.grounded and not leaving[target] then
 			Authorization.grant(state.officer, target, "identity", "cuff", Util.now() + UNCUFF_GRANT_SECONDS)
 		end
 		target:SetAttribute("Cuffed", nil)
 	end
 end
 
-local function cuff(officer: Player, target: Player): string?
-	local humanoid = getBody(target)
+-- Death or character removal while still in the game: not a release. The cuffs wait for the next character.
+-- The Cuffed attribute stays on so job switching and home spawn stay blocked meanwhile.
+local function suspendCuffs(target: Player)
+	local state = states[target]
+	if not state then
+		return
+	end
+	local root = Util.rootOf(target)
+	-- Last safe spot, not the death spot: a hazard death (fire, void) must not repeat after the re-cuff
+	local position = DeathService.lastSafe(target)
+	if not position and root and not DeathService.isBelowMap(root.Position) then
+		position = root.Position
+	end
+	recuff[target] = {
+		officer = state.officer,
+		grounded = state.grounded,
+		cuffedAt = state.cuffedAt,
+		warned = state.warnedUngrounded,
+		position = position,
+	}
+	dismantle(target, state)
+end
+
+-- Puts live cuffs on the target's current character (no escort). Used by cuff() and by the respawn restore.
+local function applyCuffs(target: Player, officer: Player, grounded: boolean, cuffedAt: number, warned: boolean): CuffState?
 	local character = target.Character
-	if not humanoid or not character then
-		return "Can't cuff them right now."
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid then
+		return nil
 	end
-	local grounded, groundsReason = Grounds.forDetention(officer, target)
-
-	-- Hands down, ragdoll over: they go straight from tased or surrendering to cuffed
-	local clear = CuffService.clearSubdue
-	if clear then
-		clear(target)
-	end
-
+	local t = Util.now()
 	local state: CuffState = {
 		officer = officer,
 		connections = {},
 		tag = makeTag(character),
 		escortConns = {},
 		grounded = grounded,
-		cuffedAt = Util.now(),
-		warnedUngrounded = false,
+		cuffedAt = cuffedAt,
+		warnedUngrounded = warned,
+		lawNearAt = t,
+		lawOnlineAt = t,
 	}
 	states[target] = state
-	-- Cuffing itself is free RP. Only the legal side (MDT access, arrest) needs grounds, and only the server knows.
-	if grounded then
-		Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
-	end
-	local label = if grounded then "grounded" else "UNGROUNDED"
-	ModerationService.logInteraction(officer, `Cuffed ({label}: {groundsReason or "none"})`, target)
 
 	humanoid:UnequipTools()
 	CuffService.setModifier(target, "cuff", CUFFED_WALKSPEED, true)
@@ -404,17 +453,18 @@ local function cuff(officer: Player, target: Player): string?
 			end
 		end)
 	)
-	-- Dying, respawning or changing team clears the cuffs (jail handles cuff-dodging by leaving)
+	-- Dying or losing the character keeps the cuffs for the respawn; changing team clears them
+	-- (jail handles cuff-dodging by leaving)
 	table.insert(
 		state.connections,
 		humanoid.Died:Connect(function()
-			clearState(target)
+			suspendCuffs(target)
 		end)
 	)
 	table.insert(
 		state.connections,
 		target.CharacterRemoving:Connect(function()
-			clearState(target)
+			suspendCuffs(target)
 		end)
 	)
 	table.insert(
@@ -423,15 +473,66 @@ local function cuff(officer: Player, target: Player): string?
 			clearState(target)
 		end)
 	)
+	return state
+end
+
+local function cuff(officer: Player, target: Player): string?
+	local humanoid = getBody(target)
+	local character = target.Character
+	if not humanoid or not character then
+		return "Can't cuff them right now."
+	end
+	local grounded, groundsReason = Grounds.forDetention(officer, target)
+
+	-- Hands down, ragdoll over: they go straight from tased or surrendering to cuffed
+	local clear = CuffService.clearSubdue
+	if clear then
+		clear(target)
+	end
+
+	if not applyCuffs(target, officer, grounded, Util.now(), false) then
+		return "Can't cuff them right now."
+	end
+	-- Cuffing itself is free RP. Only the legal side (MDT access, arrest) needs grounds, and only the server knows.
+	if grounded then
+		Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
+	end
+	local label = if grounded then "grounded" else "UNGROUNDED"
+	ModerationService.logInteraction(officer, `Cuffed ({label}: {groundsReason or "none"})`, target)
 
 	-- Straight into the held position
 	return startEscort(officer, target)
 end
 
-local function uncuff(target: Player)
-	if states[target] then
-		clearState(target)
+-- After a respawn: the same cuffs, the same grounded flag, where they were (or by the officer)
+local function restoreCuffs(target: Player, character: Model)
+	local rec = recuff[target]
+	if not rec then
+		return
 	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
+	if not humanoid or recuff[target] ~= rec or target.Character ~= character then
+		return
+	end
+	recuff[target] = nil
+	if not applyCuffs(target, rec.officer, rec.grounded, rec.cuffedAt, rec.warned) then
+		recuff[target] = rec
+		return
+	end
+	local spot = rec.position
+	local _, officerRoot = getBody(rec.officer)
+	if spot and officerRoot and (officerRoot.Position - spot).Magnitude <= OFFICER_NEAR then
+		spot = officerRoot.Position + officerRoot.CFrame.RightVector * 3
+	end
+	local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
+	if spot and root and root:IsA("BasePart") and target.Character == character then
+		character:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 0)))
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+local function uncuff(target: Player)
+	clearState(target)
 end
 
 local function hasCuffsEquipped(officer: Player): boolean
@@ -656,6 +757,34 @@ local function makeCuffsTool(): Tool
 	return tool
 end
 
+-- Is a law player close to this cuffed person, or driving the car they sit in?
+local function lawNear(target: Player): boolean
+	local _, targetRoot = getBody(target)
+	if not targetRoot then
+		return false
+	end
+	local humanoid = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if seat then
+		local car = seat:FindFirstAncestorWhichIsA("Model")
+		local driverSeat = car and car:FindFirstChildWhichIsA("VehicleSeat", true)
+		local occupant = driverSeat and driverSeat.Occupant
+		local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+		if driver and driver ~= target and isLaw(driver) then
+			return true
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		if other ~= target and isLaw(other) then
+			local _, root = getBody(other)
+			if root and (root.Position - targetRoot.Position).Magnitude <= STRAND_RANGE then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Watchdog: a held suspect never stays stuck if the officer or the weld disappears without an event
 local function watchdog()
 	local t = Util.now()
@@ -665,7 +794,26 @@ local function watchdog()
 			pending[officer] = nil
 		end
 	end
+	local lawOnline = false
+	for _, p in Players:GetPlayers() do
+		if isLaw(p) then
+			lawOnline = true
+			break
+		end
+	end
 	for target, state in states do
+		-- Nobody gets stranded in cuffs: no law player near for a while, or none on the server at all
+		if lawNear(target) then
+			state.lawNearAt = t
+		end
+		if lawOnline then
+			state.lawOnlineAt = t
+		end
+		if t - state.lawNearAt >= STRAND_SECONDS or t - state.lawOnlineAt >= NO_LAW_SECONDS then
+			clearState(target)
+			notify:FireClient(target, "The cuffs came off. No officers were around.")
+			continue
+		end
 		local officer = state.escortedBy
 		if officer then
 			local weld = state.escortWeld
@@ -759,6 +907,13 @@ function CuffService.start()
 	VehicleService.isEscorted = CuffService.isEscorted
 
 	local function onPlayerAdded(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			restoreCuffs(player, character)
+		end)
+		-- A server-side team change while waiting to respawn ends the cuffs for real
+		player:GetPropertyChangedSignal("Team"):Connect(function()
+			dropRecuff(player)
+		end)
 		player.CharacterRemoving:Connect(function()
 			-- Anyone this officer is holding is let go; speed changes belonged to the old character
 			for target, state in states do
@@ -777,7 +932,12 @@ function CuffService.start()
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
-		if states[player] and CuffService.onLeftWhileCuffed then
+		leaving[player] = true
+		task.delay(10, function()
+			leaving[player] = nil
+		end)
+		-- CharacterRemoving can run first and leave a waiting re-cuff: that still counts as cuffed
+		if (states[player] or recuff[player]) and CuffService.onLeftWhileCuffed then
 			CuffService.onLeftWhileCuffed(player)
 		end
 		for target, state in states do
@@ -793,7 +953,7 @@ function CuffService.start()
 end
 
 function CuffService.isCuffed(player: Player): boolean
-	return states[player] ~= nil
+	return states[player] ~= nil or recuff[player] ~= nil
 end
 
 -- True while an officer is holding this player. Server-side only: this used to be an
@@ -812,7 +972,11 @@ end
 -- True if this person was cuffed with real grounds (server-side only; JailService arrest)
 function CuffService.cuffedWithGrounds(player: Player): boolean
 	local state = states[player]
-	return state ~= nil and state.grounded
+	if state then
+		return state.grounded
+	end
+	local rec = recuff[player] -- dead window: the cuffs are waiting for the respawn
+	return rec ~= nil and rec.grounded
 end
 
 -- Take the cuffs off (used when someone is sent to jail)

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
+local HoldCheck = require(script.Parent.HoldCheck)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local JobList = require(ReplicatedStorage.Shared.JobList)
@@ -146,10 +147,19 @@ local function setupSpot(spot: BasePart)
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 10
 	prompt:SetAttribute("Job", job.id) -- the client hides prompts for other jobs
+	local tracker = HoldCheck.track(prompt)
 	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player)
 		if player:GetAttribute("Job") ~= job.id then
 			notify:FireClient(player, `Take the {job.name} job first (M or the Job Center).`)
+			return
+		end
+		if CustodyState.isJailed(player) then
+			notify:FireClient(player, "You can't work while you're in jail.")
+			return
+		end
+		-- Real hold, still at the spot (prompt range plus a little margin)
+		if not tracker.check(player, (job.hold or 3) * HoldCheck.SLACK_FRACTION, spot, prompt.MaxActivationDistance + 4) then
 			return
 		end
 		local times = lastWork[player]

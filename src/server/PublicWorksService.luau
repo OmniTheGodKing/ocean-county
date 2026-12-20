@@ -14,12 +14,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local HoldCheck = require(script.Parent.HoldCheck)
 local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Util = require(ReplicatedStorage.Shared.Util)
 
-local HOLD_SLACK = 0.7 -- fraction of the prompt hold that must really have been held
 local WORK_RANGE = 24 -- the worker must be this close to the work when the hold finishes
 local PROMPT_RANGE = 14
 
@@ -67,13 +67,8 @@ function PublicWorksService.makePrompt(
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = PROMPT_RANGE
 	prompt:SetAttribute("Job", "PublicWorks") -- the client hides prompts for other jobs
-	local began: { [Player]: number } = {}
-	prompt.PromptButtonHoldBegan:Connect(function(player)
-		began[player] = os.clock()
-	end)
+	local tracker = HoldCheck.track(prompt)
 	prompt.Triggered:Connect(function(player)
-		local start = began[player]
-		began[player] = nil
 		if not RateLimit.allow(player, "PublicWorksTask", 2, 1) then
 			return
 		end
@@ -81,13 +76,12 @@ function PublicWorksService.makePrompt(
 			notify:FireClient(player, "Take the Public Works job at the Job Center first.")
 			return
 		end
-		if not start or os.clock() - start < hold * HOLD_SLACK then
-			return -- the prompt fired without the hold being held
-		end
-		local root = Util.rootOf(player)
-		if not root or not anchor.Parent or (root.Position - anchor.Position).Magnitude > WORK_RANGE then
-			notify:FireClient(player, "Stay close to the work.")
-			return
+		local held, why = tracker.check(player, hold * HoldCheck.SLACK_FRACTION, anchor, WORK_RANGE)
+		if not held then
+			if why == "far" then
+				notify:FireClient(player, "Stay close to the work.")
+			end
+			return -- the prompt fired without the hold being held, or they walked off
 		end
 		onDone(player)
 	end)

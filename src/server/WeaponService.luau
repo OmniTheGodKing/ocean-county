@@ -13,6 +13,7 @@ local CustodyState = require(script.Parent.CustodyState)
 local CuffService = require(script.Parent.CuffService)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
+local DeathService = require(script.Parent.DeathService)
 local DispatchService = require(script.Parent.DispatchService)
 local EvidenceService = require(script.Parent.EvidenceService)
 local IncidentService = require(script.Parent.IncidentService)
@@ -37,6 +38,7 @@ local notify = remotes.Notify :: RemoteEvent
 
 local WeaponService = {}
 local lastShot: { [Player]: number } = {}
+local downToken: { [Player]: number } = {} -- one per downing, so an old bleed-out timer can't kill a later downing
 local reloadToken: { [Tool]: number } = InstanceMap() :: any
 
 local isLaw = Util.isLaw
@@ -80,7 +82,9 @@ local function itemOf(tool: Tool): StoreItems.Item?
 	return StoreItems.byId[if typeof(id) == "string" then id else "pistol"]
 end
 
-local function revive(victim: Player)
+-- Stands a downed player back up (revive, or booking into a cell). Ends the "person down" call when asked.
+local function standUp(victim: Player, callResolution: string?)
+	downToken[victim] = (downToken[victim] or 0) + 1 -- any pending bleed-out is void
 	local character = victim.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	victim:SetAttribute("Downed", nil)
@@ -94,6 +98,23 @@ local function revive(victim: Player)
 	local prompt = root and root:FindFirstChild("RevivePrompt")
 	if prompt then
 		prompt:Destroy()
+	end
+	if callResolution then
+		local call = IncidentService.findBySubject(victim, "person_down")
+		if call then
+			IncidentService.resolve(call.id, callResolution, true)
+		end
+	end
+end
+
+local function revive(victim: Player)
+	standUp(victim, nil)
+end
+
+-- JailService (via Main): a booked suspect who was down is stood up and the call closed
+function WeaponService.clearDowned(victim: Player)
+	if victim:GetAttribute("Downed") then
+		standUp(victim, "Patient booked")
 	end
 end
 
@@ -146,14 +167,13 @@ local function down(victim: Player, humanoid: Humanoid)
 	end
 
 	local character = victim.Character
+	local token = (downToken[victim] or 0) + 1
+	downToken[victim] = token
 	task.delay(BLEED_OUT, function()
-		if victim:GetAttribute("Downed") and victim.Character == character and humanoid.Parent then
+		if downToken[victim] == token and victim:GetAttribute("Downed") and victim.Character == character and humanoid.Parent then
 			victim:SetAttribute("Downed", nil)
-			humanoid.Health = 0
-			local call = IncidentService.findBySubject(victim, "person_down")
-			if call then
-				IncidentService.resolve(call.id, "Patient died", true)
-			end
+			DeathService.approve(victim) -- the one server-approved kill
+			humanoid.Health = 0 -- the death callback below closes the "person down" call
 		end
 	end)
 end
@@ -381,6 +401,15 @@ end
 function WeaponService.start()
 	weaponFire.OnServerEvent:Connect(onFire)
 
+	-- Dying or resetting while down ends the "person down" call
+	DeathService.onDeath(function(player)
+		downToken[player] = (downToken[player] or 0) + 1
+		local call = IncidentService.findBySubject(player, "person_down")
+		if call then
+			IncidentService.resolve(call.id, "Patient died", true)
+		end
+	end)
+
 	-- Police are issued the pistol with every loadout (TeamService hands kits out on spawn)
 	local loadouts = ServerStorage:WaitForChild("Loadouts")
 	for _, config in TeamConfig.list do
@@ -415,6 +444,7 @@ function WeaponService.start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		lastShot[p] = nil
+		downToken[p] = nil
 	end)
 end
 

@@ -13,10 +13,12 @@ local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local EvidenceService = require(script.Parent.EvidenceService)
+local HoldCheck = require(script.Parent.HoldCheck)
 local PrivateStatus = require(script.Parent.PrivateStatus)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
+local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local CITATION_RANGE = 14
 local CITATION_TARGET_COOLDOWN = 60 -- one ticket per person per minute, from any officer
@@ -49,10 +51,9 @@ end
 -- The wanted player gets their own status through the private PrivateStatus remote.
 export type WantedInfo = { untilTime: number, level: number, reason: string }
 local wanted: { [Player]: WantedInfo? } = {}
-local crimeTitles: { [Player]: string? } = {}
 local wantedCallbacks: { (Player, WantedInfo?) -> () } = {}
 
--- One payload for everything private about me: wanted, crime title, jail (from CustodyState).
+-- One payload for everything private about me: wanted, jail (from CustodyState).
 local function sendStatus(player: Player)
 	if player.Parent ~= Players then
 		return
@@ -61,7 +62,6 @@ local function sendStatus(player: Player)
 	local jail = CustodyState.get(player)
 	PrivateStatus.set(player, {
 		wanted = if info then { untilTime = info.untilTime, level = info.level, reason = info.reason } else false,
-		crimeTitle = crimeTitles[player] or false,
 		jail = if jail then { untilTime = jail.untilTime, reason = jail.reason } else false,
 	})
 end
@@ -123,20 +123,6 @@ function CrimeService.resolveWarrant(player: Player, reason: string)
 	setWanted(player, nil)
 end
 
-local function addRep(player: Player, amount: number)
-	local profile = DataService.get(player)
-	if not profile then
-		return
-	end
-	local before = Crime.titleFor(profile.rep)
-	profile.rep += amount
-	local after = Crime.titleFor(profile.rep)
-	crimeTitles[player] = after
-	sendStatus(player)
-	if after and after ~= before then
-		notify:FireClient(player, `Word on the street: you're a {after}.`, 5)
-	end
-end
 
 -- Only one major event (warehouse, bank) at a time per server
 local majorActive: BasePart? = nil
@@ -193,6 +179,48 @@ local function setupBreachRoom(part: BasePart)
 	end)
 end
 
+-- Server-side robbery record (nobody reads it from a client). One per attempt; "done" pays once.
+export type Robbery = {
+	id: number,
+	register: BasePart,
+	tier: string,
+	participants: { number }, -- UserIds (just the one who does it for now)
+	startedAt: number,
+	state: "active" | "done" | "failed",
+}
+local robberies: { [number]: Robbery } = {}
+local nextRobberyId = 1
+local robberyCallbacks: { (Robbery) -> () } = {}
+local cooldownUntil: { [BasePart]: number } = InstanceMap() :: any
+local ROBBERY_RANGE_MARGIN = 4 -- studs past the prompt's activation distance
+local ROBBERY_HOLD_SLACK = 0.5 -- seconds the server timer may be short of the tier's hold
+local ROBBERY_KEEP = 3600 -- finished records are dropped after this
+
+-- fn(robbery) runs after a robbery is paid
+function CrimeService.onRobberyCompleted(fn: (Robbery) -> ())
+	table.insert(robberyCallbacks, fn)
+end
+
+-- (ok, message for the player). Silent refusals have no message.
+local function canRob(player: Player): (boolean, string?)
+	if isLaw(player) then
+		return false, "You're a cop."
+	end
+	if Util.teamIdOf(player) ~= "Civilian" then
+		return false, "Go off duty first."
+	end
+	if
+		player:GetAttribute("Cuffed")
+		or player:GetAttribute("Downed")
+		or player:GetAttribute("Tased")
+		or player:GetAttribute("Surrendered")
+		or CustodyState.isJailed(player)
+	then
+		return false, nil
+	end
+	return true, nil
+end
+
 local function setupRobbable(register: BasePart)
 	local name = (register:GetAttribute("DisplayName") :: string?) or "Store"
 	local tier = tierOf(register)
@@ -206,11 +234,44 @@ local function setupRobbable(register: BasePart)
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 8
 	prompt.Parent = register
+	local tracker = HoldCheck.track(prompt)
+	local attempts: { [Player]: Robbery } = {}
 
 	prompt.PromptButtonHoldBegan:Connect(function(player)
+		if not RateLimit.allow(player, "RobHold", 3, 5) then
+			return
+		end
+		if not prompt.Enabled or not canRob(player) then
+			return
+		end
+		-- One attempt record per player per register: a fresh hold restarts the same record
+		local existing = attempts[player]
+		local record: Robbery
+		if existing and existing.state == "active" then
+			record = existing
+			record.startedAt = now()
+		else
+			record = {
+				id = nextRobberyId,
+				register = register,
+				tier = tier.id,
+				participants = { player.UserId },
+				startedAt = now(),
+				state = "active",
+			}
+			nextRobberyId += 1
+			robberies[record.id] = record
+			attempts[player] = record
+			-- Drop old finished records
+			for id, old in robberies do
+				if old.state ~= "active" and now() - old.startedAt > ROBBERY_KEEP then
+					robberies[id] = nil
+				end
+			end
+		end
 		-- The alarm trips as soon as someone starts the robbery
 		-- One alarm per register per 30s, however many times someone taps the prompt
-		if not isLaw(player) and prompt.Enabled and RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
+		if RateLimit.pair(`alarm:{register:GetFullName()}`, 30) then
 			-- No delay: the call (and the toast to every officer) goes out the moment the hold starts
 			DispatchService.open({
 				audience = "police",
@@ -228,21 +289,37 @@ local function setupRobbable(register: BasePart)
 	end)
 
 	prompt.Triggered:Connect(function(player)
-		if isLaw(player) then
-			notify:FireClient(player, "You're a cop.")
-			return
+		local record = attempts[player]
+		attempts[player] = nil
+		local function fail(message: string?)
+			if record and record.state == "active" then
+				record.state = "failed"
+			end
+			if message then
+				notify:FireClient(player, message)
+			end
 		end
-		if player:GetAttribute("Cuffed") or CustodyState.isJailed(player) then
-			return
+		local ok, message = canRob(player)
+		if not ok then
+			return fail(message)
+		end
+		-- The hold really lasted, and they are still at the register
+		local held = tracker.check(player, math.max(0, hold - ROBBERY_HOLD_SLACK), register, prompt.MaxActivationDistance + ROBBERY_RANGE_MARGIN)
+		if not held or not record or record.state ~= "active" then
+			return fail(nil)
+		end
+		if (cooldownUntil[register] or 0) > now() then
+			return fail(nil)
 		end
 		if not RunService:IsStudio() and policeOnline() < tier.minPolice then
-			notify:FireClient(player, `Need {tier.minPolice} police on duty to hit a {string.lower(tier.name)}.`)
-			return
+			return fail(`Need {tier.minPolice} police on duty to hit a {string.lower(tier.name)}.`)
 		end
 		if tier.major and majorActive and majorActive ~= register then
-			notify:FireClient(player, "Another big job is already going down. Wait it out.")
-			return
+			return fail("Another big job is already going down. Wait it out.")
 		end
+		-- One synchronous change to "done" before anything is paid: a second finisher fails the cooldown check
+		record.state = "done"
+		cooldownUntil[register] = now() + tier.cooldown
 		prompt.Enabled = false
 		register:SetAttribute("CooldownUntil", now() + tier.cooldown)
 		if tier.major then
@@ -255,12 +332,22 @@ local function setupRobbable(register: BasePart)
 		end
 		DataService.addCash(player, payout, "robbery")
 		CrimeService.makeWanted(player, `Robbery: {name}`, tier.wantedLevel)
-		addRep(player, tier.rep)
 		task.spawn(EvidenceService.onRobbery, player, register.Position, name) -- scene evidence for law to collect
 		notify:FireClient(player, `Took ${payout}. Wanted level {(CrimeService.getWanted(player) or { level = 1 }).level}. Lose the cops.`, 4)
+		for _, fn in robberyCallbacks do
+			task.spawn(fn, record)
+		end
 		task.delay(tier.cooldown, function()
 			prompt.Enabled = true
 		end)
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local record = attempts[player]
+		if record and record.state == "active" then
+			record.state = "failed"
+		end
+		attempts[player] = nil
 	end)
 end
 
@@ -271,10 +358,12 @@ function CrimeService.onCited(fn: (Player, Player, string, string) -> ())
 	table.insert(citedCallbacks, fn)
 end
 
--- TrafficStopService installs this: returns a refusal text when the officer is in an ungrounded
--- (voluntary) stop with that target, so no ticket can be written there.
-local citeGate: ((Player, Player) -> string?)? = nil
-function CrimeService.setCiteGate(fn: (Player, Player) -> string?)
+-- TrafficStopService installs this: true when the officer has grounds to write this ticket (a grounded stop,
+-- an observed violation, or detention grounds). No gate installed = no tickets. One fixed refusal text for every
+-- case, so it never shows whether the person is wanted.
+local CITE_REFUSAL = "You have no grounds to write a ticket."
+local citeGate: ((Player, Player) -> boolean)? = nil
+function CrimeService.setCiteGate(fn: (Player, Player) -> boolean)
 	citeGate = fn
 end
 
@@ -285,9 +374,8 @@ local function cite(officer: Player, target: Player, violationId: string)
 		return
 	end
 	local gate = citeGate
-	local refusal = if gate then gate(officer, target) else nil
-	if refusal then
-		notify:FireClient(officer, refusal)
+	if not gate or not gate(officer, target) then
+		notify:FireClient(officer, CITE_REFUSAL)
 		return
 	end
 	if (a.Position - b.Position).Magnitude > CITATION_RANGE then
@@ -362,7 +450,6 @@ function CrimeService.start()
 		profile.wantedLevel = if info then info.level else 0
 	end
 	DataService.onLoaded(function(player, profile)
-		crimeTitles[player] = Crime.titleFor(profile.rep)
 		if profile.wanted.seconds > 0 and player.Parent and not CrimeService.isWanted(player) then
 			wanted[player] = {
 				untilTime = now() + profile.wanted.seconds,
@@ -401,7 +488,6 @@ function CrimeService.start()
 		task.delay(30, function()
 			if p.Parent == nil then
 				wanted[p] = nil
-				crimeTitles[p] = nil
 			end
 		end)
 	end)

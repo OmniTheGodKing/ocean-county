@@ -10,6 +10,7 @@ local JobList = require(ReplicatedStorage.Shared.JobList)
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local CallsignService = require(script.Parent.CallsignService)
 local CustodyState = require(script.Parent.CustodyState)
+local DeathService = require(script.Parent.DeathService)
 local JobService = require(script.Parent.JobService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimit = require(script.Parent.RateLimit)
@@ -94,17 +95,8 @@ local function giveLoadout(player: Player)
 	end
 end
 
-local function onCharacterAdded(player: Player, character: Model)
+local function onCharacterAdded(player: Player, _character: Model)
 	giveLoadout(player)
-
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	humanoid.Died:Connect(function()
-		task.wait(RESPAWN_DELAY)
-		-- Only respawn if they haven't already respawned or left
-		if player.Parent == Players and player.Character == character then
-			player:LoadCharacter()
-		end
-	end)
 end
 
 -- Puts a player on an entry from JobList, no questions asked (callers do the checks). callsign nil = pick one.
@@ -123,7 +115,7 @@ function TeamService.assign(player: Player, entry: JobList.Entry, callsign: stri
 	else
 		JobService.quit(player)
 	end
-	player:LoadCharacter()
+	DeathService.respawn(player)
 end
 
 local function onChooseTeam(player: Player, entryId: unknown, callsign: unknown): (boolean, string?)
@@ -150,6 +142,9 @@ local function onChooseTeam(player: Player, entryId: unknown, callsign: unknown)
 	local staying = current == entry and player.Character ~= nil
 	if staying and not entry.emergency then
 		return false, "That's already your job."
+	end
+	if entry.emergency and DeathService.isWanted(player) then
+		return false, "You can't go on duty while you're wanted."
 	end
 	if entry.emergency then
 		if not CallsignService.isValid(callsign) then
@@ -215,6 +210,16 @@ end
 
 function TeamService.start()
 	createTeams()
+
+	-- Dead players come back after a delay, through the one respawn path
+	DeathService.onDeath(function(player)
+		local character = player.Character
+		task.wait(RESPAWN_DELAY)
+		-- Only respawn if they haven't already respawned or left
+		if player.Parent == Players and player.Character == character then
+			DeathService.respawn(player)
+		end
+	end)
 	ensureSpawns()
 
 	-- Players start with no character and pick a job from the menu

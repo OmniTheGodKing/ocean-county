@@ -274,6 +274,49 @@ function DataService.onLeaving(fn: (Player, Profile) -> ())
 	table.insert(leavingCallbacks, fn)
 end
 
+-- Leaving hooks run exactly once per session, before the final save, whichever comes first:
+-- PlayerRemoving, or ProfileStore ending the session itself (shutdown, another server).
+export type LeaveReason = "left" | "shutdown" | "kicked"
+local leaveRan: { [Player]: boolean } = {}
+local leaveReasons: { [Player]: LeaveReason } = {}
+local kickedByAdmin: { [Player]: boolean } = {}
+local closing = false
+
+-- AdminService calls this just before kicking or banning someone: leaving is then not evasion
+function DataService.markKicked(player: Player)
+	kickedByAdmin[player] = true
+end
+
+-- Why this player is leaving. Only meaningful while leaving hooks run (and shortly after).
+function DataService.leaveReason(player: Player): LeaveReason
+	return leaveReasons[player] or "left"
+end
+
+local function runLeaveHooks(player: Player, data: Profile, profileReason: string?)
+	if leaveRan[player] then
+		return
+	end
+	leaveRan[player] = true
+	local reason: LeaveReason = "left"
+	if profileReason == "Shutdown" or closing or ProfileStore.IsClosing then
+		reason = "shutdown"
+	elseif profileReason == "External" or kickedByAdmin[player] then
+		reason = "kicked"
+	end
+	leaveReasons[player] = reason
+	for _, fn in leavingCallbacks do
+		local ok, err = pcall(fn, player, data)
+		if not ok then
+			warn(`[DataService] leaving hook failed for {player.Name}: {err}`)
+		end
+	end
+	task.delay(60, function()
+		leaveRan[player] = nil
+		leaveReasons[player] = nil
+		kickedByAdmin[player] = nil
+	end)
+end
+
 local function publish(player: Player)
 	local profile = profiles[player]
 	if not profile then
@@ -545,6 +588,10 @@ function DataService.isLoaded(player: Player): boolean
 end
 
 function DataService.start()
+	game:BindToClose(function()
+		closing = true
+	end)
+
 	ProfileStore.OnError:Connect(function(message, storeName, key)
 		warn(`[DataService] {storeName} {key}: {message}`)
 	end)
@@ -572,6 +619,9 @@ function DataService.start()
 		session:AddUserId(player.UserId) -- lets Roblox find it for data-deletion requests
 		migrate(session.Data)
 		session:Reconcile() -- fills in fields added since they last played
+		session.OnLastSave:Connect(function(reason)
+			runLeaveHooks(player, session.Data :: Profile, reason)
+		end)
 		session.OnSessionEnd:Connect(function()
 			sessions[player] = nil
 			profiles[player] = nil
@@ -604,19 +654,15 @@ function DataService.start()
 		end)
 		local session = sessions[player]
 		if session then
-			for _, fn in leavingCallbacks do
-				local ok, err = pcall(fn, player, session.Data)
-				if not ok then
-					warn(`[DataService] leaving hook failed for {player.Name}: {err}`)
-				end
-			end
+			task.wait() -- one frame: lets a shutdown's BindToClose set "closing" first
+			runLeaveHooks(player, session.Data :: Profile, nil)
 			session:EndSession() -- saves and releases the lock
 		end
 	end)
 
 	-- Duty payroll. This part is for eligible duty TIME only. Arrest pay is separate (ProgressionService.creditArrest).
 	-- Eligible = on a team with a PAYCHECKS entry, has a character, not jailed, and active.
-	-- Active = moved (>4 studs between 10s samples), did something through a rate-limited remote,
+	-- Active = moved (>4 studs between 10s samples) (remotes no longer count: the minimap polls the server on a loop),
 	-- or sent a client input heartbeat (DutyPing) within the activity window.
 	-- Seconds are counted server-side every TICK; one paycheck per PAYCHECK_INTERVAL seconds.
 	-- The counter follows the player across team changes (no reset, so no double pay) and is
@@ -646,7 +692,7 @@ function DataService.start()
 	end)
 
 	local function isActive(player: Player, window: number): boolean
-		local last = math.max(lastMoved[player] or 0, lastPing[player] or 0, RateLimit.lastAction(player))
+		local last = math.max(lastMoved[player] or 0, lastPing[player] or 0)
 		return os.clock() - last <= window
 	end
 

@@ -34,6 +34,7 @@ type Hooks = {
 	release: (Player) -> (), -- CuffService: take the cuffs off
 	isCuffed: (Player) -> boolean,
 	cuffedWithGrounds: (Player) -> boolean, -- CuffService: was this person cuffed with real grounds
+	clearDowned: (Player) -> (), -- WeaponService: stand a downed suspect up and close the call
 }
 
 local JailService = {}
@@ -163,6 +164,9 @@ local function stripTools(player: Player)
 end
 
 local function jail(player: Player, seconds: number, reason: string)
+	if hooks then
+		hooks.clearDowned(player)
+	end
 	local untilTime = now() + seconds
 	jailUntil[player] = untilTime
 	jailReason[player] = reason
@@ -387,7 +391,9 @@ function JailService.start(cuffHooks: Hooks)
 		jailUntil[player] = nil
 		local remaining = if untilTime then untilTime - now() else 0
 		local reason = jailReason[player] or "Unserved jail time"
-		local wasCuffed = leftCuffed[player] or (hooks ~= nil and hooks.isCuffed(player))
+		-- A server shutdown or an admin kick is not the player dodging cuffs
+		local penalised = DataService.leaveReason(player) == "left"
+		local wasCuffed = penalised and (leftCuffed[player] or (hooks ~= nil and hooks.isCuffed(player)))
 		leftCuffed[player] = nil
 		if wasCuffed and remaining < Charges.LEFT_WHILE_CUFFED then
 			remaining = Charges.LEFT_WHILE_CUFFED

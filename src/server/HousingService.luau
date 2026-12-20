@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
+local DeathService = require(script.Parent.DeathService)
 local RateLimit = require(script.Parent.RateLimit)
 local Housing = require(ReplicatedStorage.Shared.Housing)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -372,7 +373,7 @@ local function goHome(player: Player, character: Model)
 	if not home or not home.spawnAtHome or not plot or not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	if Util.teamIdOf(player) ~= "Civilian" or isBlocked(player) then
+	if Util.teamIdOf(player) ~= "Civilian" or isBlocked(player) or DeathService.isWanted(player) then
 		return
 	end
 	character:PivotTo(plot.homeSpawn.CFrame * CFrame.new(0, 4, 0))

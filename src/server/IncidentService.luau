@@ -48,6 +48,7 @@ export type Incident = {
 	maxUnits: number, -- 6 by default. Panic calls are never full (see isFull)
 	requested: { [string]: boolean }, -- services already requested from this call (Request Units), server only
 	-- Investigation state (EvidenceService). SERVER ONLY: never put these in a view or an attribute.
+	grounded: boolean, -- pursuit calls: the officer had real grounds on the subject when it opened. SERVER ONLY.
 	suspects: { [number]: boolean }, -- userIds that collected evidence points at
 	evidenceBy: { [number]: boolean }, -- law userIds who collected evidence for this incident
 	linkSeen: { [string]: boolean }, -- "officerId:targetId": the officer was shown the evidence match
@@ -70,6 +71,7 @@ export type CreateArgs = {
 	info: string?,
 	initiator: string?,
 	maxUnits: number?,
+	grounded: boolean?, -- see Incident.grounded
 }
 
 -- Flavor per category: every category in use. title is the call type, initiator who reported it, info what the
@@ -178,6 +180,7 @@ function IncidentService.create(args: CreateArgs): Incident
 		initiator = "",
 		maxUnits = math.max(1, math.floor(args.maxUnits or DEFAULT_MAX_UNITS)),
 		requested = {},
+		grounded = args.grounded == true,
 		suspects = {},
 		evidenceBy = {},
 		linkSeen = {},
@@ -192,9 +195,10 @@ function IncidentService.create(args: CreateArgs): Incident
 	byId[incident.id] = incident
 	while #incidents > MAX_ACTIVE do
 		local oldest = incidents[#incidents]
-		oldest.status = "cancelled"
-		oldest.resolution = "Dropped (board full)"
-		removeActive(oldest)
+		-- Normal close path so assigned units' status resets
+		if not IncidentService.resolve(oldest.id, "Dropped (board full)", true) then
+			removeActive(oldest)
+		end
 	end
 	for _, fn in createdCallbacks do
 		task.spawn(fn, incident)

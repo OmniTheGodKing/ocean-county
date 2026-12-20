@@ -4,7 +4,7 @@
 --
 -- Each fire rolls a category (see shared/Fire.luau): brush, vehicle, structure, dumpster.
 -- Hold F on a flame to put it out. Structure fires have Large flames that need an OCFD_Engine
--- within Fire.ENGINE_RANGE, and may have a trapped victim to rescue (hold F, OCFD only).
+-- within Fire.ENGINE_RANGE, and may have a trapped victim to rescue (hold E, OCFD only).
 -- Fires that spread add a flame every Fire.SPREAD_INTERVAL seconds if nobody is fighting them.
 
 local CollectionService = game:GetService("CollectionService")
@@ -153,7 +153,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 				return
 			end
 			if Util.teamIdOf(player) ~= "OCFD" then
-				notify:FireClient(player, "Call 911 (N). Leave it to the fire department.")
+				notify:FireClient(player, "Call 911 (; or the phone). Leave it to the fire department.")
 				return
 			end
 			lastFought = os.clock()
@@ -249,7 +249,8 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 			prompt.ActionText = "Rescue"
 			prompt.ObjectText = "Trapped victim"
 			prompt.HoldDuration = Fire.RESCUE_HOLD
-			prompt.KeyboardKeyCode = Enum.KeyCode.F
+			prompt.KeyboardKeyCode = Enum.KeyCode.E -- extinguish prompts around it stay on F
+			prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 			prompt.RequiresLineOfSight = false
 			prompt.MaxActivationDistance = 10
 			prompt.Parent = root

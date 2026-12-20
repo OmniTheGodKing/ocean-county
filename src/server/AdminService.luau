@@ -186,12 +186,15 @@ local function run(admin: Player, message: string)
 	end
 
 	if command == "kick" and need() then
-		(target :: Player):Kick(if rest ~= "" then rest else "Kicked by an admin.")
+		local kicked = target :: Player
+		DataService.markKicked(kicked)
+		kicked:Kick(if rest ~= "" then rest else "Kicked by an admin.")
 	elseif command == "ban" and need() then
 		local t = target :: Player
 		local reason = if rest ~= "" then rest else "Banned by staff"
 		local saved = ban(t.UserId, reason)
 		if t.Parent then
+			DataService.markKicked(t)
 			t:Kick("Banned: " .. reason)
 		end
 		notify:FireClient(admin, if saved then `Banned {t.Name}.` else `Kicked {t.Name}, but the ban didn't save. Try again.`)

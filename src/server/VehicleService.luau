@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
+local DeathService = require(script.Parent.DeathService)
 local RateLimit = require(script.Parent.RateLimit)
 local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 local SirenConfig = require(ReplicatedStorage.Shared.Siren)
@@ -933,7 +934,7 @@ local function recoverVehicle(player: Player)
 	local model = owned[player]
 	local chassis = model and model.PrimaryPart
 	local teamId = teamIdOf(player)
-	if not model or not chassis or not model.Parent or not teamId or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") then
+	if not model or not chassis or not model.Parent or not teamId or CustodyState.isJailed(player) or player:GetAttribute("Cuffed") or player:GetAttribute("Downed") or DeathService.isWanted(player) then
 		notify:FireClient(player, "You don't have a vehicle out.")
 		return
 	end

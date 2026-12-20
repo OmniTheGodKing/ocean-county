@@ -19,7 +19,8 @@ local Util = require(ReplicatedStorage.Shared.Util)
 
 export type Reason = "stop" | "observed" | "incident" | "suspended" | "wanted"
 
--- Categories whose subject IS the suspect (a 911 or panic call's subject is the caller or officer)
+-- Categories whose subject IS the suspect (a 911 or panic call's subject is the caller or officer).
+-- A pursuit counts only if the officer already had grounds when it opened (incident.grounded).
 local SUSPECT_SUBJECT_CATEGORIES: { [string]: boolean } = { pursuit = true, robbery = true }
 
 local Grounds = {}
@@ -58,7 +59,7 @@ function Grounds.forDetention(officer: Player, target: Player): (boolean, Reason
 	local incident = IncidentService.assignedTo(officer)
 	if incident and incident.audience == "police" then
 		-- Being near a scene is not grounds (addendum 7: bystanders are not suspects)
-		if incident.subject == target and SUSPECT_SUBJECT_CATEGORIES[incident.category] then
+		if incident.subject == target and SUSPECT_SUBJECT_CATEGORIES[incident.category] and (incident.category ~= "pursuit" or incident.grounded) then
 			return true, "incident"
 		end
 	end

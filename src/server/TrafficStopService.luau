@@ -20,6 +20,7 @@ local Authorization = require(script.Parent.Authorization)
 local CrimeService = require(script.Parent.CrimeService)
 local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
+local Grounds = require(script.Parent.Grounds)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local TowService = require(script.Parent.TowService)
@@ -58,6 +59,7 @@ type Stop = {
 
 local stops: { [Player]: Stop } = {} -- keyed by officer
 local byDriver: { [Player]: Stop } = {}
+local fled: { [Player]: { [Player]: boolean } } = {} -- officer -> drivers who fled that officer's grounded stop
 
 local now = Util.now
 
@@ -279,6 +281,9 @@ local function checkStop(stop: Stop)
 		elseif now() - since >= FLEE_SECONDS then
 			if stop.grounded then
 				CrimeService.makeWanted(driver, "Failure to stop", 1)
+				local list = fled[officer] or {}
+				fled[officer] = list
+				list[driver] = true
 				finish(stop, "Fled", false, true)
 				notify:FireClient(officer, `{driver.DisplayName} fled the stop.`)
 				notify:FireClient(driver, "You fled a traffic stop. You're wanted.")
@@ -291,6 +296,12 @@ local function checkStop(stop: Stop)
 	else
 		stop.farSince = nil
 	end
+end
+
+-- True while this driver, who fled this officer's grounded stop, is still wanted for it (server only, grounds for a pursuit tag)
+function TrafficStopService.fledGroundedStop(officer: Player, driver: Player): boolean
+	local list = fled[officer]
+	return list ~= nil and list[driver] == true and CrimeService.isWanted(driver)
 end
 
 function TrafficStopService.start()
@@ -320,11 +331,12 @@ function TrafficStopService.start()
 	end
 
 	CrimeService.setCiteGate(function(officer, target)
+		-- Tickets need grounds: a grounded stop with that driver, a live observed-violation grant, or detention grounds
 		local stop = stops[officer]
-		if stop and stop.driver == target and not stop.grounded then
-			return "No grounds for enforcement on this stop."
+		if stop and stop.driver == target and stop.grounded then
+			return true
 		end
-		return nil
+		return Authorization.has(officer, target, "traffic_stop") or (Grounds.forDetention(officer, target))
 	end)
 
 	CrimeService.onCited(function(officer, target, citationId, _violation)
@@ -344,6 +356,10 @@ function TrafficStopService.start()
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
+		fled[player] = nil
+		for _, list in fled do
+			list[player] = nil
+		end
 		local stop = stops[player] or byDriver[player]
 		if stop then
 			finish(stop, "Closure", true, false)

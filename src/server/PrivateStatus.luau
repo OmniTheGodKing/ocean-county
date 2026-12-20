@@ -1,7 +1,7 @@
 --!strict
 -- One private payload per player, sent only to that player over the PrivateStatus remote
 -- (player attributes replicate to everyone, so anything private goes here instead).
--- Sections today: wanted, crimeTitle (CrimeService), jail (JailService via CrimeService.pushStatus),
+-- Sections today: wanted (CrimeService), jail (JailService via CrimeService.pushStatus),
 -- progress (ProgressionService). Each send carries every section, so clients replace their copy.
 -- Requires nothing from other services, so any of them can use it without a require cycle.
 
