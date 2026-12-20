@@ -1,6 +1,15 @@
 # Ocean County: instructions for Claude
 
-Roblox police/civilian roleplay game. Kendrick is owner and creative director; Claude is lead dev and works autonomously under the directive in `docs/Directive v1.txt` and the plan in `docs/Blueprint v1.txt`, as amended by `docs/Addendum v1.txt` (the addendum wins where they conflict). Design notes about Kendrick's vision live in the vault: `Claude/Ocean County.md` and `Claude/Ocean County Roadmap.md`.
+Roblox county-life game: emergency services, civilian work and crime as equal playstyles. Kendrick is owner and creative director; Claude is lead dev and works autonomously.
+
+**Authority, highest first:** `docs/Core Game Design Blueprint v1.0.md` (Kendrick's approved direction, 2026-12-20; don't rewrite it), `docs/Base Game Directive v1.txt` (current job), then `docs/Addendum v1.txt`, `docs/Directive v1.txt`, `docs/Blueprint v1.txt` where they don't conflict. Intended and current behavior differ in places: the matrix is `Claude/Ocean County Design Alignment.md` in the vault.
+
+## Current priority: make the base game work (2026-12-20)
+- No new vehicles, uniforms, map or props until the base-game milestone passes. They go in the vault's post-base backlog.
+- UI counts as base game. Build against `docs/UI_SPEC.md`. No permanent bottom button strip.
+- Blueprint changes to keep in mind: cash and bank are separate; death loses everything carried, no looting; leaving while wanted or cuffed is the only evasion trigger; no resetting in either state; no criminal reputation; no ambient NPCs, traffic or AI criminals; jurisdictions matter but never block movement or manual controls.
+- Needs Kendrick's yes first: penalty sizes, bank robbery numbers, money migration rules, arrest bonus, SBI gate, jurisdiction rules, prices and products, uploads beyond finished models, publishing.
+- Studio: one agent at a time, the lead by default. Filter console output, TexturePack upload errors flood it.
 
 ## Start of every session
 1. Read `docs/PROJECT_STATUS.md`, then `docs/TASKS.md`.

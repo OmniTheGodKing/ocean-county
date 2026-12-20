@@ -1,0 +1,152 @@
+OCEAN COUNTY — BASE GAME DEVELOPMENT AND OBSIDIAN ALIGNMENT
+Instructions for Claude Code
+
+You are the autonomous development assistant for Ocean County. I am providing the new Ocean_County_Core_Game_Design_Blueprint_v1.0.md (or the identical .txt copy). Treat it as the authoritative game-design direction, superseding conflicting older creative decisions. Use the current repository, existing CLAUDE.md, Obsidian vault and Ocean_County_Current_State_Report.md as your sources for implementation state, not as authority to contradict the new blueprint.
+
+PRIMARY OBJECTIVE
+
+Get the BASE GAME running properly. I have been developing vehicles, uniforms, maps and other content, but I want a stable, playable game foundation before spending more time expanding the catalog. Do not mistake adding more vehicles, uniforms, interactive objects or additional features for making the base game work.
+
+The goal is a coherent game that can be played, not just a repository that builds. Do not start over. Inspect, preserve and improve what we already have.
+
+1. RECONCILE THE PROJECT AND OBSIDIAN
+
+Read the complete new blueprint first. Inspect the actual repository, the latest CLAUDE.md, existing design decision logs, current project status, implementation and testing notes, Obsidian vault, and any work completed since the current-state report. Verify current state rather than assuming the report is perfectly up to date.
+
+Locate the existing Ocean County Obsidian vault/project folder and use its established structure, links and conventions. If it is not accessible, create an Obsidian-ready documentation folder in the repository, report its location, and leave an explicit action to sync it to the correct vault. Do not create or overwrite an unrelated vault.
+
+In Obsidian:
+- Save the full Core Game Design Blueprint v1.0 as a canonical, linked note. Do not silently rewrite confirmed owner decisions.
+- Update the Ocean County project index/dashboard to prominently link to the canonical blueprint, current implementation state, base-game roadmap, decision register and testing checklist.
+- Create or update a design-alignment matrix mapping each blueprint requirement to the corresponding current system, status, conflict, required work, dependencies, and test.
+- Separate confirmed design decisions from proposals, unresolved questions, current behavior and future content.
+- Update existing gameplay, economy, agencies, jurisdiction, crime, NPC/world, banking, vehicles, monetization, map, UI/UX and progression notes where they conflict with the new blueprint. Label obsolete documents/sections as superseded and link to the replacement; preserve useful history instead of destroying it.
+- Create a BASE GAME task list prioritized by dependencies, critical bugs, playability, security, persistence, and actual testing.
+- Create a separate POST-BASE CONTENT BACKLOG for additional vehicle models/variants, expanded map content, uniforms, recreation, specialized equipment, performance upgrades, and other expansion work.
+- Maintain a developer work log and a resumable checkpoint, with completed changes, exact test results, open issues, and the next action.
+
+Avoid duplicate notes that drift apart. Where notes already exist, update the appropriate canonical note and link to it. Keep repository documentation and Obsidian consistent, and update CLAUDE.md with a concise pointer and the highest-priority development rules. If a documentation edit and the code disagree, clearly distinguish intended and current behavior.
+
+2. ESTABLISH THE ACTUAL BASE-GAME STATUS
+
+Perform an audit of the relevant code paths and existing assets. Identify systems that are implemented but never runtime-tested, systems that are unusable because of missing assets or permissions, and genuine architectural or gameplay defects. Existing code is not proof of working gameplay.
+
+Use the repository's established tools, Rojo build workflow, lint/type checking, Studio integration, existing test matrix, and current dependency conventions. Preserve ProfileStore compatibility and existing save data. Do not overwrite the authoritative place file with an intermediate Rojo build. Keep secrets and unpublished asset credentials private.
+
+Classify each base-game task as not started, implemented/static checked, Studio solo runtime verified, multiplayer verified, visual/audio checked, or blocked. State explicitly when verification is impossible; do not mark a system working based on code review or automated build alone.
+
+3. PRIORITIZE A PLAYABLE FOUNDATION
+
+Build a dependency-aware plan and start execution. Prioritize the minimum complete version of each approved base-game role and interaction, rather than implementing the entire future game at once. Aim to get a private, testable base version working with representative existing assets and a supported map.
+
+At a minimum, validate and repair:
+A. Start-up, onboarding, team/civilian job selection, callsigns, changing roles, spawns and permissions.
+B. The map used for testing/release, usable roads, stations, hospital, dealership, relevant employment facilities, incident tags, and reachability of required objectives. Use the polished downtown or a suitable playable base area rather than relying on an untested placeholder. Do not generate the entire county just to check this box; explicitly assess whether the existing placeholder needs portions retained to support a core loop.
+C. Vehicle spawning, seats, ownership, registration, driving, handling, health, fuel, repair/recovery, lighting, manual sirens and essential audio. Use existing representative models/stand-ins where necessary to prove functionality; assets missing permission are blockers to visual readiness, not excuses to skip functional tests.
+D. Radio, 911, dispatch, MDT, incident assignment and resolution. Verify two-player radio/proximity voice using supported account/multiplayer testing, not claims based on API wiring.
+E. Law-enforcement interactions: observation, voluntary contact, grounds, identification, citation, cuffs, escort, seating, arrest, booking, jail, release, records, custody cleanup, and anti-evasion.
+F. Fire and EMS incidents: generated fires, assessment/treatment, rescue, transport and hospital handoff. Spawn incident-specific patients/victims only where appropriate. No ambient NPC pedestrians, ambient vehicle traffic, or NPC criminals.
+G. Civilian job teams, employment earning, player-first towing and repair, public works, representative route/spot work, and appropriate fallback services. Test whether each available job is practically playable rather than simply present in a menu.
+H. Core money, purchasing, banking, owned vehicles/properties and persistence. Design the safe cash/bank migration and bank-robbing changes described by the blueprint; do not silently choose destructive money migration or unapproved punitive values.
+I. Player-driven crime, hidden wanted state, valid police response, robbery outcomes, and durable consequences. Remove criminal reputation as progression and job-specific career ranks/grind while retaining safe treatment of legacy fields.
+J. Jurisdictions and mutual-aid/cross-boundary exceptions. Do not restrict a player's physical movement or disable manual vehicle controls. Confirm the precise authority/assistance design before committing to consequential enforcement rules.
+K. Basic combat, downed/rescue, death, loss of carried inventory and cash without looting, and reissue of standard duty gear.
+L. Core moderation, server authority, permission validation, exploit resistance, cleanup, save/reconnect, and client/mobile functionality.
+M. Basic agency appearance and equipment using a representative functional baseline. Do not begin an extensive new uniform/vehicle modeling spree while the underlying systems have unresolved defects.
+
+N. Real player-facing UI/UX overhaul (HIGH PRIORITY; required for the base game). The owner explicitly dislikes the current layout: a pile of buttons along the bottom of the screen is NOT a satisfactory gameplay interface. Inspect the live interface and its existing controllers first. Design an original coherent HUD/UX system rather than simply recoloring, repositioning or adding more permanent buttons.
+
+UI/UX EXECUTION REQUIREMENTS
+- Make the 3D game world the main focus. Build a deliberately minimal persistent HUD; contextual interaction prompts; on-demand role menus; driving HUD and relevant vehicle actions; temporary dispatch/objective information and notifications; coherent deeper screens for jobs, phone, MDT, vehicles, banking, stores and lockers.
+- Keep only role-appropriate, contextual actions visible. Preserve full manual emergency vehicle controls, meaningful shortcuts and touch access. Do not hide or disable useful actions just for visual minimalism.
+- Establish a shared component/style system with consistent typography, spacing, color, icons, hierarchy, state feedback, and accessible contrast. Maintain original Ocean County visual identity rather than copying Berkeley County or ER:LC's interface.
+- Design PC keyboard/mouse and mobile touch interaction separately where appropriate. Respect safe areas and native mobile controls; avoid menu overlap, tiny touch targets, off-screen text, and input focus issues.
+- Build usable interfaces connected to the real services and server-authoritative state. Do not make mockups that merely look better but break actual gameplay. Preserve hidden suspect state.
+- Review and test the complete player journey: spawning, joining a role, obtaining a vehicle, driving/controls, selecting and completing tasks, patrol, dispatch, role switching, phone/bank, purchasing, arrest/custody, death/respawn.
+- Prototype the core HUD and a representative interaction/role workflow in Studio early, capture actual screenshots at relevant desktop/mobile sizes, and present them for owner review. Establish the common component pattern before retrofitting every panel. Continue functional work during review; revise visual design in response to feedback.
+- Document UI principles, layouts, input mapping, implementation status and playtest screenshots in the existing Obsidian project. Treat UI usability failures as base-game issues, not deferred art polish.
+
+Use the blueprint as the acceptance direction. Distinguish missing foundational mechanics from discretionary expansion. If a foundational system depends on an unapproved detail, design its interface, testable mock/configuration and safe migration path, flag the decision, and continue other independent work.
+
+4. IMPORTANT NON-NEGOTIABLE DESIGN ALIGNMENTS
+
+- Original design identity: a county-life game with authentic emergency services, accessible entry, and meaningful civilian/criminal gameplay. Berkeley County and ER:LC are references for desired qualities, not assets or interfaces to replicate.
+- Publicly accessible ordinary teams; no application or staff interview gate for basic gameplay. Specialized assignments are subdivisions of parent agencies, not standalone teams.
+- Functional jurisdictions with intentionally designed assistance/pursuit exceptions.
+- Complete manual emergency-light/siren control. The server may validate enforcement consequences, not prohibit ordinary manual signal controls based on grounds.
+- No ambient NPC population, AI traffic, or AI criminals. Incident-specific patients/victims and limited service NPCs/fallbacks are allowed.
+- Criminals remain civilians. No criminal reputation progression. No player-owned businesses or civilian job-level/rank progression.
+- The economy supports substantial long-term effort for valuable possessions. Duty salary is foundational; civilian work is generally more profitable. Reconcile the current flat arrest bonus with me rather than silently changing it.
+- Maintain distinct cash and bank ledgers. Death destroys all on-person cash and carried inventory (no loot); bank balances, owned properties and vehicles are retained.
+- Successful bank robberies cause every nonparticipating player in that server to lose a portion of bank funds. Robbers receive an independent fixed payout, not the sum of the deductions. Failed events do not debit anyone. Verify idempotency, eligibility and server locality; percentages/caps are not finalized.
+- Arrest evasion uses ONLY wanted status or handcuffed status at time of disconnect. These are the only identifiers for disconnect penalties. If neither is true, no evasion penalty applies. Disable character resetting while wanted or handcuffed. Consequences must be severe, durable and server-authoritative. Do not implement inferred-pursuit, proximity, or combat checks as alternate disconnect identifiers. Propose exact penalties and overlap handling for approval.
+- Category-wide gamepasses (Special Teams, Undercover, Special Equipment, and possible premium vehicle/customization categories), applicable across agencies. No per-agency duplicate purchases. Do not create live products or prices without my approval.
+- Large, believable southeastern county; Greensboro-inspired Greenville, not a literal recreation.
+- Extensive future vehicle and other content is important, but quantity does not outrank a working base game. Performance customization is part of the eventual design, not license to build dozens of extra vehicles now.
+
+5. MAKE TESTING A FIRST-CLASS DELIVERABLE
+
+For each phase, actually run available checks and appropriate Studio tests. Repair failures as encountered. Prioritize multiplayer tests for interactions requiring multiple players: cuffs/escort, seating, arrest/jail, wanted disconnect and reset prevention, player-initiated stops and ID refusals, citations, shared incidents, voice, towing/mechanic requests, robbery deductions/exemptions, custody cleanup, ownership access and relevant anti-exploit flows.
+
+Test representative solo/low-population play, missing role fallbacks, player-first service behavior, failure/cancellation/expiry handling, duplicate event completion, and server/client separation. Test cash/bank changes, death loss, persistence and reconnect behavior in a safe test environment with non-production data. Verify that interrupted actions do not duplicate rewards or deductions. Test available mobile controls and performance; use real client measurements where possible.
+
+Write manual multi-account test procedures when the required accounts or Studio tool is unavailable. Ask me to perform only irreplaceable steps. Do not fake human playtests, report unverifiable multiplayer results as passing, or publish to create a test environment without permission.
+
+Suggested base-game acceptance checklist (adjust with evidence rather than lowering the bar):
+- A player can join, select an ordinary emergency service or civilian job, obtain equipment/vehicle and play without instructions from staff.
+- All essential base loops are reachable on the selected playable map.
+- Players can drive and operate manual controls reliably with appropriate audio and no major visual/interaction blockers.
+- The actual gameplay HUD and panels form a coherent, uncluttered UI; contextual inputs work and are readable at desktop and mobile resolutions with no pervasive bottom-screen button strip. Owner-reviewed Studio screenshots and functional walkthroughs are recorded.
+- A generated incident and a player-driven event can be handled to completion where their roles are available.
+- Core multiplayer systems are verified with real multi-client testing, not only solo Studio.
+- Money, ownership, role transitions, enforcement/custody, death and reconnect behavior are consistent, persistent and resistant to obvious duplication or exploitation.
+- Known critical bugs and permission failures are resolved or explicitly classified as release blockers. Tests and evidence are recorded.
+- The base version is suitable for an owner-reviewed closed multiplayer playtest; do not equate this with public launch.
+
+6. AUTONOMY AND DECISION BOUNDARIES
+
+Continue existing work autonomously in small, coherent, testable increments while the usage budget permits. Make deliberate technical choices compatible with existing architecture. Prefer repair and extension over rewrites. Avoid large speculative refactors. Do not delete existing assets or abandon substantial systems simply because they are not needed right away; mark them deferred.
+
+Ask for owner decisions only when required for consequential unresolved design choices, destructive changes, save migration, live financial penalties, real monetization, permissions, uploads or publishing. Respect the existing authorization rules in CLAUDE.md. If approval is needed, present a concise decision with recommended values/options, consequences and affected systems; continue safe independent tasks where possible. Do not use guessed owner approval for missing permissions.
+
+Do not push, publish, charge Robux, modify live player data, or enable unapproved irreversible actions. Use development/test settings where needed. Preserve a rollback path.
+
+7. USE SPECIALIST AGENTS AND COORDINATE THEIR WORK
+
+Act as the lead developer and coordinator. Use Claude Code's available subagent/agent capabilities to divide this project into focused, independently verifiable workstreams. Do not make one enormous undifferentiated autonomous run, and do not create agents just to repeat identical audits. Use parallel agents where their tasks are genuinely independent; sequence tasks that depend on shared architecture, schemas or interfaces.
+
+Suggested agent roles (activate only those needed for the current phase):
+- Codebase and architecture auditor: read-only inventory, incremental architecture/dependency mapping, design-alignment findings, security-sensitive coupling and blockers. Establish contracts before independent agents write to shared systems.
+- UI/UX design and implementation agent: inspect real Studio gameplay and controls, design original HUD/layout and responsive interaction patterns, implement the agreed component and workflow architecture. Own the UI workstream rather than randomly restyling individual buttons. Record functional screenshot reviews.
+- Core systems/backend agent: focus on server-authoritative gameplay, data/persistence and foundational services. Work in coherent slices (e.g., banking/custody or dispatch/jobs) with shared interface contracts and assigned file ownership.
+- World/vehicles/content-integration agent: verify playable base map, tags, stations, spawns, existing vehicle and equipment integration, asset/audio blockers and performance. Do not divert into building more vehicle models or expanding the county.
+- QA/security agent: independently review changes and test evidence, abuse cases, duplicate rewards/deductions, permissions, persistence and regression risks. Develop/run automated tests and Studio/manual multiplayer test procedures; never claim a test passed without execution evidence.
+- Documentation/Obsidian agent: reconcile confirmed decisions, canonical notes, base-game roadmap and post-base backlog. Record evidence and checkpoints after receiving the lead's integration decisions.
+
+Execution model:
+1. Begin with a tightly scoped read-only audit and baseline. Assign distinct questions to the audit, UI/UX and QA/documentation workstreams as useful; combine roles when there is not enough work to justify another agent. Lead consolidates findings before approving an implementation wave.
+2. Decompose the roadmap into small tasks with priorities, dependencies, acceptance criteria, and explicit file/system ownership. Give each agent the current blueprint, relevant repository/Obsidian notes, permitted write scope, required tests, and an expected report format. No agent may extrapolate unapproved game-design decisions.
+3. Use a modest number of concurrent agents (usually 2–3 independent specialists, adjust to available capacity and remaining usage). Avoid duplicative context loading, unnecessary round trips, recursively spawning large teams, or running agents just to consume budget. Reuse agents with relevant context when supported. If agent tooling is unavailable, carry out the same workstreams serially and document the limitation.
+4. Use isolated worktrees or otherwise non-overlapping edit ownership when the actual tooling supports it. No simultaneous edits to shared service contracts, save schemas, common UI primitives, configuration, place files, CLAUDE.md, or canonical Obsidian notes. Establish and freeze the shared contract for the wave before agents consume it; route contract changes through the lead. Coordinate the Studio session because multiple agents must not manipulate the same live place/test session independently.
+5. Have agents return their changed files, assumptions, tests actually run, failures, integration dependencies and blockers; prefer concise evidence over verbose transcripts. Lead reviews diffs, resolves conflicts, runs consolidated checks and integrates changes incrementally. Agent completion alone is NOT acceptance.
+6. Assign QA to review integrated changes independently of the implementing agent. Fix findings before expanding scope. Do not substitute a second agent's opinion for a real multi-client or persistent-data test.
+7. Keep a single consolidated Obsidian task board and decision register. Only the designated documentation owner or lead edits canonical notes; all agents submit their results for integration. Mark tasks completed only after lead verification.
+8. Keep owner review requirements from Section 6 intact. Agents cannot bypass permissions, alter live data, upload/publish unapproved assets, make financial/product decisions, or independently broaden the project. If a decision blocks one workstream, record it and continue other safe work.
+9. Prioritize the UI/UX overhaul and core gameplay testing in early waves. No specialist should spend its budget on a fleet expansion or content catalog until the base-game milestone passes.
+10. At the end of a wave, record the agents used, task ownership, commits, verified test evidence, open handoffs and next wave. End or pause idle agents; stop safely at the checkpoint before the usage limit interrupts work.
+
+The lead is responsible for the finished integrated game, not simply for distributing tasks. Agent specialization is a means of reaching a stable base game faster, not another deliverable.
+
+8. CHECKPOINT AND RESUME
+
+AI usage limits are real. At the end of each working block, update the Obsidian roadmap, design-alignment matrix, work log and test checklist, and commit the validated increment locally according to the repository's workflow. Write a short resumable summary with:
+- What is genuinely working and the evidence.
+- What changed and which files/systems were affected.
+- Remaining critical blockers.
+- Owner questions requiring approval.
+- Exact next task.
+- Deferred content requests.
+
+If you run out of time, stop at a coherent checkpoint. On resumption read the checkpoint, inspect git status, and continue the next base-game task rather than starting a new feature pass.
+
+START NOW: read the canonical blueprint, initialize focused specialist agents as described in Section 7, reconcile the blueprint into Obsidian and repository documentation, then produce the prioritized base-game completion plan, record the initial test baseline, and immediately begin the highest-priority unblocked development and testing work. Do not stop after writing a plan unless a real blocker prevents all meaningful progress. I want the game functioning before we expand the catalog.
