@@ -72,7 +72,8 @@ Packages.SHAPES = SHAPES
 
 -- Packages -----------------------------------------------------------------------------
 
-type Def = { id: string, name: string, price: number, blurb: string, marked: boolean?, apply: (Vehicles.VehicleConfig, Look) -> () }
+-- marked = needs lettering to change. letters = changes what the lettering says or its color, so it can't work on printed markings
+type Def = { id: string, name: string, price: number, blurb: string, marked: boolean?, letters: boolean?, apply: (Vehicles.VehicleConfig, Look) -> () }
 
 local function brightness(c: Color3): number
 	return c.R * 0.299 + c.G * 0.587 + c.B * 0.114
@@ -99,20 +100,20 @@ local policeDefs: { Def } = {
 		apply = function(_, look)
 			look.livery, look.accent, look.decalText, look.emblem, look.roof = "slick", nil, nil, nil, "none"
 		end },
-	{ id = "ghost", name = "Ghost", price = 0, blurb = "Dark tone-on-tone markings that only show up close.",
+	{ id = "ghost", name = "Ghost", price = 0, blurb = "Dark tone-on-tone markings that only show up close.", letters = true,
 		apply = function(config, look)
 			look.accent = toneOn(config.color, 0.16)
 			look.decalColor = toneOn(config.color, 0.22)
 		end },
-	{ id = "supervisor", name = "Supervisor", price = 0, blurb = "Regular look with supervisor lettering.", marked = true,
+	{ id = "supervisor", name = "Supervisor", price = 0, blurb = "Regular look with supervisor lettering.", marked = true, letters = true,
 		apply = function(config, look)
 			look.decalText = word(config, "SUPERVISOR")
 		end },
-	{ id = "k9", name = "K-9", price = 0, blurb = "K-9 unit lettering.", marked = true,
+	{ id = "k9", name = "K-9", price = 0, blurb = "K-9 unit lettering.", marked = true, letters = true,
 		apply = function(config, look)
 			look.decalText = word(config, "K-9 UNIT")
 		end },
-	{ id = "traffic", name = "Traffic", price = 0, blurb = "Traffic enforcement lettering.", marked = true,
+	{ id = "traffic", name = "Traffic", price = 0, blurb = "Traffic enforcement lettering.", marked = true, letters = true,
 		apply = function(config, look)
 			look.decalText = word(config, "TRAFFIC")
 		end },
@@ -167,7 +168,8 @@ local function defsFor(config: Vehicles.VehicleConfig): { Def }
 	local out: { Def } = {}
 	for _, d in source do
 		-- Lettering packages need lettering to change (SBI cars have none)
-		if not d.marked or config.decal ~= nil then
+		-- Printed cars keep Regular, Unmarked and Slicktop until the other looks get their own sheets
+		if (not d.marked or config.decal ~= nil) and not (d.letters and config.printed) then
 			table.insert(out, d)
 		end
 	end

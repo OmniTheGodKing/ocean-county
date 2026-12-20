@@ -76,6 +76,7 @@ export type Style = {
 	plateSize: Vector2?,
 	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
 	rearTrack: number?, -- x of the middle of a dual rear pair, when it differs from the front wheels
+	brakeOff: Color3?, -- unlit tail lamps, when the default maroon is too dark for the model
 	seatY: number?, -- seat height above the ground, for cars too low for the default
 	sideGlass: VehiclePackages.SideGlass?, -- where the side glass is, so the window lights lie on it
 	fixed: { [string]: Color3 }?, -- colors for this model's Fixed_<Name> meshes
@@ -111,6 +112,28 @@ local STYLES: { [string]: Style } = {
 			{ face = Enum.NormalId.Left, at = Vector3.new(-2.84, 2.05, 0.6) * K, size = Vector2.new(5.6, 1.3) * K, lines = {}, kind = "sheriffL" },
 			{ face = Enum.NormalId.Top, at = Vector3.new(0, 4.4, 2.3) * K, size = Vector2.new(2.6, 1.1) * K, lines = {}, kind = "unit" },
 			{ face = Enum.NormalId.Back, at = Vector3.new(0, 2.3, 7.75) * K, size = Vector2.new(2.0, 0.36) * K, lines = { "SHERIFF" }, kind = "gold" },
+		},
+	},
+	danton_mesa = {
+		textured = true,
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.35,
+		glassMaterial = PLASTIC,
+		rimColor = Color3.fromRGB(24, 24, 26),
+		rimMaterial = METAL,
+		grillePlain = true,
+		plateY = 3.06 * K,
+		plateSize = Vector2.new(0.88, 0.43) * K,
+		plateZ = 7.55 * K,
+		seatY = 1.9 * K,
+		dash = Vector2.new(3.6, -2.6) * K, -- also keeps the computed side window lights off: the model has its own
+		brakeOff = Color3.fromRGB(150, 20, 22),
+		fixed = {
+			Amber = Color3.fromRGB(226, 120, 24),
+			Dark = Color3.fromRGB(5, 5, 6),
+			PushBar = Color3.fromRGB(20, 20, 22),
+			Seats = Color3.fromRGB(30, 30, 33),
+			Screen = Color3.fromRGB(24, 38, 52),
 		},
 	},
 	forge_medix = {
@@ -498,8 +521,18 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 
 	local accent = config.accent or Color3.fromRGB(25, 25, 28)
 	local printed = false -- the livery is printed on the mesh, so no lettering panels over it
+	local barOn = opts == nil or opts.bar ~= false
 	for _, part in meshes do
 		local name = part.Name
+		-- Bar_<Name> is the roof bar's shell: gone on Unmarked and Slicktop, otherwise an ordinary <Name>
+		if string.sub(name, 1, 4) == "Bar_" then
+			if not barOn then
+				part:Destroy()
+				continue
+			end
+			name = string.sub(name, 5)
+			part.Name = name
+		end
 		if FACE_BY_PANEL[name] then
 			table.insert(decalPanels, part)
 			continue
@@ -574,7 +607,10 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			table.insert(headLamps, at:ToObjectSpace(part.CFrame).Position)
 			setLook(part, LC.headOff, PLASTIC) -- off lamps are plain plastic; VehicleLights makes them Neon when lit
 		elseif name == "BrakeL" or name == "BrakeR" or name == "TailLight" then
-			setLook(part, LC.brakeOff, PLASTIC)
+			setLook(part, style.brakeOff or LC.brakeOff, PLASTIC)
+			if style.brakeOff then
+				part:SetAttribute("OffColor", style.brakeOff) -- VehicleLights goes back to this color
+			end
 		elseif name == "SignalFL" or name == "SignalFR" then
 			setLook(part, if style.lampClear then LC.signalAmber else LC.signalOff, PLASTIC)
 			if style.lampClear then
@@ -616,7 +652,7 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 	for _, panel in decalPanels do
 		local decal = config.decal
 		local face = FACE_BY_PANEL[panel.Name]
-		if decal and face then
+		if decal and face and not printed then
 			makeDecal(model, chassis, panel, at, face, decal.text, decal.color or config.accent or Color3.new(1, 1, 1), if look then look.emblem else nil, config.accent)
 		end
 		panel:Destroy()

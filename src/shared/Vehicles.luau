@@ -22,6 +22,7 @@ export type VehicleConfig = {
 	livery: string?, -- which Livery_<name> mesh to keep
 	decal: { text: string, color: Color3? }?, -- door / rear text (color defaults to accent)
 	trim: Color3?, -- colour of LiveryTrim_<livery> parts (gold if unset)
+	printed: boolean?, -- the mesh's markings are printed on it, so packages can't change the lettering
 	crest: boolean?, -- county crest at the model's crestSpots (county agencies only, never GPD)
 	altLight: Color3?, -- second emergency light color (LightBlue parts); fire and EMS use white
 }
@@ -44,7 +45,7 @@ local list: { VehicleConfig } = {
 	{ id = "OCSO_Truck", name = "OCSO Granite 2500", role = "Patrol Truck", teams = { "OCSO" }, price = 0, body = "pickup", color = WHITE, accent = BLACK, lightbar = true, maxSpeed = 105, model = "granite_2500", livery = "bw", decal = { text = "★ SHERIFF", color = GOLD } },
 	-- Highway Patrol: black, silver upper
 	{ id = "CSHP_Interceptor", name = "CSHP Danton Striker", role = "Highway Interceptor", teams = { "CSHP" }, price = 0, body = "sedan", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 140, model = "danton_striker", livery = "twotone", decal = { text = "STATE TROOPER" } },
-	{ id = "CSHP_SUV", name = "CSHP Forge Vanguard", role = "Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 120, model = "forge_vanguard", livery = "slick", decal = { text = "STATE TROOPER" } },
+	{ id = "CSHP_SUV", name = "CSHP Danton Mesa", role = "Patrol SUV", teams = { "CSHP" }, price = 0, body = "suv", color = BLACK, accent = SILVER, lightbar = true, maxSpeed = 120, model = "danton_mesa", livery = "cshp", decal = { text = "STATE TROOPER" }, printed = true },
 	-- SBI: dark grey, unmarked
 	{ id = "SBI_Unmarked", name = "SBI Danton Striker", role = "Unmarked Sedan", teams = { "SBI" }, price = 0, body = "sedan", color = Color3.fromRGB(50, 50, 54), lightbar = true, maxSpeed = 130, model = "danton_striker", livery = "slick" },
 	-- Fire / EMS

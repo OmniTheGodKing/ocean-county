@@ -73,13 +73,16 @@ local function addPart(car: Car, part: BasePart)
 	end
 	local attr = part:GetAttribute("OnColor")
 	local onColor = if typeof(attr) == "Color3" then attr elseif info.color == "blue" then LC.blueOn else LC.redOn
+	local off = part:GetAttribute("OffColor") -- unlit tail lamps on models that need their own red
+	local tail = info.role == "brakeL" or info.role == "brakeR" or info.role == "tail"
+	local offColor = if typeof(off) == "Color3" then off elseif tail then LC.brakeOff else onColor:Lerp(LC.zoneOffMix, VehicleLighting.ZONE_OFF_MIX)
 	local entry: Entry = {
 		part = part,
 		info = info,
 		amber = part:GetAttribute("Amber") == true,
 		state = -1,
 		onColor = onColor,
-		offColor = onColor:Lerp(LC.zoneOffMix, VehicleLighting.ZONE_OFF_MIX),
+		offColor = offColor,
 		glows = {},
 	}
 	for _, child in part:GetChildren() do
@@ -320,14 +323,14 @@ local function draw(car: Car, now: number)
 				elseif level > 0 then
 					look(e, 1, NEON, LC.brakeDim)
 				else
-					look(e, 0, PLASTIC, LC.brakeOff)
+					look(e, 0, PLASTIC, e.offColor)
 				end
 			elseif braking then
 				look(e, 2, NEON, LC.brakeOn)
 			elseif level > 0 then
 				look(e, 1, NEON, LC.brakeDim)
 			else
-				look(e, 0, PLASTIC, LC.brakeOff)
+				look(e, 0, PLASTIC, e.offColor)
 			end
 		elseif role == "reverse" then
 			if reverse then

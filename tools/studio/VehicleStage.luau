@@ -10,10 +10,16 @@ local Stage = {}
 
 -- ground = a point on the road, looking where the car should face
 -- options = light options as the dealer saves them, e.g. { side = true, dash = true, grille = true }
-function Stage.show(configId: string, ground: CFrame, options: any?): Model
+function Stage.show(configId: string, ground: CFrame, options: any?, package: string?): Model
 	local Vehicles = require(ReplicatedStorage.Shared.Vehicles) :: any
 	local Dressing = require((ServerScriptService :: any).Server.VehicleDressing) :: any
 	local config = assert(Vehicles.byId[configId], "no such vehicle")
+	local look = nil
+	if package then -- a package id, e.g. "unmarked"
+		local Packages = require(ReplicatedStorage.Shared.VehiclePackages) :: any
+		look = Packages.resolve(config, package)
+		config = Packages.effective(config, look)
+	end
 	local folder = ServerStorage:FindFirstChild("VehicleModels") or Instance.new("Folder")
 	folder.Name = "VehicleModels"
 	folder.Parent = ServerStorage
@@ -30,7 +36,7 @@ function Stage.show(configId: string, ground: CFrame, options: any?): Model
 	local chassis = Instance.new("Part")
 	chassis.Name, chassis.Size, chassis.CFrame = "Chassis", Dressing.chassisSize(meta), at
 	chassis.Transparency, chassis.Anchored, chassis.Parent = 1, true, model
-	local dressed = Dressing.dress(model, chassis, config, meta, template, at, nil, options)
+	local dressed = Dressing.dress(model, chassis, config, meta, template, at, look, options)
 	local wheels = {}
 	for i, z in Dressing.wheelAxles(meta) do
 		for _, side in { -1, 1 } do
