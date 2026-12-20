@@ -327,7 +327,7 @@ local function objectiveText(): string?
 end
 
 local function updateCard(alive: boolean)
-	local text = if alive then objectiveText() else nil
+	local text = if alive and not UI.isPanelOpen() then objectiveText() else nil
 	if text then
 		card.Text = text
 		cardLimit.MaxSize = Vector2.new(math.max(UI.viewportSize().X - (if UI.isCompact() then 260 else 24), 180), math.huge)

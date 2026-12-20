@@ -99,18 +99,19 @@ function VehicleDash.new(_parent: Instance, onAction: (id: string, down: boolean
 		Size = if compact then UDim2.new(1, 0, 0, 0) else UDim2.fromOffset(272, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = UI.DARK,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = if compact then 0.3 else 0.12,
 		Visible = false,
 	}, UI.slot("dash"))
 	UI.corner(root, UI.RADIUS.panel)
 	make("UIStroke", { Color = UI.EDGE, Thickness = 1, Transparency = 0.45 }, root)
-	make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, root)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, root)
+	local edge = if compact then 4 else 8
+	make("UIPadding", { PaddingTop = UDim.new(0, edge), PaddingBottom = UDim.new(0, edge), PaddingLeft = UDim.new(0, edge), PaddingRight = UDim.new(0, edge) }, root)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, if compact then 3 else 6) }, root)
 
 	-- Readout: speed, gear, turn arrows
-	local readout = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1 }, root)
+	local readout = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, if compact then 30 else 40), BackgroundTransparency = 1 }, root)
 	local speedLabel = make("TextLabel", {
-		Size = UDim2.fromOffset(64, 40),
+		Size = UDim2.new(0, 64, 1, 0),
 		BackgroundTransparency = 1,
 		Text = "0",
 		TextColor3 = UI.TEXT,
@@ -120,7 +121,7 @@ function VehicleDash.new(_parent: Instance, onAction: (id: string, down: boolean
 	}, readout)
 	make("TextLabel", {
 		Position = UDim2.fromOffset(68, 0),
-		Size = UDim2.fromOffset(40, 40),
+		Size = UDim2.new(0, 40, 1, 0),
 		BackgroundTransparency = 1,
 		Text = "mph",
 		TextColor3 = UI.MUTED,
@@ -131,7 +132,7 @@ function VehicleDash.new(_parent: Instance, onAction: (id: string, down: boolean
 	local gearLabel = make("TextLabel", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(32, 40),
+		Size = UDim2.new(0, 32, 1, 0),
 		BackgroundTransparency = 1,
 		Text = "N",
 		TextColor3 = UI.TEXT,
@@ -179,6 +180,10 @@ function VehicleDash.new(_parent: Instance, onAction: (id: string, down: boolean
 	end
 	local driveRow = buttonRow(3, true)
 	local emergencyRow = buttonRow(4, false)
+	if not compact then
+		-- Room for the key chips that sit on the top edge of these buttons (they overlapped Exit above)
+		make("UIPadding", { PaddingTop = UDim.new(0, 12) }, emergencyRow)
+	end
 
 	local function addButton(spec: ButtonSpec, row: Frame, order: number)
 		local b = make("TextButton", {
@@ -301,6 +306,7 @@ function VehicleDash.new(_parent: Instance, onAction: (id: string, down: boolean
 			end
 		end
 		local text = table.concat(parts, "  ·  ")
+		setVisible(info, "info", not compact or string.find(text, "<font", 1, true) ~= nil) -- phones: warnings only
 		if info.Text ~= text then
 			info.Text = text
 		end

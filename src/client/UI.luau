@@ -592,7 +592,7 @@ local function layoutSlots()
 		menu.Position = UDim2.new(1, -8, 0, 8)
 		menu.AutomaticSize = Enum.AutomaticSize.XY
 		dash.Parent = g
-		local dashWidth = math.clamp(view.X - 2 * 190, 240, 560)
+		local dashWidth = math.clamp(view.X - 2 * 190, 240, 360) -- 7 buttons fit one row at 360
 		dash.AnchorPoint = Vector2.new(0.5, 1)
 		dash.Position = UDim2.new(0.5, 0, 1, -8)
 		dash.Size = UDim2.fromOffset(dashWidth, 0)
