@@ -47,6 +47,8 @@ export type Action = {
 	active: (() -> boolean)?,        -- "on" state (body cam, mic)
 	danger: boolean?,                -- 911 and Panic only
 	blocked: (() -> string?)?,       -- reason text when it can't be used, never hidden state
+	holdBegin: (() -> ())?,          -- hold actions: runs on press (added 2026-12-20)
+	holdEnd: (() -> ())?,            -- hold actions: runs on release; run stays the tap fallback
 }
 Actions.register(action: Action) -> () -> ()  -- returns unregister
 Actions.list() -> { Action }
