@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20
+- Highway patrol's SUV is now the Danton Mesa (Durango): marked, unmarked or no roof bar. Checked in Studio Edit day and night. Waiting on upload, so the game still shows the old stand-in.
+- Unmarked and no-bar versions can drop the whole light bar housing (`Bar_` meshes). Models can set their own unlit lamp colors.
+
 ## 2026-12-19
 - Highway patrol Durango (Danton Mesa Pursuit) modeled with police gear, cabin and livery. Not in the game yet.
 - GPD officer uniform, second version, checked on an avatar in Studio Edit. Not in the game yet.

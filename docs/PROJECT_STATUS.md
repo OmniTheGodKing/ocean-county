@@ -1,10 +1,16 @@
 # Project status
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
 
 
-## Handoff 2026-12-19, 11 PM (read this first)
+## Handoff 2026-12-20, 3:30 AM (read this first)
+- **Durango (Danton Mesa): finished up to the upload.** CSHP_SUV uses it. Seen in Studio Edit, marked and unmarked, day and night with lamps forced on. Not uploaded, not driven, so players still get the code-built car. Packages on it: Regular, Unmarked, Slicktop (`printed = true` hides the lettering ones until they get their own sheets).
+- **Taurus (Forge Regent), in progress:** an agent is building the bare body, `tools/blender/forge_regent.py` (uncommitted until reviewed). Review against photos before any police gear. GPD colors and lettering: white with navy, city shield, no star.
+- **Uniforms:** GPD officer done. The other five wait for Kendrick's okay on it.
+- **Blocked on Kendrick:** asset read and write in Studio's MCP permissions (Durango, Striker, ambulance uploads), a yes on ambient audio, the uniform look and clothing uploads.
+
+## Handoff 2026-12-19, 11 PM
 - **Uniforms (Kendrick's newest request):** GPD officer done and seen in Studio Edit, standing, running and sitting. Not in the game: needs uploads. Notes in `docs/UNIFORMS.md`. The other five wait for Kendrick's okay on this one.
 - **Durango, NEXT:** gate D is built (police gear, cabin, CSHP paint, export). Follow the four steps at the bottom of `docs/DURANGO_REVISION.md`, starting with the council. Taurus after that.
 - **Cars can't be put away** (Kendrick). Personal cars only at Greenville Motors. Tested solo. Traffic stop locks need two players.

@@ -132,7 +132,7 @@ One at a time, each checked in Studio before the next.
 - [ ] Upload the waiting ambulance and sheriff Striker meshes (needs Studio asset permission)
 - [x] Realism pass on the sheriff Striker (look approved, seen in Studio Edit only; crest fix seen in Blender only; not uploaded or driven)
 - [ ] Roll it out to every vehicle after Kendrick approves
-- [ ] Danton Mesa Pursuit (Durango), CSHP: body rejected, rebuild with the new method in docs/DURANGO_REVISION.md
+- [ ] Danton Mesa Pursuit (Durango), CSHP: model, look and wiring done, seen in Studio Edit. Left: upload, then drive test
 - [ ] GPD Ford Taurus police sedan: Forge Regent Interceptor (Kendrick, 2026-12-19)
 - [ ] CSHP Mustang and Tahoe
 - [ ] SBI unmarked civilian cars (Honda types), later
