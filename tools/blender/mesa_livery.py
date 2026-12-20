@@ -13,10 +13,10 @@ from vehicle_livery import ink
 SIZE, PAD = 1024, 4
 X0, X1, Z0, Z1 = .15, 2.47, .370, 1.222                                       # doors below the glass
 D = (SIZE - 2 * PAD) / (X1 - X0); H = int(math.ceil((Z1 - Z0) * D)); ROW_R, ROW_L = 4, 4 + H + 6; TOP = ROW_L + H + 6; DP = 600.0
-SILVER, BLACK, NAVY, BLUE, WHITE, ICE = (.60, .61, .63), (.022, .022, .025), (.035, .075, .155), (.145, .302, .510), (.93, .94, .95), (.70, .80, .90)
+SILVER, BLACK, NAVY, BLUE, WHITE, ICE = (.70, .71, .73), (.022, .022, .025), (.035, .075, .155), (.145, .302, .510), (.93, .94, .95), (.70, .80, .90)
 SEAM = ((.39, 1.300), (.72, 1.302), (1.06, 1.306), (1.22, 1.284))             # shut line between the doors (z, x)
 PATCHES = {                                                                   # window on the car and its place on the sheet
-    "fender": dict(x=(2.56, 3.36), z=(.918, 1.008), rects={"R": (4, TOP, 480, 54), "L": (500, TOP, 480, 54)}),
+    "fender": dict(x=(2.56, 3.36), z=(.890, .960), rects={"R": (4, TOP, 480, 42), "L": (500, TOP, 480, 42)}),
     "quarter": dict(x=(-.66, -.08), z=(.985, 1.125), rects={"R": (4, TOP + 60, 348, 84), "L": (362, TOP + 60, 348, 84)}),
     "bumper": dict(y=(-.46, .46), z=(.625, .700), rects={"": (4, TOP + 150, 552, 45)}),
     "gate": dict(y=(.395, .535), z=(.800, .965), rects={"": (724, TOP + 60, 126, 149)}, dp=900.0)}

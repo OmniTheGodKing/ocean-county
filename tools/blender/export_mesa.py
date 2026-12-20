@@ -27,18 +27,19 @@ OBJECT = {"Front_Lamp_Black": "LampHousing", "Front_Lamp_Optic": "HeadLight", "F
           "Livery_Door": "Livery_cshp", "Livery_Fender": PATCHES[0], "Livery_Quarter": PATCHES[1], "Livery_Rear": PATCHES[2], "Front_Fog_Lens": "LampGlass"}
 SIDED = {"Front_Lamp_Clear": "SignalF", "Rear_Lamp_TailRed": "Brake"}          # split down the middle, +y is the driver's left
 WHEEL = {"Wheel_Steel_FL": "WheelRim", "Wheel_Bezel_FL": "WheelRim", "Wheel_WheelCap_FL": "WheelHub", "Tire_FL": "Wheel"}
-ORDER = ["Paint", "Glass", "Trim", "Gloss", "Silver", "SilverDark", "Chrome", "Interior", "Grille", "LampHousing", "Reflector", "MirrorGlass", "LampGlass", "BarGlass", "HeadLight", "SignalFL", "SignalFR", "BrakeL", "BrakeR", "ReverseLight", "LightWhite", "SpotLens",
+BAR = ("Bar_Trim", "Bar_Gloss", "Bar_Fixed_Dark", "Bar_SilverDark", "Bar_BarGlass", "Bar_LightWhite")
+ORDER = ["Paint", "Glass", "Trim", "Gloss", "Silver", "SilverDark", "Chrome", "Interior", "Grille", "LampHousing", "Reflector", "MirrorGlass", "LampGlass", "HeadLight", "SignalFL", "SignalFR", "BrakeL", "BrakeR", "ReverseLight", "SpotLens", *BAR,
          "LightRed_BarInner", "LightRed_BarOuter", "LightBlue_BarInner", "LightBlue_BarOuter", "LightRed_Front", "LightBlue_Front", "LightRed_Side", "LightBlue_Side", "LightRed_Rear", "LightBlue_Rear", "Wheel", "WheelRim", "WheelHub",
          "Fixed_Amber", "Fixed_Dark", "Fixed_PushBar", "Fixed_Seats", "Fixed_Screen", "Livery_cshp", *PATCHES, "DecalDoorL", "DecalDoorR", "DecalRear", "MarkFront", "MarkRear"]
-PLASTIC = ("Trim", "Fixed_PushBar", "Interior")
-MAPPED = {"Paint", "Wheel", "WheelRim", "WheelHub", "Livery_cshp", *PATCHES, *PLASTIC, "Fixed_Seats"}
+PLASTIC = ("Trim", "Fixed_PushBar", "Interior", "Bar_Trim"); GLOSS = ("Gloss", "Bar_Gloss")
+MAPPED = {*GLOSS, "Chrome", "Paint", "Wheel", "WheelRim", "WheelHub", "Livery_cshp", *PATCHES, *PLASTIC, "Fixed_Seats"}
 
 
 def part_of(obj, mat, c):
     if obj in WHEEL: return WHEEL[obj]
     if obj in SIDED: return SIDED[obj] + ("L" if c.y > 0 else "R")
     if obj.startswith("Zone_"): return f"Light{mat[3:]}_{obj.split('_')[1]}"
-    return OBJECT.get(obj) or ROLE[mat]
+    role = OBJECT.get(obj) or ROLE[mat]; return "Bar_" + role if obj.startswith(("Bar_", "Scene_")) else role          # the roof bar's shell and white lamps: the game drops them when the bar is off
 
 
 def collect(objects):
@@ -47,7 +48,10 @@ def collect(objects):
     for o in sorted(objects, key=lambda o: o.name):
         if re.fullmatch(r"(Wheel_.*|Tire)_(FR|RL|RR)", o.name) or o.name in ("Rear_Plate_Plate", "Rear_Lamp_Lens"): continue                  # the game adds its own plate; a clear cover over the tail bar only made the red milky
         me = o.data.copy(); wheel = o.name in WHEEL; to = V.WHEEL_TO_STUDS if wheel else V.TO_STUDS @ o.matrix_world
-        nrm = np.array([c.vector[:] for c in me.corner_normals]) @ np.array(to.to_3x3().normalized()).T; mt = me.materials[0].name.split(".")[0]; roles = [part_of(o.name, mt, p.center) for p in me.polygons]; source += sum(len(p.vertices) - 2 for p in me.polygons)
+        nrm = np.array([c.vector[:] for c in me.corner_normals]) @ np.array(to.to_3x3().normalized()).T; mt = me.materials[0].name.split(".")[0]; roles = [part_of(o.name, mt, p.center) for p in me.polygons]
+        if o.name == "Front_Lamp_Clear": roles = [r if {v % 5 for v in p.vertices} == {2, 3} else "LampHousing" for r, p in zip(roles, me.polygons)]; assert sum(r != "LampHousing" for r in roles) > 30       # only the middle strip of the running light is lamp, its edges are dark housing: a thinner line when off
+        if o.name == "Spot_SpotLens": roles = ["SilverDark" if min(p.vertices) < 20 else r for r, p in zip(roles, me.polygons)]          # the outer ring is the lamp's bowl, so the spotlight isn't one flat white disc
+        source += sum(len(p.vertices) - 2 for p in me.polygons)
         if "custom_normal" in me.attributes: me.attributes.remove(me.attributes["custom_normal"])
         keep = mt in ("Paint", "Livery", "Tire")
         while me.uv_layers and not keep: me.uv_layers.remove(me.uv_layers[0])
@@ -87,8 +91,23 @@ def build_parts(parts, meta):
 def rim_maps(Z=512, seed=33):
     """Steel wheel drawn flat, .54 m across, near white so the game tints it: brake dust round the openings, worn edges; worn chrome for the cap in the corner."""
     m = K.rim_maps(Z, seed); yy, xx = np.mgrid[0:Z, 0:Z].astype(np.float32); x, y = (xx + .5) / Z - .5, (yy + .5) / Z - .5; R = np.hypot(x, y) * .54; a = np.arctan2(y, x); n1, n2, n3 = (T.fnoise(Z, Z, b, seed + i) for i, b in enumerate((2.0, 1.0, 0.0))); chrome = (xx < Z * .125) & (yy < Z * .125)
-    m["color"] = m["color"] * .35 + .80 * .65; m["mr"] = m["mr"] * .5 + np.array([1, .20, .95]) * .5; spoke = .5 + .5 * np.cos(8 * a); dust = np.clip(.5 + .4 * n1, 0, 1) * T.smooth(R, .10, .21) * (.45 + .55 * (1 - spoke)); chips = (n3 > 2.8) * T.smooth(R, .22, .25); v = np.clip(.80 + .03 * n2 + .02 * n3 + .16 * dust + .10 * chips - .25 * T.smooth(R, .118, .100) * T.smooth(R, .085, .098), 0, 1)
+    m["color"] = m["color"] * .30 + .50 * .70 - .08; m["mr"] = m["mr"] * .3 + np.array([1, .48, .85]) * .7; spoke = .5 + .5 * np.cos(8 * a); dust = np.clip(.5 + .4 * n1, 0, 1) * T.smooth(R, .10, .21) * (.45 + .55 * (1 - spoke)); chips = (n3 > 2.8) * T.smooth(R, .22, .25); v = np.clip(.80 + .03 * n2 + .02 * n3 + .16 * dust + .10 * chips - .25 * T.smooth(R, .118, .100) * T.smooth(R, .085, .098), 0, 1)
     r = np.clip(.46 + .07 * n1 + .04 * n3 + .18 * dust - .10 * chips, .3, .9); m["color"] = np.where(chrome[..., None], m["color"], np.repeat(v[..., None], 3, -1)).astype(np.float32); m["mr"] = np.where(chrome[..., None], m["mr"], np.stack([r * 0 + 1, r, r * 0], -1)).astype(np.float32); hn = T.normal_map((n3 * .02 + n2 * .03).astype(np.float32), .54 / Z * 1000, .54 / Z * 1000, wrap_u=False); m["normal"] = np.where(chrome[..., None], m["normal"], hn).astype(np.float32); return m
+
+
+def calm_plastic():
+    """The shared moulded plastic with most of its blotches taken out: on this car's large black valances they read as stains."""
+    m = K.plastic_maps(256); c, r, n = m["color"], m["mr"], m["normal"]; m["color"] = (c.mean((0, 1)) * .80 + (c - c.mean((0, 1))) * .20).astype(np.float32); r[..., 1] = .56 + (r[..., 1] - r[..., 1].mean()) * .15; n[..., :2] = .5 + (n[..., :2] - .5) * .5; return m
+
+
+def gloss_maps(Z=16):
+    """Gloss black trim and window surrounds: flat near-black, half metal, so it mirrors far less sky than plain plastic and stays as dark as the glass."""
+    f = np.ones((Z, Z, 3), np.float32); return {"color": f * np.float32(.035), "mr": f * np.array([1, .07, .60], np.float32)}
+
+
+def chrome_maps(Z=16):
+    """Dull dark chrome for the exhaust tips and small trim: bright chrome mirrors the sky as flat blue-white in the game."""
+    f = np.ones((Z, Z, 3), np.float32); return {"color": f * np.float32(.46), "mr": f * np.array([1, .42, .85], np.float32)}
 
 
 def cloth_maps(Z=256, seed=51):
@@ -100,30 +119,31 @@ def cloth_maps(Z=256, seed=51):
 def make_textures(root, meta, car):
     import mesa_livery as LIV
     t0 = time.time(); obj = lambda n: bpy.data.objects[n]; tex = lambda n: os.path.join(TEX_DIR, n + ".png"); log = lambda m: print(f"  [tex {time.time() - t0:5.1f}s] {m}", flush=True)
-    for n in PLASTIC: K.box_uv(obj(n), .0667 * S)
+    for n in (*PLASTIC, *GLOSS, "Chrome"): K.box_uv(obj(n), .0667 * S)
     K.box_uv(obj("Fixed_Seats"), .06 * S); K.disc_uv(obj("WheelRim"), S, .27); K.chrome_uv(obj("WheelHub"), S)
     copies = []
     for n in ("Wheel", "WheelRim", "WheelHub"):
         for z in (meta["frontAxleZ"], meta["rearAxleZ"]):
             for s in (1, -1): o = bpy.data.objects.new("w_" + n, obj(n).data); o.location = (s * meta["trackHalf"], -z, meta["wheelRadius"]); o.rotation_euler = (0, 0, 0 if s > 0 else math.pi); bpy.context.scene.collection.objects.link(o); copies.append(o)
-    bpy.context.view_layer.update(); tree = T.scene_tree([o for o in root.children if not o.name.startswith(("Mark", "Decal", "Livery")) and o.name not in ("Glass", "LampGlass", "BarGlass")] + copies); wxy = [(s * meta["trackHalf"] / S, -z / S) for z in (meta["frontAxleZ"], meta["rearAxleZ"]) for s in (1, -1)]; front, rear = 2.40, -2.58
+    bpy.context.view_layer.update(); tree = T.scene_tree([o for o in root.children if not o.name.startswith(("Mark", "Decal", "Livery")) and o.name not in ("Glass", "LampGlass", "Bar_BarGlass")] + copies); wxy = [(s * meta["trackHalf"] / S, -z / S) for z in (meta["frontAxleZ"], meta["rearAxleZ"]) for s in (1, -1)]; front, rear = 2.40, -2.58
     size = 1024; n2 = lambda seed: np.clip(T.fnoise(size, size, 2.0, seed) * .5 + .5, 0, 1).astype(np.float32); half = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((1, 3)).astype(np.float32); out = {}
 
-    def shade(objs, rays=12):
+    def shade(objs, rays=20):
         U, P, N = (np.concatenate(v) for v in zip(*[T.mesh_triangles(o) for o in objs])); ok = np.abs(np.cross(U[:, 1] - U[:, 0], U[:, 2] - U[:, 0])) > 1e-9; pos, nrm, mask = T.rasterise(U[ok], P[ok], N[ok], size); ao = np.where(mask, 1.0, 1.0).astype(np.float32) if "--no-ao" in sys.argv else T.occlusion(tree, pos, nrm, mask, .40 * S, rays=rays, bias=.012)
-        return pos, nrm, mask, np.where(mask, T.blur(ao * mask, 1.2) / np.maximum(T.blur(mask.astype(np.float32), 1.2), 1e-3), 1).astype(np.float32)
-    pos, nrm, mask, ao = shade([obj("Paint")]); log(f"paint: {mask.mean() * 100:.0f}% of the sheet used"); g = K.grime(pos / S, wxy, n2(5), front, rear) * mask; a = np.clip(ao, 0, 1) ** 1.2; fine = T.fnoise(size, size, .4, 9)
-    v = (.92 + .05 * g) * (.50 + .50 * a); r = .17 + .34 * g + .10 * (1 - a) + .02 * (n2(7) - .5) + .012 * fine; c = np.repeat(v[..., None], 3, -1).astype(np.float32); r = r.astype(np.float32); m2 = T.dilate([c, r], mask, 10); c[~m2] = .92; r[~m2] = .18
+        return pos, nrm, mask, np.where(mask, T.blur(ao * mask, 3) / np.maximum(T.blur(mask.astype(np.float32), 3), 1e-3), 1).astype(np.float32)
+    pos, nrm, mask, ao = shade([obj("Paint")]); log(f"paint: {mask.mean() * 100:.0f}% of the sheet used"); g = K.grime(pos / S, wxy, .35 + .3 * n2(5), front, rear) * mask; a = np.clip(ao, 0, 1) ** 1.2
+    v = (.92 + .05 * g) * (.50 + .50 * a); r = .11 + .18 * g; c = np.repeat(v[..., None], 3, -1).astype(np.float32); r = r.astype(np.float32); m2 = T.dilate([c, r], mask, 10); c[~m2] = .92; r[~m2] = .11
     pack = lambda r, me=0.0: np.stack([np.ones_like(r), np.clip(r, .05, 1), np.full_like(r, me) if np.isscalar(me) else me], -1).astype(np.float32); out["Paint"] = (T.save_image(tex("paint_color"), c, True), T.save_image(tex("paint_mr"), half(pack(r)), False), None)
-    lv = [obj("Livery_cshp"), *[obj(n) for n in PATCHES]]; slab = T.rasterise(*T.mesh_triangles(lv[0]), size)[2]; pos, nrm, mask, ao = shade(lv); art, alpha = LIV.paint_art(slab); log("livery drawn"); g = K.grime(pos / S, wxy, n2(8), front, rear) * mask; a = np.clip(ao, 0, 1) ** 1.2; dirt = np.array([.20, .175, .145])
-    k = (.42 * g)[..., None]; c = ((art * (1 - k) + dirt * k) * (.50 + .50 * a)[..., None]).astype(np.float32); light = T.smooth(art.mean(-1), .25, .50); r = (.33 + .26 * g + .10 * (1 - a) + .012 * T.fnoise(size, size, .4, 4)).astype(np.float32); me = (.35 * light * (1 - g)).astype(np.float32); valid = slab.copy()
+    lv = [obj("Livery_cshp"), *[obj(n) for n in PATCHES]]; slab = T.rasterise(*T.mesh_triangles(lv[0]), size)[2]; pos, nrm, mask, ao = shade(lv); art, alpha = LIV.paint_art(slab); log("livery drawn"); g = K.grime(pos / S, wxy, .3 + .4 * n2(8), front, rear) * mask; a = np.clip(ao, 0, 1) ** 1.2; dirt = np.array([.20, .175, .145])
+    k = (.30 * g)[..., None]; c = ((art * (1 - k) + dirt * k) * (.50 + .50 * a)[..., None]).astype(np.float32); silver = 1 - T.smooth(np.abs(art - np.array(LIV.SILVER)).max(-1), .03, .12); silver[LIV.TOP:] = 0; flake = T.fnoise(size, size, 0.0, 4); c = np.clip(c + (.012 * flake * silver)[..., None], 0, 1).astype(np.float32); r = (.36 * silver + .55 * (1 - silver) + .18 * g + .015 * flake * silver).astype(np.float32); r[LIV.TOP:] = .85; me = (.85 * silver * (1 - .6 * g)).astype(np.float32)          # metallic silver vinyl; ink, outlines and the small marks are matte, so they hold in the sun
+    valid = slab.copy()
     for p in LIV.PATCHES.values():
         for rx, ry, rw, rh in p["rects"].values(): valid[ry:ry + rh, rx:rx + rw] = True
     v2 = T.dilate([c, r, me], valid, 10); c[~v2] = .6; r[~v2] = .35; alpha = np.where(valid, alpha, 0).astype(np.float32); out["Livery"] = (T.save_image(tex("livery_color"), np.concatenate([c, alpha[..., None]], -1), True), T.save_image(tex("livery_mr"), half(pack(r, me)), False), None)
-    nm, co = car.tire_maps(1024); dust = np.clip(n2(12) * .6 + .2, 0, 1)[..., None] * .10; co = co * (1 - dust) + np.array([.33, .30, .26]) * dust; out["Tire"] = (T.save_image(tex("tire_color"), half(co.astype(np.float32)), True), T.save_image(tex("tire_mr"), half(pack((.86 + .06 * (n2(13) - .5)).astype(np.float32))), False), T.save_image(tex("tire_normal"), np.asarray(nm, np.float32), False))
-    for key, fn, name in (("Rim", rim_maps, "rim"), ("Plastic", lambda: K.plastic_maps(256), "plastic"), ("Cloth", cloth_maps, "cloth")): m = fn(); out[key] = (T.save_image(tex(name + "_color"), m["color"], True), T.save_image(tex(name + "_mr"), m["mr"], False), T.save_image(tex(name + "_normal"), m["normal"], False)); log(key)
+    nm, co = car.tire_maps(1024); co = np.clip((co - .155) * .90 + .058, .016, 1); ty, tr = np.array(car.TREAD).T; tv = np.r_[0, np.cumsum(np.hypot(np.diff(ty), np.diff(tr)))]; R_ = np.interp((np.arange(1024) + .5) / 1024, tv / tv[-1], tr)[:, None]; dust = (T.smooth(R_, .325, .352) * (1 - T.smooth(R_, .362, .376)) * np.clip(n2(12) * .6 + .2, 0, 1) * .10)[..., None]; co = co * (1 - dust) + np.array([.33, .30, .26]) * dust; out["Tire"] = (T.save_image(tex("tire_color"), half(co.astype(np.float32)), True), T.save_image(tex("tire_mr"), half(pack((.80 + .04 * (n2(13) - .5)).astype(np.float32))), False), T.save_image(tex("tire_normal"), np.asarray(nm, np.float32), False))
+    for key, fn, name in (("Rim", rim_maps, "rim"), ("Plastic", calm_plastic, "plastic"), ("Gloss", gloss_maps, "gloss"), ("Chrome", chrome_maps, "chrome"), ("Cloth", cloth_maps, "cloth")): m = fn(); out[key] = (T.save_image(tex(name + "_color"), m["color"], True), T.save_image(tex(name + "_mr"), m["mr"], False), T.save_image(tex(name + "_normal"), m["normal"], False) if "normal" in m else None); log(key)
     M = {k: T.pbr_material("Mesa_" + k + "Map", v[0], v[1], v[2], alpha=k == "Livery") for k, v in out.items()}
-    use = {"Paint": "Paint", "Wheel": "Tire", "WheelRim": "Rim", "WheelHub": "Rim", "Fixed_Seats": "Cloth", "Livery_cshp": "Livery", **{p: "Livery" for p in PATCHES}, **{p: "Plastic" for p in PLASTIC}}
+    use = {**{p: "Gloss" for p in GLOSS}, "Chrome": "Chrome", "Paint": "Paint", "Wheel": "Tire", "WheelRim": "Rim", "WheelHub": "Rim", "Fixed_Seats": "Cloth", "Livery_cshp": "Livery", **{p: "Livery" for p in PATCHES}, **{p: "Plastic" for p in PLASTIC}}
     for part, key in use.items(): me_ = obj(part).data; me_.materials.clear(); me_.materials.append(M[key])
     for o in copies: bpy.data.objects.remove(o, do_unlink=True)
 
@@ -145,7 +165,7 @@ def export():
     for me in list(bpy.data.meshes): bpy.data.meshes.remove(me)
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
     for n in ("WheelRim", "WheelHub"): V.centre_on_axle(parts[n])
-    decal_panels(parts); meta = V.measure(parts); meta["height"] = round(fin, 3); meta["liveries"] = ["slick", "cshp"]; root, tris = build_parts(parts, meta); print(f"built in {time.time() - t0:.0f}s", flush=True)        # whips left out of the height: the game sizes the collision box with it
+    decal_panels(parts); meta = V.measure({**parts, "LightWhite": parts["Bar_LightWhite"], "BarGlass": parts["Bar_BarGlass"]}); meta["height"] = round(fin, 3); meta["liveries"] = ["slick", "cshp"]; root, tris = build_parts(parts, meta); print(f"built in {time.time() - t0:.0f}s", flush=True)        # whips left out of the height: the game sizes the collision box with it
     make_textures(root, meta, car); meta["tris"] = sum(tris.values()); ocv.export_fbx(SimpleNamespace(root=root), GLB[:-4] + ".fbx"); bpy.ops.object.select_all(action="DESELECT"); root.select_set(True)
     for o in root.children: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_tangents=True, export_texcoords=True, export_normals=True, export_image_format="AUTO"); patch_glb(GLB)
@@ -156,7 +176,7 @@ def export():
 # ---------------------------------------------------------------- pictures of the exported file
 LOOK = {"Gloss": (14, 14, 17, .12), "Silver": (176, 179, 186, .30, 1), "SilverDark": (115, 115, 118, .35, 1), "Chrome": (190, 190, 195, .15, 1), "Grille": (14, 14, 15, .35), "LampHousing": (24, 24, 28, .30), "Reflector": (190, 28, 32, .2), "MirrorGlass": (200, 205, 212, .05, 1), "HeadLight": (222, 222, 212, .10), "Signal": (226, 228, 232, .2), "Brake": (95, 14, 14, .2),
         "ReverseLight": (214, 218, 222, .2), "LightWhite": (226, 228, 232, .2), "SpotLens": (226, 228, 232, .15), "LightRed": (255, 30, 30, .2), "LightBlue": (30, 80, 255, .2), "Fixed_Amber": (226, 120, 24, .25), "Fixed_Dark": (5, 5, 6, .9), "Fixed_Screen": (24, 38, 52, .1), "Glass": (12, 14, 16, .05), "LampGlass": (70, 75, 80, .05), "BarGlass": (210, 215, 220, .08)}
-CLEAR = {"Glass": .50, "LampGlass": .30, "BarGlass": .12, "LightRed": .70, "LightBlue": .70}
+CLEAR = {"Glass": .85, "LampGlass": .30, "BarGlass": .12, "LightRed": .70, "LightBlue": .70}
 TINT = {"Mesa_PaintMap": (20, 20, 22), "Mesa_RimMap": (24, 24, 26)}
 NIGHT = {"HeadLight": ((1, .93, .80), 14), "Signal": ((1, .97, .90), 3), "Brake": ((1, .010, .008), 1.3), "LightRed": ((1, .006, .006), 2.6), "LightBlue": ((.004, .035, 1), 4.5)}
 VIEWS = {"front34": ((-20.5, 25.5, 5.4), (0, .3, 2.75), 80, (1700, 950)), "rear34": ((-20, -24.5, 5.8), (0, -.2, 2.75), 80, (1700, 950)), "side": ((-46, 0, 4.0), (0, .2, 2.65), 92, (1900, 800)), "side_r": ((46, 0, 4.0), (0, .2, 2.65), 92, (1900, 800)), "front": ((-6.5, 20.5, 4.0), (-.4, 6.2, 2.15), 70, (1700, 1050)),
@@ -169,7 +189,7 @@ def render(folder, names, flags):
     for n, o in obj.items():
         if n.startswith(("Mark", "Decal")): o.hide_render = True; continue
         if n in MAPPED: continue
-        k = next(k for k in sorted(LOOK, key=len, reverse=True) if n.startswith(k)); v = LOOK[k]; m = bpy.data.materials.new("Look_" + n); m.use_nodes = True; b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (*lin(v[:3]), 1); b.inputs["Roughness"].default_value = v[3]; b.inputs["Metallic"].default_value = v[4] if len(v) > 4 else 0; b.inputs["Alpha"].default_value = CLEAR.get(k, 1)
+        k = next(k for k in sorted(LOOK, key=len, reverse=True) if n.removeprefix("Bar_").startswith(k)); v = LOOK[k]; m = bpy.data.materials.new("Look_" + n); m.use_nodes = True; b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (*lin(v[:3]), 1); b.inputs["Roughness"].default_value = v[3]; b.inputs["Metallic"].default_value = v[4] if len(v) > 4 else 0; b.inputs["Alpha"].default_value = CLEAR.get(k, 1)
         if night and k in NIGHT: b.inputs["Emission Color"].default_value = (*NIGHT[k][0], 1); b.inputs["Emission Strength"].default_value = NIGHT[k][1]; b.inputs["Alpha"].default_value = 1
         o.data.materials.clear(); o.data.materials.append(m)
     hub = obj["WheelHub"].data.materials[0].copy(); hub.name = "Hub"; obj["WheelHub"].data.materials[0] = hub
@@ -187,7 +207,7 @@ def render(folder, names, flags):
         except Exception: pass
         sky.sun_elevation = math.radians(40); sky.sun_rotation = math.radians(285); sky.sun_intensity = .45; sky.sun_size = math.radians(1.5); nt.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .55
     a = np.linspace(0, 2 * np.pi, 901)[:-1]; hg = np.random.default_rng(4).uniform(9, 10, 900) + .6 * np.sin(a * 23) + .4 * np.sin(a * 61); P = [(150 * math.cos(t), 150 * math.sin(t), z) for t, h in zip(a, hg) for z in (-1, h)]; me = bpy.data.meshes.new("trees"); me.from_pydata(P, [], [(2 * i, 2 * ((i + 1) % 900), 2 * ((i + 1) % 900) + 1, 2 * i + 1) for i in range(900)]); tm = bpy.data.materials.new("trees"); tm.use_nodes = True; b = next(k for k in tm.node_tree.nodes if k.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.010, .014, .008, 1); b.inputs["Roughness"].default_value = 1; me.materials.append(tm); sc.collection.objects.link(bpy.data.objects.new("trees", me))        # a tree line, so paint and glass have something dark to mirror, as in the photos
-    sc.render.engine = "CYCLES"; sc.cycles.samples = int(val("samples", 64)); sc.cycles.use_denoising = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = float(val("expo", -1.0 if not night else .5)); sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 92
+    sc.render.engine = "CYCLES"; sc.cycles.samples = int(val("samples", 64)); sc.cycles.use_denoising = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = float(val("expo", -1.9 if not night else .5)); sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 92
     def lamp(kind, at, to, e, c, **k):
         l = bpy.data.lights.new("l", kind); l.energy = e; l.color = c; [setattr(l, a, v) for a, v in k.items()]; o = bpy.data.objects.new("l", l); sc.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
     if night:                                                                # the light rig VehicleDressing adds: two beams, red and blue glow; plus a street lamp so the car can be read

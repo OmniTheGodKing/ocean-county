@@ -76,6 +76,7 @@ export type Style = {
 	plateSize: Vector2?,
 	plateZ: number?, -- chassis-space z of the recess (the bumper sticks out past it)
 	rearTrack: number?, -- x of the middle of a dual rear pair, when it differs from the front wheels
+	lampOff: Color3?, -- unlit headlamps, spotlight and scene lamps, when near-white looks switched on
 	brakeOff: Color3?, -- unlit tail lamps, when the default maroon is too dark for the model
 	seatY: number?, -- seat height above the ground, for cars too low for the default
 	sideGlass: VehiclePackages.SideGlass?, -- where the side glass is, so the window lights lie on it
@@ -117,7 +118,7 @@ local STYLES: { [string]: Style } = {
 	danton_mesa = {
 		textured = true,
 		glassColor = Color3.fromRGB(12, 14, 16),
-		glassTransparency = 0.35,
+		glassTransparency = 0.15,
 		glassMaterial = PLASTIC,
 		rimColor = Color3.fromRGB(24, 24, 26),
 		rimMaterial = METAL,
@@ -127,6 +128,7 @@ local STYLES: { [string]: Style } = {
 		plateZ = 7.55 * K,
 		seatY = 1.9 * K,
 		dash = Vector2.new(3.6, -2.6) * K, -- also keeps the computed side window lights off: the model has its own
+		lampOff = Color3.fromRGB(150, 152, 156),
 		brakeOff = Color3.fromRGB(150, 20, 22),
 		fixed = {
 			Amber = Color3.fromRGB(226, 120, 24),
@@ -605,7 +607,8 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			end
 		elseif name == "HeadLight" then
 			table.insert(headLamps, at:ToObjectSpace(part.CFrame).Position)
-			setLook(part, LC.headOff, PLASTIC) -- off lamps are plain plastic; VehicleLights makes them Neon when lit
+			setLook(part, style.lampOff or LC.headOff, PLASTIC)
+			part:SetAttribute("OffColor", style.lampOff) -- off lamps are plain plastic; VehicleLights makes them Neon when lit
 		elseif name == "BrakeL" or name == "BrakeR" or name == "TailLight" then
 			setLook(part, style.brakeOff or LC.brakeOff, PLASTIC)
 			if style.brakeOff then
@@ -620,7 +623,8 @@ function Dressing.dress(model: Model, chassis: BasePart, config: Vehicles.Vehicl
 			setLook(part, LC.reverseOff, PLASTIC)
 			Dressing.addReverseGlow(part)
 		elseif name == "LightWhite" or name == "SpotLens" then
-			setLook(part, LC.sceneOff, PLASTIC)
+			setLook(part, style.lampOff or LC.sceneOff, PLASTIC)
+			part:SetAttribute("OffColor", style.lampOff)
 		elseif name == "LightAmber" then
 			setLook(part, Color3.fromRGB(255, 170, 30), NEON)
 		else

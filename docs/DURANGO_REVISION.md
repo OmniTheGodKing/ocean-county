@@ -162,3 +162,8 @@ Still to do, in order:
 2. `build.py -- --luau`, STYLES entry and CSHP_SUV row, look at it in Studio Edit with lights off and on.
 3. Package rules. Lead's plan: keep the standard printed car plus Unmarked; K-9, Supervisor and Traffic get their own printed sheets later; hide Ghost on this car. Brighter `brakeOff` for this style only.
 4. Upload once permissions are on, then drive test: wheel clearance, seat, frame rate.
+
+### In Studio, 2026-12-20: look approved by the lead
+Council verdict on gate D: go, surface fixes only. Done: black window surrounds and tires, darker glass, calmer lamps and center caps, glossier paint, metallic silver doors, roof bar as separate `Bar_` meshes. 54,645 triangles.
+Seen in Studio Edit on a plain slab, Regular and Unmarked, day and night. The night lamps were forced on by hand, so flashing and beams weren't tested. `docs/previews/mesa_v3/studio_*.jpg`.
+Left: upload (needs permissions), then drive test. The fender's HIGH is weak in direct side sun in Blender, fine in Studio.

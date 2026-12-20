@@ -29,6 +29,7 @@ type Entry = {
 	onColor: Color3, -- lit color of a flashing zone
 	amber: boolean, -- turn lamp with its own amber lens: no white running light
 	offColor: Color3,
+	ownOff: Color3?, -- the model's own unlit lamp color, if it has one
 	glows: { Light }, -- old maps: a PointLight inside the lamp itself
 }
 
@@ -73,7 +74,7 @@ local function addPart(car: Car, part: BasePart)
 	end
 	local attr = part:GetAttribute("OnColor")
 	local onColor = if typeof(attr) == "Color3" then attr elseif info.color == "blue" then LC.blueOn else LC.redOn
-	local off = part:GetAttribute("OffColor") -- unlit tail lamps on models that need their own red
+	local off = part:GetAttribute("OffColor") -- unlit color on models that need their own
 	local tail = info.role == "brakeL" or info.role == "brakeR" or info.role == "tail"
 	local offColor = if typeof(off) == "Color3" then off elseif tail then LC.brakeOff else onColor:Lerp(LC.zoneOffMix, VehicleLighting.ZONE_OFF_MIX)
 	local entry: Entry = {
@@ -83,6 +84,7 @@ local function addPart(car: Car, part: BasePart)
 		state = -1,
 		onColor = onColor,
 		offColor = offColor,
+		ownOff = if typeof(off) == "Color3" then off else nil,
 		glows = {},
 	}
 	for _, child in part:GetChildren() do
@@ -295,7 +297,7 @@ local function draw(car: Car, now: number)
 		local role = e.info.role
 		if role == "head" then
 			if level == 0 then
-				look(e, 0, PLASTIC, LC.headOff)
+				look(e, 0, PLASTIC, e.ownOff or LC.headOff)
 			elseif level == 1 then
 				look(e, 1, NEON, LC.headLow)
 			else
@@ -342,7 +344,7 @@ local function draw(car: Car, now: number)
 			if scene then
 				look(e, 1, NEON, LC.sceneOn)
 			else
-				look(e, 0, PLASTIC, LC.sceneOff)
+				look(e, 0, PLASTIC, e.ownOff or LC.sceneOff)
 			end
 		elseif role == "zone" or role == "legacy" then
 			local lit = VehicleLighting.zoneLit(e.info, mode, now, reduced, car.hasRear)

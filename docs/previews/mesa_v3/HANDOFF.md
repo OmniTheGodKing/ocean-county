@@ -13,11 +13,12 @@ Rebuild: `tools/blender/export_mesa.py -- export` (about 4 to 5 min). It pulls i
 | Wheel radius, width | 1.138, 0.738 |
 | Driver seat | x -1.07 in the model; game puts it at -1.02, z 0.06, cushion top 1.94 |
 | Rear bench | z 2.83, behind a cage |
-| Triangles | 54,669 with one wheel set; largest part 15,310 |
+| Triangles | 54,645 with one wheel set; largest part 15,310 |
 
 ## Parts
-- Body: Paint, Glass, Trim, Gloss, Silver, SilverDark, Chrome, Interior, Grille, LampHousing, Reflector, MirrorGlass, LampGlass, BarGlass
-- Lamps: HeadLight, SignalFL, SignalFR, BrakeL, BrakeR, ReverseLight, LightWhite (bar alley and takedown), SpotLens
+- Body: Paint, Glass, Trim, Gloss, Silver, SilverDark, Chrome, Interior, Grille, LampHousing, Reflector, MirrorGlass, LampGlass
+- Lamps: HeadLight, SignalFL, SignalFR, BrakeL, BrakeR, ReverseLight, SpotLens
+- Roof bar shell: Bar_Trim, Bar_Gloss (feet), Bar_Fixed_Dark, Bar_SilverDark, Bar_BarGlass, Bar_LightWhite (alley and takedown). Strip `Bar_` and the rest is a normal part name; delete them all when the bar is off
 - Wheels: Wheel, WheelRim, WheelHub (one set at the origin, copied by the game)
 - Fixed: Fixed_Amber, Fixed_Dark, Fixed_PushBar, Fixed_Seats, Fixed_Screen
 - Livery: Livery_cshp, Livery_cshp_Fender, Livery_cshp_Quarter, Livery_cshp_Rear, plus DecalDoorL, DecalDoorR, DecalRear
@@ -45,7 +46,7 @@ Red is driver's side and blue is passenger side, except the runners: they altern
 danton_mesa = {
 	textured = true,
 	glassColor = Color3.fromRGB(12, 14, 16),
-	glassTransparency = 0.5, -- what the renders use; lower hides the cabin
+	glassTransparency = 0.15, -- what the renders use: the cabin is only a hint
 	glassMaterial = PLASTIC,
 	rimColor = Color3.fromRGB(24, 24, 26),
 	rimMaterial = METAL,
@@ -61,10 +62,12 @@ danton_mesa = {
 	},
 },
 ```
-`Seats` and `PushBar` only matter if their textures fail to load. `plateZ`, `seatY` and `dash` are worked out from the model, so check them in Studio.
+Gloss, Chrome, Trim, Interior, seats and push bar carry their own maps, so `textured = true` must stay or the window surrounds turn grey again. `Seats` and `PushBar` only matter if their textures fail to load. `plateZ`, `seatY` and `dash` are worked out from the model, so check them in Studio.
 
 **Vehicles.luau**, the CSHP_SUV row: `model = "danton_mesa"`, `livery = "cshp"`, `color = BLACK`, `accent = SILVER`, `lightbar = true`, and no `decal`. With a decal the game draws its own text over the printed doors.
 
 **VehiclePackages.luau**: needs a decision. Unmarked, Supervisor, K-9 and Traffic only show up when a car has `decal`, so this row would lose them. Unmarked works on the model as is (livery `slick`). The other three need their own lettering, since the printed doors say STATE TROOPER. Ghost would look the same as Regular: `setLook` keeps printed sheets at white tint and ignores the accent color.
 
 **Tail lamps**: `brakeOff` (95, 14, 14) makes the unlit bar dark maroon. A brighter off color for this car would match the photos better.
+
+**Lamps when off**: SignalFL/FR is now only the middle strip of the running light, and SpotLens only the center of the spotlight. They stay untextured because VehicleLights turns them Neon, so their off color comes from the game. A grey around (150, 152, 156) would look more like an unlit lens than the current near-white.
