@@ -63,8 +63,9 @@ def gear(count_only=False):
                 total += n * (2 if g.name == "limbs" else 1)
                 print("TRI %-8s %-18s %5d  high %7d  open %d" % (g.name, p["name"], n, sum(U.tris(h.data) for h in p["high"]), U.open_edges(p["low"].data)))
         print("TRI total", total)
-        grip = next(p["low"] for p in groups[1].pieces if p["name"] == "pistol")
-        print("TRI pistol top z = %.3f, the hand ends at 2.0" % max(v.co.z for v in grip.data.vertices))
+        for n in ("holster", "taser_holster"):
+            o = next(p["low"] for p in groups[1].pieces if p["name"] == n)
+            print("TRI %s reaches x = %.3f, the arm starts at 1.0" % (n, max(abs(v.co.x) for v in o.data.vertices)))
         return
     print("device", U.cycles())
     if bpy.context.scene.world is None:
@@ -99,10 +100,6 @@ def gear(count_only=False):
         lf.name = "Left" + part
         mirror(lf)
         nodes["Left" + part] = lf
-    # the right thigh carries the holster instead of a pocket
-    bpy.data.objects.remove(nodes.pop("RightUpperLeg"))
-    nodes["RightUpperLeg"] = nodes.pop("Holster")
-    nodes["RightUpperLeg"].name = "RightUpperLeg"
     manifest = dict(
         agency=C["id"],
         units="studs, Roblox axes (+Y up, facing -Z, right is +X)",
@@ -126,7 +123,7 @@ def gear(count_only=False):
         manifest["nodes"][name] = dict(bodyPart=name, offset=to_roblox((lo + hi) / 2), size=[round(sz[0], 4), round(sz[2], 4), round(sz[1], 4)], triangles=n, textures=atlas, openEdges=U.open_edges(o.data))
     manifest["triangles"] = total
     m = C["id"]
-    np_c = Vector((0.4, 0.635, 3.585)) - Vector(U.RIG["UpperTorso"]["center"])
+    np_c = Vector((0.435, 0.635, 3.585)) - Vector(U.RIG["UpperTorso"]["center"])
     manifest["nameplate"] = dict(bodyPart="UpperTorso", offset=to_roblox(np_c), size=[0.49, 0.12], faces="front", note="blank, the game writes the name here")
     with open(os.path.join(OUT, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
@@ -164,7 +161,10 @@ SHOTS = {
     "chest": (22, (1400, 1200), (0, 0.5, 3.3), 2.0),
     "belt": (20, (1400, 1000), (0.1, 0.5, 2.25), 1.75),
     "belt_back": (200, (1400, 1000), (0, -0.5, 2.5), 2.1),
-    "holster": (62, (1200, 1200), (1.0, 0.1, 1.75), 2.0),
+    "holster": (28, (1200, 1200), (0.75, 0.1, 2.05), 2.1),
+    "taser": (-28, (1200, 1200), (-0.75, 0.1, 2.05), 2.1),
+    "gun_side": (70, (1200, 1200), (1.1, 0, 2.0), 2.3),
+    "taser_side": (-70, (1200, 1200), (-1.1, 0, 2.0), 2.3),
     "patch": (80, (1100, 1100), (1.9, 0, 3.4), 1.35),
     "boots": (35, (1400, 1000), (0.1, 0.4, 0.35), 2.0),
     "game720": (30, (1280, 720), (0, 0, 2.9), 13.0),
@@ -194,14 +194,14 @@ def render(names, samples=160, body_only=False):
                 o.matrix_world = mw
             for m in {m for o in g.values() for m in o.data.materials}:
                 U.cull(m)
-            t = U.text(U.frame((0, 0, 0), 0), C["name_example"], -0.4, 3.584, 0.385, 0.098, 0.6, 0.6345, S.simple_mat("name", (0.01, 0.009, 0.008), 0.5), space=1.1)
+            t = U.text(U.frame((0, 0, 0), 0), C["name_example"], -0.435, 3.584, 0.385, 0.098, 0.6, 0.6345, S.simple_mat("name", (0.01, 0.009, 0.008), 0.5), space=1.1)
             body["torso"].append(t)
         _, ground = S.pose(body, g, **kw)
         S.studio(ground)
 
     posed = None
     for n in names:
-        kw = dict(swing=32, leg_swing=28, arm_out=2, leg_out=1) if n == "walk" else {}
+        kw = dict(swing=32, leg_swing=28, arm_out=2, leg_out=1) if n == "walk" else dict(arm_out=40) if n.endswith("_side") else {}
         if posed != kw:
             setup(**kw)
             posed = kw

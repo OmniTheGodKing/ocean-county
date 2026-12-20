@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2026-12-20
-- GPD uniform, third version: gun in a thigh holster, Taser 10 style taser, new belt and chest pouches. Blender only, not in the game yet.
+- GPD uniform, fourth version: gun on the right side of the belt, Taser 10 style taser on the left, Axon style camera on the chest, visible magazines and cuffs. Blender only, not in the game yet.
 - Highway patrol Tahoe (Calder Sentinel v2): bare body modeled, rear corners and arches still need fixing. Not in the game yet.
 - GPD has a patrol sedan again: the Forge Regent (Taurus), white with a navy band, POLICE and the city shield. Checked in Studio Edit by day. Waiting on upload.
 - Highway patrol's SUV is now the Danton Mesa (Durango): marked, unmarked or no roof bar. Checked in Studio Edit day and night. Waiting on upload, so the game still shows the old stand-in.

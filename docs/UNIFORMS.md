@@ -22,14 +22,14 @@ Police gear: shoulder mic with coiled cord, body camera, magazine pouches, flash
 - The hair in the pictures is the player's own avatar. Uniforms never change hair or face.
 - EMS goes from orange to blue with this.
 
-## GPD officer, third version (2026-12-20)
-Kendrick said the gun placement, belt gear, taser and "everything else" looked bad, and asked for the Taser 10 design.
-- Pistol is upright in a holster strapped to the outside of the right thigh, under the hand. It rides on the upper leg mesh. No cargo pocket on that side.
-- Taser follows the Taser 10 shape (no brand name): yellow slab, black ribbed cartridge block, black loop grip. Low sheath, front left.
-- Closed magazine pouches and cuff case on the belt, slimmer chest pouches and cargo pocket, smaller body camera.
-- 8,862 triangles. **Seen in Blender only**, not in Studio yet. The Studio notes below are for the second version.
-- Left to fix: the trousers picture still has the old pocket's shadow painted on the right thigh.
-- Waiting for Kendrick's okay on the look before the other agencies.
+## GPD officer, fourth version (2026-12-20)
+Kendrick's calls, for every police uniform. They beat the design sheets:
+- Gun on the **right side** of the belt, grip back. Taser on the **left side**, grip forward for a cross draw, Taser 10 shape. Not on the leg, not on the front. Clipping into the arms is fine.
+- Body camera copies the Axon shape and sits in the **center of the chest**, not the stomach.
+- Magazines and cuffs on the belt in open holders where you can see them (check 09 and Rhino holsters, not looked at yet). No magazines on the vest when they are on the belt. No mystery pouches. No flashlight.
+- No brand names on anything.
+
+7,998 triangles. **Seen in Blender only**, not in Studio yet. Waiting for Kendrick's okay before the other agencies.
 
 ## GPD officer (2026-12-19, second version)
 - 8,316 triangles, 8 meshes, 3 texture sets. Build: `tools/blender/uniforms/gpd_officer.py`, output `assets/uniforms/gpd/`.
