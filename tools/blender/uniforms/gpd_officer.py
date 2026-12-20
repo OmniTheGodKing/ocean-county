@@ -22,15 +22,17 @@ import uni_lib as U  # noqa: E402
 GPD = dict(
     id="gpd",
     shirt=dict(contrast=2.8, color="#0C1425", thread="#141D34"),
-    pants=dict(color="#000000", lift=(27, 27, 29), contrast=3.8),
-    carrier=dict(cordura="#18191B", webbing="#232428", thread="#2B2C30", panel="#111213", letters="#E0B055", text="POLICE"),
-    belt=dict(belt="#1B1B1D", leather="#1C1C1E", polymer="#1D1E20"),
-    emblem=dict(kind="shield", letters="GPD", field="#0E1E40", thread="#DDAE4E", metal="#E9C069", metal_dark="#7A5818", plate="#E6BC62"),
+    pants=dict(color="#000000", lift=(27, 27, 29), contrast=5.5, folds=1.5),
+    carrier=dict(cordura="#0F1012", webbing="#151618", thread="#2A2B2F", panel="#0B0B0D", letters="#E6B04C", text="POLICE", front=(0.75, 0.185), back=(1.07, 0.335)),
+    belt=dict(belt="#111113", leather="#101012", polymer="#101113", gun="#1C1D21", boot="#0F0F11", sole="#0D0D0E", lace="#3A3A3F"),
+    emblem=dict(patch="bridge_shield", badge="bridge_shield", letters="GPD", field="#0E1E40", thread="#DDAE4E", metal="#E9C069", metal_dark="#7A5818", plate="#E6BC62"),
     name_example="CARTER",  # render only, the mesh stays blank
 )
 
+AGENCIES = dict(gpd=GPD)  # add the next agency here and pick it with UNI_AGENCY=ocso
+
 ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else ["count"]
-C = GPD
+C = AGENCIES[os.environ.get("UNI_AGENCY", "gpd")]
 OUT = os.path.join(U.APP, "assets", "uniforms", C["id"])
 PREV = os.path.join(U.APP, "docs", "previews", "uniforms")
 GLB = os.path.join(OUT, C["id"] + "_gear.glb")
@@ -61,6 +63,8 @@ def gear(count_only=False):
                 total += n * (2 if g.name == "limbs" else 1)
                 print("TRI %-8s %-18s %5d  high %7d  open %d" % (g.name, p["name"], n, sum(U.tris(h.data) for h in p["high"]), U.open_edges(p["low"].data)))
         print("TRI total", total)
+        grip = next(p["low"] for p in groups[1].pieces if p["name"] == "pistol")
+        print("TRI pistol reaches x = %.3f, the arm starts at 1.0" % max(v.co.x for v in grip.data.vertices))
         return
     print("device", U.cycles())
     if bpy.context.scene.world is None:
@@ -85,15 +89,16 @@ def gear(count_only=False):
                 o.data.materials.append(mt)
                 o.data.polygons.foreach_set("material_index", [0] * len(o.data.polygons))
             nodes[node] = U.join(obs, node)
-    # left side: the arm turns half way round, the boot mirrors
+    # left side: the arm turns half way round, the boot and pocket mirror
     la = U.dup(nodes["RightUpperArm"])
     la.name = "LeftUpperArm"
     la.data.transform(Matrix.Rotation(3.141592653589793, 4, "Z"))
     nodes["LeftUpperArm"] = la
-    lf = U.dup(nodes["RightFoot"])
-    lf.name = "LeftFoot"
-    mirror(lf)
-    nodes["LeftFoot"] = lf
+    for part in ("UpperLeg", "Foot"):
+        lf = U.dup(nodes["Right" + part])
+        lf.name = "Left" + part
+        mirror(lf)
+        nodes["Left" + part] = lf
     manifest = dict(
         agency=C["id"],
         units="studs, Roblox axes (+Y up, facing -Z, right is +X)",

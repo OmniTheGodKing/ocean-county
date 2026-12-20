@@ -1,9 +1,9 @@
-// node tools/studio/vehicle_preview.js <temp folder> <vehicle id>
+// node tools/studio/vehicle_preview.js <temp folder> <vehicle id>   (or a path to a .glb, e.g. assets/uniforms/gpd/gpd_gear.glb with UniformStage)
 // Throwaway place holding the real game plus assets/vehicles/fbx/<id>.glb in memory, for a look before the permanent upload.
 // rojo build <temp folder> -o <temp>.rbxl, open it, then in Edit mode: require(game.ServerStorage.VehicleStage).show("<config id>", CFrame)
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), { execFileSync } = require("child_process");
 const [to, id] = process.argv.slice(2), root = path.join(__dirname, "../..");
-const glb = fs.readFileSync(path.join(root, "assets/vehicles/fbx", id + ".glb"));
+const glb = fs.readFileSync(id.endsWith(".glb") ? path.resolve(id) : path.join(root, "assets/vehicles/fbx", id + ".glb"));
 const head = glb.readUInt32LE(12), gltf = JSON.parse(glb.subarray(20, 20 + head)), bin = glb.subarray(28 + head);
 const read = (i) => {
 	const a = gltf.accessors[i], v = gltf.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
@@ -92,6 +92,6 @@ execFileSync("node", [path.join(__dirname, "pack_preview.js"), to, bake]);
 const project = JSON.parse(fs.readFileSync(path.join(root, "default.project.json"), "utf8"));
 (function abs(t) { for (const [k, v] of Object.entries(t)) if (k === "$path") t[k] = path.join(root, v); else if (v && typeof v === "object") abs(v); })(project.tree);
 const own = (f) => ({ $path: path.join(__dirname, f) });
-Object.assign(project.tree.ServerStorage, { PropData: { $path: path.resolve(to, "data") }, PropPreview: own("PropPreview.luau"), VehicleStage: own("VehicleStage.luau") });
+Object.assign(project.tree.ServerStorage, { PropData: { $path: path.resolve(to, "data") }, PropPreview: own("PropPreview.luau"), VehicleStage: own("VehicleStage.luau"), UniformStage: own("UniformStage.luau") });
 fs.writeFileSync(path.join(to, "default.project.json"), JSON.stringify(project));
 console.log(Object.keys(groups).length + " parts packed, " + Object.keys(images).length + " images, " + Object.values(groups).filter((g) => g.maps).length + " textured");

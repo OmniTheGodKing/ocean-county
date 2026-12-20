@@ -159,12 +159,13 @@ def loft(m, rings, mat=None, name="loft"):
 
 
 def band(m, path, half_w, t0, t1, bev=0.0, seg=1, mat=None, closed=False, side=(1, 0, 0), name="band"):
-    """A strap: follows a path of (point, outward normal), width along side, thickness t0..t1 along the normal."""
+    """A strap: follows a path of (point, outward normal[, own t1]), width along side, thickness t0..t1 along the normal."""
     bm = bmesh.new()
     s = Vector(side) * half_w
     rings = []
-    for p, nrm in path:
-        p, nrm = Vector(p), Vector(nrm).normalized()
+    top = t1
+    for p, nrm, *own in path:
+        p, nrm, t1 = Vector(p), Vector(nrm).normalized(), own[0] if own else top
         rings.append([bm.verts.new(p - s + nrm * t0), bm.verts.new(p + s + nrm * t0), bm.verts.new(p + s + nrm * t1), bm.verts.new(p - s + nrm * t1)])
     k = len(rings)
     rails = []
@@ -297,14 +298,15 @@ def rrect(a, b, w, h, r, k=4):
     return out
 
 
-def text(m, s, a, b, width, height, n0, n1, mat, font="Oswald-Bold.ttf", space=1.0):
-    """Text fitted to width x height, centered on (a, b)."""
+def text(m, s, a, b, width, height, n0, n1, mat, font="Oswald-Bold.ttf", space=1.0, bold=0.0):
+    """Text fitted to width x height, centered on (a, b). bold thickens the strokes."""
     cu = bpy.data.curves.new("txt", "FONT")
     cu.body = s
     cu.font = bpy.data.fonts.load(os.path.join(FONTS, font), check_existing=True)
     cu.space_character = space
     cu.resolution_u = 8
     cu.extrude = 0.5
+    cu.offset = bold
     o = bpy.data.objects.new("txt", cu)
     bpy.context.scene.collection.objects.link(o)
     me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
@@ -440,10 +442,10 @@ class Group:
     def __init__(self, name, size=1024):
         self.name, self.size, self.pieces = name, size, []
 
-    def add(self, name, node, low, high, uv=1.0, sharp=62):
+    def add(self, name, node, low, high, uv=1.0, sharp=62, seam=None):
         low = low if isinstance(low, list) else [low]
         high = high if isinstance(high, list) else [high]
-        self.pieces.append(dict(name=name, node=node, low=join(low, name), high=[h for h in high if h], uv=uv, sharp=sharp))
+        self.pieces.append(dict(name=name, node=node, low=join(low, name), high=[h for h in high if h], uv=uv, sharp=sharp, seam=seam))
 
 
 def join(objs, name):
@@ -503,7 +505,16 @@ def unwrap_group(g):
         select([o], o)
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.6)
+        if p["seam"]:  # hand placed seams, given as a test on each edge
+            bm = bmesh.from_edit_mesh(o.data)
+            bm.normal_update()
+            for e in bm.edges:
+                e.seam = bool(p["seam"](e))
+            bmesh.update_edit_mesh(o.data)
+            print("seam edges", sum(e.seam for e in bm.edges))
+            bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.001)
+        else:
+            bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.6)
         bpy.ops.object.mode_set(mode="OBJECT")
         # scale so uv length equals studs, then apply the piece weight
         me = o.data

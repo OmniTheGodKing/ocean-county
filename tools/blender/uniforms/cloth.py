@@ -219,7 +219,7 @@ def groove(r, x0, y0, x1, y1, depth, w=0.75):
     r.tint *= 1 + 0.3 * np.exp(-((d / w) ** 2))  # rubbed edge
 
 
-def leg_panel(seed):
+def leg_panel(seed, folds=1.0):
     """Strip L (inner), B, R (outer), F: 0-64, 64-128, 128-192, 192-256."""
     r = Relief(256, 128, seed)
     g = r.rng
@@ -240,36 +240,23 @@ def leg_panel(seed):
     # long drape
     for x in (208, 240, 80, 112, 20, 46):
         r.crease(x + j(4), 24 + j(8), x + j(7), 84 + j(6), 5.0, 0.8, bend=j(4))
+    r.z *= folds
     # pressed front crease and seams
     r.line([(224, 0), (224, 100)], 0.55, 0.45)
     r.line([(96, 0), (96, 100)], 0.55, 0.35)
     for x in (32, 160):
-        r.line([(x, -14), (x, 142)], 0.45, -0.9)
+        r.line([(x, -14), (x, 142)], 0.6, -1.3)
         r.stitches([(x + 1.8, 0), (x + 1.8, 98)], 1.25)
     # knee panel seams
     for a, b in ((194, 254),):
-        r.line([(a, 47), (b, 47)], 0.4, -0.45)
-        r.line([(a, 74), (b, 74)], 0.4, -0.45)
-    # cargo pocket with bellows edge, then the flap
-    py0, py1 = leg_row(1.70), leg_row(1.08)
-    fy0, fy1 = leg_row(1.75), leg_row(1.53)
-    m = r.box(108, py0, 212, py1, 2.0, 0.8)
-    r.z = r.z * (1 - 0.55 * m)
-    groove(r, 108, py0, 212, py1, 1.1)
-    r.raise_(m, 2.6)
-    r.line([(110.2, py0 + 10), (110.2, py1 - 2.2), (209.8, py1 - 2.2), (209.8, py0 + 10)], 0.4, -0.55)
-    r.stitches([(111.8, py0 + 10), (111.8, py1 - 3.8), (208.2, py1 - 3.8), (208.2, py0 + 10)], 1.3)
-    for x in (134, 186):  # corner pleats, where the pocket turns round the leg
-        r.line([(x, fy1), (x, py1 - 3)], 0.5, -0.4)
-    r.crease(122, 56, 150, 62, 2.4, 0.6, 1)
-    r.crease(168, 60, 200, 53, 2.6, 0.6, 1)
-    f = r.box(106.5, fy0, 213.5, fy1, 1.4, 0.7)
-    groove(r, 106.5, fy0, 213.5, fy1, 1.2)
-    r.raise_(f, 2.2)
-    r.stitches([(109, fy0 + 1.6), (211, fy0 + 1.6)], 1.3)
-    r.stitches([(108.4, fy0 + 1), (108.4, fy1 - 1.6), (211.6, fy1 - 1.6), (211.6, fy0 + 1)], 1.3)
+        r.line([(a, 47), (b, 47)], 0.5, -0.8)
+        r.line([(a, 74), (b, 74)], 0.5, -0.8)
+    # the cargo pocket is a mesh (gear_parts.build_pocket), the cloth only sinks round its edge
+    py0, py1, pw = leg_row(1.70), leg_row(1.03), 19.5
+    r.z *= 1 - 0.6 * r.box(128 - pw, py0, 192 + pw, py1, 1.5, 0.8)
+    groove(r, 128 - pw, py0, 192 + pw, py1, 1.5, 1.1)
     # hem band
-    hy0, hy1 = leg_row(0.56), leg_row(0.3)
+    hy0, hy1 = leg_row(0.54), leg_row(0.3)
     h = r.box(-200, hy0, 600, hy1, 0.5, 0.6) if False else 1 / (1 + np.exp(np.clip((hy0 - r.y) / 0.16, -40, 40))) / (1 + np.exp(np.clip((r.y - hy1) / 0.16, -40, 40)))
     r.z *= 1 - 0.5 * h
     r.raise_(h, 1.3)
@@ -398,7 +385,7 @@ def make(C, out):
     c = U.srgb(C["pants"]["lift"] if "lift" in C["pants"] else C["pants"]["color"])
     T = Template(c)
     g = C["pants"].get("contrast", 1.25)
-    limb(T, leg_panel, 11, gamma=g)
+    limb(T, lambda s: leg_panel(s, C["pants"].get("folds", 1.0)), 11, gamma=g)
     torso(T, "pants", 21, gamma=g)
     for i, (x, y, w) in enumerate(((231, 8, 128), (231, 204, 128), (217, 289, 64), (217, 485, 64), (308, 289, 64), (308, 485, 64))):
         flat(T, x, y, w, 64, 40 + i, gamma=g)

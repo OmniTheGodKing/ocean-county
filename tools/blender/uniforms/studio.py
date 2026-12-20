@@ -180,7 +180,7 @@ def rot(p, deg, axis):
 def pose(body, gear, arm_out=8.0, leg_out=6.0, swing=0.0, leg_swing=0.0, head_yaw=0.0):
     """Same joints the game uses. gear maps node name -> object. Feet stay flat on the ground."""
     ext = dict(
-        rarm=["RightUpperArm"], larm=["LeftUpperArm"], rleg=[], lleg=[], torso=["UpperTorso", "LowerTorso"], head=[],
+        rarm=["RightUpperArm"], larm=["LeftUpperArm"], rleg=["RightUpperLeg"], lleg=["LeftUpperLeg"], torso=["UpperTorso", "LowerTorso"], head=[],
     )
     M = dict(torso=Matrix.Identity(4))
     M["rarm"] = rot(PIVOT["rarm"], -arm_out, "Y") @ rot(PIVOT["rarm"], swing, "X")

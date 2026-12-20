@@ -28,31 +28,31 @@
    "bodyPart": "UpperTorso",
    "offset": [
     0.0,
-    0.0683,
-    -0.0507
+    0.0786,
+    -0.0475
    ],
    "size": [
     2.08,
-    1.8216,
-    1.5655
+    1.8546,
+    1.572
    ],
-   "triangles": 5226,
+   "triangles": 3464,
    "textures": "torso",
    "openEdges": 0
   },
   "LowerTorso": {
    "bodyPart": "LowerTorso",
    "offset": [
-    0.025,
-    0.024,
-    -0.077
+    0.0,
+    0.0586,
+    -0.1097
    ],
    "size": [
-    2.1601,
-    1.2791,
-    1.6179
+    2.11,
+    1.2214,
+    1.6834
    ],
-   "triangles": 1908,
+   "triangles": 1864,
    "textures": "belt",
    "openEdges": 0
   },
@@ -60,12 +60,12 @@
    "bodyPart": "RightUpperArm",
    "offset": [
     0.0,
-    0.1038,
+    0.0638,
     -0.0
    ],
    "size": [
     1.044,
-    0.885,
+    0.805,
     1.044
    ],
    "triangles": 272,
@@ -75,16 +75,32 @@
   "RightFoot": {
    "bodyPart": "RightFoot",
    "offset": [
-    0.0115,
+    -0.0,
     0.12,
-    -0.155
+    -0.1785
    ],
    "size": [
-    1.067,
+    1.064,
     0.54,
-    1.43
+    1.447
    ],
-   "triangles": 868,
+   "triangles": 990,
+   "textures": "limbs",
+   "openEdges": 0
+  },
+  "RightUpperLeg": {
+   "bodyPart": "RightUpperLeg",
+   "offset": [
+    0.38,
+    -0.2142,
+    -0.0
+   ],
+   "size": [
+    0.41,
+    0.67,
+    1.17
+   ],
+   "triangles": 232,
    "textures": "limbs",
    "openEdges": 0
   },
@@ -92,36 +108,52 @@
    "bodyPart": "LeftUpperArm",
    "offset": [
     0.0,
-    0.1038,
+    0.0638,
     -0.0
    ],
    "size": [
     1.044,
-    0.885,
+    0.805,
     1.044
    ],
    "triangles": 272,
    "textures": "limbs",
    "openEdges": 0
   },
+  "LeftUpperLeg": {
+   "bodyPart": "LeftUpperLeg",
+   "offset": [
+    -0.38,
+    -0.2142,
+    -0.0
+   ],
+   "size": [
+    0.41,
+    0.67,
+    1.17
+   ],
+   "triangles": 232,
+   "textures": "limbs",
+   "openEdges": 0
+  },
   "LeftFoot": {
    "bodyPart": "LeftFoot",
    "offset": [
-    -0.0115,
+    0.0,
     0.12,
-    -0.155
+    -0.1785
    ],
    "size": [
-    1.067,
+    1.064,
     0.54,
-    1.43
+    1.447
    ],
-   "triangles": 868,
+   "triangles": 990,
    "textures": "limbs",
    "openEdges": 0
   }
  },
- "triangles": 9414,
+ "triangles": 8316,
  "nameplate": {
   "bodyPart": "UpperTorso",
   "offset": [

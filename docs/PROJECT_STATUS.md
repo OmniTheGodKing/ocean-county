@@ -5,8 +5,8 @@ Updated: 2026-12-19
 
 
 ## Handoff 2026-12-19, evening (read this first)
-- **Uniforms (Kendrick's newest request):** GPD officer first version is done and sent to Kendrick beside their design. Not in Studio yet. Fix list at the bottom of `docs/UNIFORMS.md`. The other five wait for their okay. Shirt and trouser uploads need a yes.
-- **Durango:** gate C passed with fixes, listed at the bottom of `docs/DURANGO_REVISION.md`. Next: those fixes, then gate D. Taurus after that.
+- **Uniforms (Kendrick's newest request):** GPD officer done and seen in Studio Edit, standing, running and sitting. Not in the game: needs uploads. Notes in `docs/UNIFORMS.md`. The other five wait for Kendrick's okay on this one.
+- **Durango:** gate C2 passed. Gate D (police gear, cabin, CSHP paint, export) is running. Then council review, Studio, Vehicles.luau. Taurus after that.
 - **Cars can't be put away** (Kendrick). Personal cars only at Greenville Motors. Tested solo. Traffic stop locks need two players.
 - **Also done:** downtown shade variation, window lights on the glass (both seen in Studio), traffic stop reason text closed, Berkeley list in TASKS corrected.
 - **Blocked on Kendrick:** asset read and write in Studio's MCP permissions, a yes on ambient audio.

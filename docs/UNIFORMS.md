@@ -22,14 +22,12 @@ Police gear: shoulder mic with coiled cord, body camera, magazine pouches, flash
 - The hair in the pictures is the player's own avatar. Uniforms never change hair or face.
 - EMS goes from orange to blue with this.
 
-## GPD officer, first version (2026-12-19)
-Seen by the lead in Blender renders only (`docs/previews/uniforms/gpd_vs_design.jpg`). Not in Studio, not in the game, waiting for Kendrick's look. 9,414 triangles, 6 meshes. Build: `tools/blender/uniforms/gpd_officer.py`, output `assets/uniforms/gpd/`.
-
-Fix next:
-- Black gear is greyer and flatter than the design; pistol and holster need some shine.
-- Cargo pockets are painted on and nearly vanish. Give them real depth. Trouser cuffs are too thick.
-- Boots: narrower toe, visible laces and heel.
-- Sleeve patch a little smaller and lower. POLICE lettering bolder, no stripes in the gold.
-- Right forearm brushes the pistol grip; holster touches the thigh when the leg swings.
-- Coiled cord is 2,960 triangles. Cut it.
-Then: Studio check of template alignment, walking and sitting, other body shapes. Clothing uploads need Kendrick's yes.
+## GPD officer (2026-12-19, second version)
+- 8,316 triangles, 8 meshes, 3 texture sets. Build: `tools/blender/uniforms/gpd_officer.py`, output `assets/uniforms/gpd/`.
+- **Seen in Studio Edit** on the plain R15 avatar, standing, two running poses and sitting (`docs/previews/uniforms/gpd_studio_*`). Shirt, trousers and gear line up, folds and knees bend fine.
+- **Small clips:** the holster sinks into the thigh when sitting. Cargo pockets stick out a bit far.
+- **Not tested:** in the game (locker, seats, real play), other body shapes and scales, downtown lighting. Gold went yellow-green in the test place's blue shade, so judge the color downtown.
+- **Nameplate** is blank: the game writes the display name there (position in the manifest).
+- **To wear it in game:** the shirt, trousers and gear need uploads. Shirt and trousers need Kendrick's yes, and asset read/write must be on in Studio.
+- **Preview:** `node tools/studio/vehicle_preview.js <temp> assets/uniforms/gpd/gpd_gear.glb`, rojo build, then `UniformStage.show(CFrame, manifest.nodes, shirt, pants)` in Edit.
+- **Other agencies:** add a config block in `gpd_officer.py`; each needs its own patch and badge drawing. Coats, hats and the hi-vis vest are not built yet.
