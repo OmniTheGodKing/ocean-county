@@ -1,0 +1,25 @@
+{
+ "name": "Forge Regent Interceptor",
+ "length": 15.572,
+ "width": 5.679,
+ "height": 4.568,
+ "frontAxleZ": -4.218,
+ "rearAxleZ": 4.218,
+ "trackHalf": 2.443,
+ "wheelRadius": 1.065,
+ "wheelWidth": 0.694,
+ "frontZ": -7.557,
+ "rearZ": 8.014,
+ "seatRowsZ": [
+  -0.018,
+  2.747
+ ],
+ "dualRear": false,
+ "roofY": 4.568,
+ "lightbarZ": 0.737,
+ "liveries": [
+  "slick",
+  "gpd"
+ ],
+ "tris": 36470
+}

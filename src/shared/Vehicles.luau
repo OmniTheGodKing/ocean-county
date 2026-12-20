@@ -30,6 +30,7 @@ export type VehicleConfig = {
 local NAVY = Color3.fromRGB(25, 35, 70)
 local OCEAN = Color3.fromRGB(0, 98, 155) -- county blue (Kendrick, 2026-12-14: county vehicles are ocean blue)
 local WHITE = Color3.fromRGB(235, 235, 235)
+local SOFT_WHITE = Color3.fromRGB(200, 203, 207) -- white for textured paint: anything brighter blows out in daylight and hides the body
 local BLACK = Color3.fromRGB(20, 20, 22)
 local SILVER = Color3.fromRGB(160, 160, 165)
 local GOLD = Color3.fromRGB(212, 175, 55)
@@ -37,6 +38,7 @@ local SHERIFF_NAVY = Color3.fromRGB(0, 40, 85) -- navy with white doors and the 
 
 local list: { VehicleConfig } = {
 	-- Greenville PD: white, navy side band
+	{ id = "GPD_Sedan", name = "GPD Forge Regent", role = "Patrol Sedan", teams = { "GPD" }, price = 0, body = "sedan", color = SOFT_WHITE, accent = NAVY, lightbar = true, maxSpeed = 120, model = "forge_regent", livery = "gpd", decal = { text = "POLICE" }, printed = true },
 	{ id = "GPD_SUV", name = "GPD Forge Vanguard", role = "Patrol SUV", teams = { "GPD" }, price = 0, body = "suv", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 110, model = "forge_vanguard", livery = "slick", decal = { text = "POLICE" } },
 	{ id = "GPD_Truck", name = "GPD Calder Ridgeback", role = "Patrol Truck", teams = { "GPD" }, price = 0, body = "pickup", color = WHITE, accent = NAVY, lightbar = true, maxSpeed = 105, model = "calder_ridgeback", livery = "stripe", decal = { text = "POLICE" } },
 	-- Sheriff: black and white, gold lettering

@@ -133,7 +133,7 @@ One at a time, each checked in Studio before the next.
 - [x] Realism pass on the sheriff Striker (look approved, seen in Studio Edit only; crest fix seen in Blender only; not uploaded or driven)
 - [ ] Roll it out to every vehicle after Kendrick approves
 - [ ] Danton Mesa Pursuit (Durango), CSHP: model, look and wiring done, seen in Studio Edit. Left: upload, then drive test
-- [ ] GPD Ford Taurus police sedan: Forge Regent Interceptor (Kendrick, 2026-12-19)
+- [ ] GPD Ford Taurus police sedan: Forge Regent. Model, look and wiring done, seen in Studio Edit. Left: upload, then drive test and seat height
 - [ ] CSHP Mustang and Tahoe
 - [ ] SBI unmarked civilian cars (Honda types), later
 - [x] GPD no longer gets the Charger (Kendrick, 2026-12-19)

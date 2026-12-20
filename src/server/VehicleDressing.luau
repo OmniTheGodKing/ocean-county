@@ -138,6 +138,29 @@ local STYLES: { [string]: Style } = {
 			Screen = Color3.fromRGB(24, 38, 52),
 		},
 	},
+	forge_regent = {
+		textured = true,
+		glassColor = Color3.fromRGB(12, 14, 16),
+		glassTransparency = 0.15,
+		glassMaterial = PLASTIC,
+		rimColor = Color3.fromRGB(24, 24, 26),
+		rimMaterial = METAL,
+		grillePlain = true,
+		plateY = 1.43 * K,
+		plateSize = Vector2.new(0.88, 0.43) * K,
+		plateZ = 7.9 * K,
+		seatY = 1.3 * K, -- a little into the cushion, so heads stay under the roof
+		dash = Vector2.new(3.02, -2.33) * K, -- also keeps the computed side window lights off
+		lampOff = Color3.fromRGB(150, 152, 156),
+		brakeOff = Color3.fromRGB(150, 20, 22),
+		fixed = {
+			Amber = Color3.fromRGB(226, 120, 24),
+			Dark = Color3.fromRGB(5, 5, 6),
+			PushBar = Color3.fromRGB(20, 20, 22),
+			Seats = Color3.fromRGB(30, 30, 33),
+			Screen = Color3.fromRGB(24, 38, 52),
+		},
+	},
 	forge_medix = {
 		glassColor = Color3.fromRGB(12, 14, 16),
 		glassTransparency = 0.3,

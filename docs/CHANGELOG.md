@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- GPD has a patrol sedan again: the Forge Regent (Taurus), white with a navy band, POLICE and the city shield. Checked in Studio Edit by day. Waiting on upload.
 - Highway patrol's SUV is now the Danton Mesa (Durango): marked, unmarked or no roof bar. Checked in Studio Edit day and night. Waiting on upload, so the game still shows the old stand-in.
 - Unmarked and no-bar versions can drop the whole light bar housing (`Bar_` meshes). Models can set their own unlit lamp colors.
 
