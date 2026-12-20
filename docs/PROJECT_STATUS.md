@@ -7,7 +7,7 @@ Updated: 2026-12-20
 ## Handoff 2026-12-20, 4:35 AM (read this first)
 - **Durango (Danton Mesa): finished up to the upload.** CSHP_SUV uses it. Seen in Studio Edit, marked and unmarked, day and night with lamps forced on. Not uploaded, not driven, so players still get the code-built car. Packages on it: Regular, Unmarked, Slicktop (`printed = true` hides the lettering ones until they get their own sheets).
 - **Taurus (Forge Regent): finished up to the upload.** GPD_Sedan is back, now with this model. Seen in Studio Edit by day, marked and unmarked. Not checked: night in Studio, seat and head height in a real seat, driving. Small flaws: thin door-edge line across the navy band, no unit number, slight highlight kinks.
-- **Tahoe (Calder Sentinel) for CSHP, in progress:** an agent is building the bare body, `tools/blender/calder_sentinel_v2.py` (uncommitted until reviewed). Then gear, CSHP paint (same art as the Durango), then the Mustang.
+- **Tahoe (Calder Sentinel) for CSHP, in progress:** bare body built and committed (`tools/blender/calder_sentinel_v2.py`), but it did not pass review yet. Fix list and next steps: `docs/previews/sentinel/REVIEW.md`. Agent aa652b1dc6bec7aef can be resumed for it. Paused at 92% of the 5-hour limit (5:30 AM, resets 7:50 AM). Then the Mustang.
 - **Uniforms:** GPD officer done. The other five wait for Kendrick's okay on it.
 - **Blocked on Kendrick:** asset read and write in Studio's MCP permissions (Taurus, Durango, Striker, ambulance uploads), a yes on ambient audio, the uniform look and clothing uploads.
 
