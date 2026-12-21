@@ -48,7 +48,7 @@ local list: { Control } = {
 	{ key = "G", action = "Put a cuffed person in the patrol car", who = { "law" }, note = "Cuffs must be out." },
 	{ key = "I", action = "Ask someone for ID", who = { "law" }, note = "They can say no unless you have a real reason." },
 	{ key = "J", action = "MDT (records, dispatch, map, BOLOs, units)", who = { "law" } },
-	{ key = "K", action = "Start a traffic stop", who = { "law" } },
+	{ key = "K", action = "Start a traffic stop", who = { "law" }, note = "The key always works. The on-screen Stop shortcut appears when a car is ahead of your patrol car." },
 	{ key = "P", action = "Panic button", who = { "law" } },
 	{ key = "Click", action = "Taser and baton", who = { "law" }, note = "Taser: 18 studs, 2 shots, then 12 seconds to reload. Baton: up close, a short stun." },
 	{ key = "R", action = "Reload, or turn the item you're placing", who = { "all" }, note = "With a gun or placeable in hand." },
@@ -56,7 +56,7 @@ local list: { Control } = {
 	{ key = "Q (hold)", action = "Pick weapons", who = { "law", "fireems" }, note = "At your vehicle pads." },
 	{ key = "F", action = "Open the store, pick up placed gear, work a cell door", who = { "law" } },
 	{ key = "T", action = "Write a ticket", who = { "law" } },
-	{ key = "Y", action = "Tag a car you're chasing", who = { "law" }, note = "From the driver seat of a patrol car." },
+	{ key = "Y", action = "Tag a car you're chasing", who = { "law" }, note = "From the driver seat of a patrol car. The key always works. The on-screen Tag shortcut appears when a car is ahead of you." },
 
 	-- Police and Fire/EMS
 	{ key = "C", action = "Open calls", who = { "law" }, note = "Opens the MDT on its dispatch list. Attach to a call for the details and a waypoint." },

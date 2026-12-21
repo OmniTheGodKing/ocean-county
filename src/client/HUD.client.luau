@@ -1,7 +1,9 @@
 --!strict
--- The gameplay HUD (docs/UI_SPEC.md): status plate beside the map, a context stack of the actions that apply right
--- now, the Menu chip (M) and hub, the objective card, the Job Center menu, the job waypoint, and hiding work
--- prompts that aren't for your job. Everything that can be done is registered with Actions; this only draws it.
+-- The gameplay HUD (docs/UI_SPEC.md, "Visual pass v2"): the slim status strip under the map (callsign and unit status,
+-- cash) with the wanted, REC and mic badges on the map's ring, the context stack of the actions that apply right now,
+-- the Menu key, the objective card, the Job Center menu, the job waypoint, and hiding work prompts that aren't for your
+-- job. Everything that can be done is registered with Actions; this only draws it. The map itself is Minimap.client, the
+-- driving dash is VehicleDash.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -11,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
 local Actions = require(script.Parent:WaitForChild("Actions"))
 local HudHub = require(script.Parent:WaitForChild("HudHub"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
 local Money = require(script.Parent:WaitForChild("Money"))
 local Objective = require(script.Parent:WaitForChild("Objective"))
 local OnboardingState = require(script.Parent:WaitForChild("OnboardingState"))
@@ -24,8 +27,7 @@ local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
 local player = Players.LocalPlayer
 local gui = UI.screen("HUD", 5)
 
-local MAX_CONTEXT = 4
-local MAX_CONTEXT_PHONE = 3
+local MAX_CONTEXT = 3
 
 local UNIT_STATUS_TEXT: { [string]: string } = {
 	available = "Available",
@@ -34,162 +36,228 @@ local UNIT_STATUS_TEXT: { [string]: string } = {
 	transporting = "Transporting",
 	assigned = "Assigned",
 }
+local UNIT_STATUS_COLOR: { [string]: Color3 } = {
+	available = UI.LIVE,
+	enroute = UI.AMBER,
+	onscene = UI.AMBER,
+	transporting = UI.AMBER,
+	assigned = UI.AMBER,
+}
 
--- Status plate -----------------------------------------------------------------------------
-
-local plate = Instance.new("Frame")
-plate.Name = "StatusPlate"
-plate.AutomaticSize = Enum.AutomaticSize.Y
-plate.BackgroundColor3 = UI.DARK
-plate.BackgroundTransparency = 0.15
-plate.Parent = gui
-UI.corner(plate, UI.RADIUS.panel)
-local plateStroke = Instance.new("UIStroke")
-plateStroke.Color = UI.EDGE
-plateStroke.Thickness = 1
-plateStroke.Transparency = 0.5
-plateStroke.Parent = plate
-local platePad = Instance.new("UIPadding")
-platePad.PaddingTop = UDim.new(0, 8)
-platePad.PaddingBottom = UDim.new(0, 8)
-platePad.PaddingLeft = UDim.new(0, 12)
-platePad.PaddingRight = UDim.new(0, 12)
-platePad.Parent = plate
-local plateLayout = Instance.new("UIListLayout")
-plateLayout.SortOrder = Enum.SortOrder.LayoutOrder
-plateLayout.Padding = UDim.new(0, 2)
-plateLayout.Parent = plate
-
-local function plateLabel(order: number, size: number, color: Color3, bold: boolean): TextLabel
-	local l = Instance.new("TextLabel")
-	l.LayoutOrder = order
-	l.Size = UDim2.new(1, 0, 0, size + 4)
-	l.BackgroundTransparency = 1
-	l.Text = ""
-	l.TextColor3 = color
-	l.Font = if bold then UI.FONT_BOLD else UI.FONT
-	l.TextSize = size
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = plate
-	return l
+local function hex(c: Color3): string
+	return string.format("#%02x%02x%02x", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
 end
 
-local roleLabel = plateLabel(1, UI.SIZE.body, UI.TEXT, true)
-local statusLabel = plateLabel(2, UI.SIZE.body, UI.MUTED, false)
-local cashLabel = plateLabel(3, UI.SIZE.action, UI.SAND, true)
-local wantedLabel = plateLabel(4, UI.SIZE.body, UI.BAD, true)
+-- Status strip: under the map, one slim glass bar ------------------------------------------------------
 
+local cluster = UI.slot("cluster")
+
+local strip = Instance.new("Frame")
+strip.Name = "StatusStrip"
+strip.ZIndex = 5
+strip.Parent = cluster
+UI.glass(strip, UI.RADIUS.pill, 0.08)
+
+local statusDot = Instance.new("Frame")
+statusDot.Name = "StatusDot"
+statusDot.AnchorPoint = Vector2.new(0, 0.5)
+statusDot.Position = UDim2.new(0, 12, 0.5, 0)
+statusDot.Size = UDim2.fromOffset(8, 8)
+statusDot.BackgroundColor3 = UI.MUTED
+statusDot.BorderSizePixel = 0
+statusDot.ZIndex = 6 -- HUDSlots uses Global ZIndex: children must sit above the strip
+statusDot.Parent = strip
+UI.corner(statusDot, 4)
+
+local roleLabel = Instance.new("TextLabel")
+roleLabel.Name = "Role"
+roleLabel.AnchorPoint = Vector2.new(0, 0.5)
+roleLabel.Position = UDim2.new(0, 28, 0.5, 0)
+roleLabel.BackgroundTransparency = 1
+roleLabel.RichText = true
+roleLabel.Text = ""
+roleLabel.TextColor3 = UI.TEXT
+roleLabel.Font = UI.FONT_BOLD
+roleLabel.TextSize = UI.SIZE.body
+roleLabel.TextXAlignment = Enum.TextXAlignment.Left
+roleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+roleLabel.ZIndex = 6 -- HUDSlots uses Global ZIndex: children must sit above the strip
+roleLabel.Parent = strip
+
+local cashLabel = Instance.new("TextLabel")
+cashLabel.Name = "Cash"
+cashLabel.AnchorPoint = Vector2.new(1, 0.5)
+cashLabel.Position = UDim2.new(1, -12, 0.5, 0)
+cashLabel.BackgroundTransparency = 1
+cashLabel.Text = ""
+cashLabel.TextColor3 = Color3.fromRGB(246, 214, 150)
+cashLabel.Font = UI.FONT_BOLD
+cashLabel.TextSize = UI.SIZE.body
+cashLabel.TextXAlignment = Enum.TextXAlignment.Right
+cashLabel.ZIndex = 6 -- HUDSlots uses Global ZIndex: children must sit above the strip
+cashLabel.Parent = strip
+
+-- Badges on the map ring: wanted (yourself), body cam REC, and the radio mic (RadioController parents its chip here).
 local chips = UI.slot("chips")
-chips.LayoutOrder = 5
-chips.Size = UDim2.new(1, 0, 0, 0)
-chips.AutomaticSize = Enum.AutomaticSize.Y
-chips.Parent = plate
+chips.ZIndex = 10
+chips.Parent = cluster
 
--- Body cam REC chip: text plus a dot, so it doesn't rely on color
-local recChip = Instance.new("TextLabel")
-recChip.Name = "RecChip"
-recChip.AutomaticSize = Enum.AutomaticSize.X
-recChip.Size = UDim2.fromOffset(0, 24)
-recChip.BackgroundColor3 = UI.DARK
-recChip.BackgroundTransparency = 0.2
-recChip.RichText = true
-recChip.Text = '<font color="#ff5a5a">●</font> REC'
-recChip.TextColor3 = UI.TEXT
-recChip.Font = UI.FONT_BOLD
-recChip.TextSize = UI.SIZE.body
-recChip.Visible = false
-recChip.Parent = chips
-UI.corner(recChip, 4)
-local recPad = Instance.new("UIPadding")
-recPad.PaddingLeft = UDim.new(0, 6)
-recPad.PaddingRight = UDim.new(0, 6)
-recPad.Parent = recChip
-
-local function layoutPlate()
-	local mapPx = UI.mapSize()
-	if UI.isCompact() then
-		plate.AnchorPoint = Vector2.new(0, 0)
-		plate.Position = UDim2.fromOffset(8 + mapPx + 8, 8)
-		plate.Size = UDim2.fromOffset(200, 0)
-	else
-		plate.AnchorPoint = Vector2.new(0, 1)
-		plate.Position = UDim2.new(0, 16 + mapPx + 8, 1, -16)
-		plate.Size = UDim2.fromOffset(268, 0)
-	end
+local function badge(order: number, name: string): TextLabel
+	local b = Instance.new("TextLabel")
+	b.Name = name
+	b.LayoutOrder = order
+	b.AutomaticSize = Enum.AutomaticSize.X
+	b.Size = UDim2.fromOffset(0, 24)
+	b.RichText = true
+	b.Text = ""
+	b.TextColor3 = UI.TEXT
+	b.Font = UI.FONT_BOLD
+	b.TextSize = UI.SIZE.body
+	b.Visible = false
+	b.Parent = chips
+	UI.glass(b, UI.RADIUS.pill, 0.1)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 9)
+	pad.PaddingRight = UDim.new(0, 9)
+	pad.Parent = b
+	return b
 end
-layoutPlate()
-UI.onCompactChanged(layoutPlate)
 
--- Menu hub and chip ------------------------------------------------------------------------
+local wantedBadge = badge(1, "WantedBadge")
+local wantedStroke = wantedBadge:FindFirstChild("Hairline") :: UIStroke
+wantedBadge.BackgroundColor3 = UI.BAD
+wantedBadge.BackgroundTransparency = 0.12
+wantedStroke.Color = Color3.fromRGB(255, 160, 160)
+wantedStroke.Transparency = 0.4
+-- Body cam REC: a dot plus text, so it doesn't rely on color
+local recBadge = badge(2, "RecBadge")
+recBadge.Text = `<font color="#ff5a5a">●</font> REC`
+
+local function layoutCluster()
+	local compact = UI.isCompact()
+	local map = UI.mapSize()
+	local box = UI.clusterSize()
+	strip.Position = UDim2.fromOffset(0, map + 6)
+	strip.Size = UDim2.fromOffset(box.X, UI.STRIP_HEIGHT)
+	roleLabel.Size = UDim2.fromOffset(box.X - 28 - (if compact then 70 else 84), UI.STRIP_HEIGHT)
+	cashLabel.Size = UDim2.fromOffset(if compact then 62 else 76, UI.STRIP_HEIGHT)
+	local h = if compact then 26 else 24
+	wantedBadge.Size = UDim2.fromOffset(0, h)
+	recBadge.Size = UDim2.fromOffset(0, h)
+	chips.Position = if compact then UDim2.fromOffset(map + 4, 0) else UDim2.fromOffset(map - 10, 8) -- on the square's right edge
+end
+layoutCluster()
+UI.onCompactChanged(layoutCluster)
+
+-- Menu hub and key -------------------------------------------------------------------------------------
 
 local hub = HudHub.new(gui)
 
 local menuChip = Instance.new("TextButton")
 menuChip.Name = "MenuChip"
-menuChip.BackgroundColor3 = UI.QUIET
-menuChip.Text = "Menu"
-menuChip.TextColor3 = UI.TEXT
-menuChip.Font = UI.FONT_BOLD
-menuChip.TextSize = UI.SIZE.action
+menuChip.Text = ""
+menuChip.AutoButtonColor = false
 menuChip.Visible = false
 menuChip.Parent = UI.slot("menu")
-UI.corner(menuChip, UI.RADIUS.control)
-local menuStroke = Instance.new("UIStroke")
-menuStroke.Color = UI.EDGE
-menuStroke.Thickness = 1
-menuStroke.Parent = menuChip
+UI.glass(menuChip, UI.RADIUS.control)
+local menuIcon = Icons.make("menu", menuChip, 22, UI.TEXT)
+menuIcon.holder.AnchorPoint = Vector2.new(0, 0.5)
+menuIcon.holder.Position = UDim2.new(0, 11, 0.5, 0)
 local menuKey = UI.keyChip(menuChip, "M")
 menuKey.AnchorPoint = Vector2.new(1, 0.5)
-menuKey.Position = UDim2.new(1, -8, 0.5, 0)
+menuKey.Position = UDim2.new(1, -9, 0.5, 0)
 menuChip.Activated:Connect(hub.toggle)
 
 local function layoutMenuChip()
 	if UI.isCompact() then
-		menuChip.Size = UDim2.fromOffset(64, 48)
-		menuChip.TextXAlignment = Enum.TextXAlignment.Center
+		menuChip.Size = UDim2.fromOffset(48, 48)
+		menuIcon.holder.Position = UDim2.new(0.5, 0, 0.5, 0)
+		menuIcon.holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	else
-		menuChip.Size = UDim2.fromOffset(132, UI.TOUCH_MIN)
-		menuChip.TextXAlignment = Enum.TextXAlignment.Left
+		menuChip.Size = UDim2.fromOffset(78, 40)
+		menuIcon.holder.Position = UDim2.new(0, 11, 0.5, 0)
+		menuIcon.holder.AnchorPoint = Vector2.new(0, 0.5)
 	end
 end
-local menuPad = Instance.new("UIPadding")
-menuPad.PaddingLeft = UDim.new(0, 12)
-menuPad.Parent = menuChip
 layoutMenuChip()
 UI.onCompactChanged(layoutMenuChip)
 
--- Context stack ------------------------------------------------------------------------------
+-- Context stack ------------------------------------------------------------------------------------------
+-- At most 3 small rows, bottom center-right (phone: right edge above jump). An icon tile, the label, a key chip.
 
-type ContextButton = { button: TextButton, chip: TextLabel, stroke: UIStroke, action: Actions.Action?, holding: boolean }
+type ContextButton = {
+	button: TextButton,
+	label: TextLabel,
+	tile: Frame,
+	tileText: TextLabel,
+	chip: TextLabel,
+	stroke: UIStroke,
+	action: Actions.Action?,
+	holding: boolean,
+	iconName: string?,
+	icon: Icons.Icon?,
+}
 local contextButtons: { ContextButton } = {}
 local contextSlot = UI.slot("context")
 
-for i = 1, MAX_CONTEXT do
+local function makeRow(i: number)
 	local b = Instance.new("TextButton")
 	b.Name = `Context{i}`
-	b.BackgroundColor3 = UI.QUIET
-	b.TextColor3 = UI.TEXT
-	b.Font = UI.FONT
-	b.TextSize = UI.SIZE.action
-	b.TextXAlignment = Enum.TextXAlignment.Left
-	b.TextTruncate = Enum.TextTruncate.AtEnd
+	b.Text = ""
+	b.AutoButtonColor = false
 	b.Visible = false
 	b.Parent = contextSlot
-	UI.corner(b, UI.RADIUS.control)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 44)
-	pad.Parent = b
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = UI.EDGE
-	stroke.Thickness = 2
-	stroke.Enabled = false
-	stroke.Parent = b
-	local chip = UI.keyChip(b, "")
+	local stroke = UI.glass(b, UI.RADIUS.control, 0.18)
+
+	local tile = Instance.new("Frame")
+	tile.Name = "Tile"
+	tile.AnchorPoint = Vector2.new(0, 0.5)
+	tile.Position = UDim2.new(0, 6, 0.5, 0)
+	tile.Size = UDim2.fromOffset(26, 26)
+	tile.BackgroundColor3 = UI.EDGE
+	tile.BackgroundTransparency = 0.25
+	tile.BorderSizePixel = 0
+	tile.Parent = b
+	UI.corner(tile, UI.RADIUS.control)
+	local tileText = Instance.new("TextLabel")
+	tileText.Size = UDim2.fromScale(1, 1)
+	tileText.BackgroundTransparency = 1
+	tileText.Text = ""
+	tileText.TextColor3 = UI.TEXT
+	tileText.Font = UI.FONT_BOLD
+	tileText.TextSize = UI.SIZE.body
+	tileText.Parent = tile
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.AnchorPoint = Vector2.new(0, 0.5)
+	label.Position = UDim2.new(0, 40, 0.5, 0)
+	label.BackgroundTransparency = 1
+	label.Text = ""
+	label.TextColor3 = UI.TEXT
+	label.Font = UI.FONT_BOLD
+	label.TextSize = UI.SIZE.body
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Parent = b
+
+	local chip = UI.keyChip(b, "", UI.SIZE.caption)
 	chip.AnchorPoint = Vector2.new(1, 0.5)
 	chip.Position = UDim2.new(1, -8, 0.5, 0)
-	local entry: ContextButton = { button = b, chip = chip, stroke = stroke, action = nil, holding = false }
+	chip.Size = UDim2.fromOffset(0, 20)
+
+	local entry: ContextButton = {
+		button = b,
+		label = label,
+		tile = tile,
+		tileText = tileText,
+		chip = chip,
+		stroke = stroke,
+		action = nil,
+		holding = false,
+		iconName = nil,
+		icon = nil,
+	}
 	table.insert(contextButtons, entry)
 
 	b.InputBegan:Connect(function(input)
@@ -215,15 +283,40 @@ for i = 1, MAX_CONTEXT do
 		end
 	end)
 end
+for i = 1, MAX_CONTEXT do
+	makeRow(i)
+end
 
 local function layoutContext()
 	local compact = UI.isCompact()
 	for _, entry in contextButtons do
-		entry.button.Size = if compact then UDim2.fromOffset(168, 48) else UDim2.fromOffset(224, 40)
+		entry.button.Size = if compact then UDim2.fromOffset(176, UI.TOUCH_MIN) else UDim2.fromOffset(206, 36)
+		entry.label.Size = UDim2.new(1, -(if compact then 52 else 92), 1, 0)
+		entry.tile.Size = if compact then UDim2.fromOffset(32, 32) else UDim2.fromOffset(26, 26)
+		entry.label.Position = UDim2.new(0, if compact then 46 else 40, 0.5, 0)
 	end
 end
 layoutContext()
 UI.onCompactChanged(layoutContext)
+
+-- Draws the row's tile: a drawn icon when the action names one, else its first letter
+local function setTile(entry: ContextButton, action: Actions.Action, text: string)
+	local name = action.icon
+	if name ~= entry.iconName then
+		entry.iconName = name
+		if entry.icon then
+			entry.icon.holder:Destroy()
+			entry.icon = nil
+		end
+		if name then
+			local made = Icons.make(name, entry.tile, 18, UI.TEXT)
+			made.holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			made.holder.Position = UDim2.fromScale(0.5, 0.5)
+			entry.icon = made
+		end
+	end
+	entry.tileText.Text = if entry.icon then "" else string.upper(string.sub(text, 1, 1))
+end
 
 local function updateContext(alive: boolean)
 	local picked: { { action: Actions.Action, score: number } } = {}
@@ -243,10 +336,9 @@ local function updateContext(alive: boolean)
 			return a.action.id < b.action.id
 		end)
 	end
-	local limit = if UI.isCompact() then MAX_CONTEXT_PHONE else MAX_CONTEXT
 	local keyboard = UI.inputMode() == "keyboard"
 	for i, entry in contextButtons do
-		local item = if i <= limit then picked[i] else nil
+		local item = picked[i]
 		if item then
 			local action = item.action
 			if entry.holding and entry.action ~= action then
@@ -256,15 +348,26 @@ local function updateContext(alive: boolean)
 				end
 			end
 			entry.action = action
-			entry.button.Text = Actions.labelOf(action)
-			entry.button.LayoutOrder = 10 - i -- the most useful sits nearest the Menu chip
+			local text = Actions.labelOf(action)
+			entry.label.Text = text
+			setTile(entry, action, text)
+			entry.button.LayoutOrder = 10 - i -- the most useful sits at the bottom of the stack
 			local active = Actions.isActive(action)
-			entry.button.BackgroundColor3 = if action.danger then UI.BAD elseif active then UI.QUIET_ON else UI.QUIET
-			entry.stroke.Enabled = active
+			local button = entry.button
+			if action.danger then
+				button.BackgroundColor3 = UI.BAD
+				button.BackgroundTransparency = 0.1
+			else
+				button.BackgroundColor3 = UI.GLASS
+				button.BackgroundTransparency = if active then 0.05 else 0.18
+			end
+			entry.stroke.Color = if active then UI.EDGE else UI.HAIR
+			entry.stroke.Transparency = if active then 0 else UI.HAIR_T
+			entry.stroke.Thickness = if active then 2 else 1
 			local key = action.key
 			entry.chip.Text = key or ""
 			entry.chip.Visible = keyboard and key ~= nil
-			entry.button.Visible = true
+			button.Visible = true
 		else
 			if entry.holding and entry.action then
 				entry.holding = false
@@ -282,24 +385,20 @@ local card = Instance.new("TextLabel")
 card.Name = "ObjectiveCard"
 card.LayoutOrder = 0
 card.AutomaticSize = Enum.AutomaticSize.X
-card.Size = UDim2.fromOffset(0, 36)
-card.BackgroundColor3 = UI.DARK
-card.BackgroundTransparency = 0.15
+card.Size = UDim2.fromOffset(0, 34)
+card.RichText = true
 card.TextColor3 = UI.TEXT
-card.Font = UI.FONT
+card.Font = UI.FONT_BOLD
 card.TextSize = UI.SIZE.body
 card.TextTruncate = Enum.TextTruncate.AtEnd
 card.Visible = false
 card.Parent = UI.slot("top")
-UI.corner(card, UI.RADIUS.control)
-local cardStroke = Instance.new("UIStroke")
+local cardStroke = UI.glass(card, UI.RADIUS.pill, 0.2)
 cardStroke.Color = UI.SAND
-cardStroke.Thickness = 1
-cardStroke.Transparency = 0.4
-cardStroke.Parent = card
+cardStroke.Transparency = 0.55
 local cardPad = Instance.new("UIPadding")
 cardPad.PaddingLeft = UDim.new(0, 14)
-cardPad.PaddingRight = UDim.new(0, 14)
+cardPad.PaddingRight = UDim.new(0, 16)
 cardPad.Parent = card
 local cardLimit = Instance.new("UISizeConstraint")
 cardLimit.Parent = card
@@ -313,13 +412,13 @@ local function objectiveText(): string?
 	local root = myRoot()
 	local call = Objective.getCall()
 	if call then
-		local far = if root then ` · {math.floor((call.position - root.Position).Magnitude)} studs` else ""
+		local far = if root then ` <font color="#96a2b6">· {math.floor((call.position - root.Position).Magnitude)} studs</font>` else ""
 		return `Call {call.ref}: {call.text}{far}`
 	end
 	local target = player:GetAttribute("JobTarget")
 	if typeof(target) == "Vector3" then
 		local name = player:GetAttribute("JobTargetName")
-		local far = if root then ` · {math.floor((target - root.Position).Magnitude)} studs` else ""
+		local far = if root then ` <font color="#96a2b6">· {math.floor((target - root.Position).Magnitude)} studs</font>` else ""
 		return `{if typeof(name) == "string" then name else "Next stop"}{far}`
 	end
 	local step = OnboardingState.nextLine()
@@ -327,38 +426,55 @@ local function objectiveText(): string?
 end
 
 local function updateCard(alive: boolean)
-	local text = if alive and not UI.isPanelOpen() then objectiveText() else nil
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	local hidePhoneDriving = UI.isCompact() and seat ~= nil and seat:IsA("VehicleSeat") -- the dial sits where the card would
+	local text = if alive and not UI.isPanelOpen() and not hidePhoneDriving then objectiveText() else nil
 	if text then
-		card.Text = text
+		local full = `<font color="{hex(UI.SAND)}">◆</font>  {text}`
+		if card.Text ~= full then
+			card.Text = full
+		end
 		cardLimit.MaxSize = Vector2.new(math.max(UI.viewportSize().X - (if UI.isCompact() then 260 else 24), 180), math.huge)
 	end
 	card.Visible = text ~= nil
 end
 
--- Plate refresh --------------------------------------------------------------------------------
+-- Strip and badges refresh ---------------------------------------------------------------------------
 
-local function updatePlate()
+local function updateStrip()
 	local jobId = player:GetAttribute("Job")
 	local job = if typeof(jobId) == "string" then Jobs.byId[jobId] else nil
 	local team = player.Team
 	local who = if job then job.name elseif team then team.Name else "Choosing a side"
 	local callsign = player:GetAttribute("Callsign")
-	roleLabel.Text = if typeof(callsign) == "string" and callsign ~= "" then `{who}  ·  {callsign}` else who
+	local name = if typeof(callsign) == "string" and callsign ~= "" then callsign else who
 	local unit = player:GetAttribute("UnitStatus")
-	statusLabel.Text = if typeof(unit) == "string" then (UNIT_STATUS_TEXT[unit] or unit) else ""
-	statusLabel.Visible = statusLabel.Text ~= ""
+	local text = name
+	local dot = UI.MUTED
+	if typeof(unit) == "string" then
+		local word = UNIT_STATUS_TEXT[unit] or unit
+		text = `{name}  <font size="{UI.caption()}" color="#c8d2e2">{word}</font>`
+		dot = UNIT_STATUS_COLOR[unit] or UI.MUTED
+	end
+	if roleLabel.Text ~= text then
+		roleLabel.Text = text
+	end
+	statusDot.BackgroundColor3 = dot
 	cashLabel.Text = UI.money(Money.getMoney())
 
 	local wanted = PrivateState.wanted()
 	local now = workspace:GetServerTimeNow()
 	if wanted and wanted.untilTime > now then
 		local left = math.ceil(wanted.untilTime - now)
-		wantedLabel.Text = `WANTED {string.rep("★", math.max(1, wanted.level))}  {left // 60}:{string.format("%02d", left % 60)}`
-		wantedLabel.Visible = true
+		local stars = string.rep("★", math.max(1, wanted.level))
+		local clock = `{left // 60}:{string.format("%02d", left % 60)}`
+		wantedBadge.Text = if UI.isCompact() then `{stars} {clock}` else `WANTED {stars}  {clock}`
+		wantedBadge.Visible = true
 	else
-		wantedLabel.Visible = false
+		wantedBadge.Visible = false
 	end
-	recChip.Visible = player:GetAttribute("BodyCam") == true
+	recBadge.Visible = player:GetAttribute("BodyCam") == true
 end
 
 -- Main loop --------------------------------------------------------------------------------------
@@ -366,9 +482,9 @@ end
 local function update()
 	local alive = player.Character ~= nil and player:GetAttribute("InCustody") ~= true
 	local shown = player.Character ~= nil
-	plate.Visible = shown
+	strip.Visible = shown
 	menuChip.Visible = shown and player.Team ~= nil
-	updatePlate()
+	updateStrip()
 	updateContext(alive)
 	updateCard(shown)
 	hub.refresh()

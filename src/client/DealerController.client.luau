@@ -1,5 +1,6 @@
 --!strict
--- Vehicle dealer window (system 7): tabs Browse, Purchase, Spawn. Vehicle list, package picker, light option
+-- Vehicle dealer window (system 7): tabs Browse, Purchase, Spawn, but only when there is something to buy (a fleet
+-- desk where every car is free is one list, a big preview, a livery picker and Take it out). Vehicle list, livery picker, light option
 -- checkboxes and a live ViewportFrame preview that turns slowly (drag to turn it yourself).
 -- V and the Vehicles button toggle it (VehicleController fires ToggleDealer); the Greenville Motors desk opens it on
 -- Purchase (OpenMenu "Dealership"); the pad prompt opens it on Spawn (OpenMenu "Dealer", "Spawn").
@@ -185,7 +186,9 @@ hint.Font = Enum.Font.Gotham
 hint.TextSize = 13
 hint.Parent = previewHolder
 
-local HEADER = 76
+local HEADER_TABS = 76 -- title row plus the tab row
+local HEADER_PLAIN = 44 -- title row only (nothing to buy, so no tabs)
+local header = HEADER_TABS
 
 function layoutPanel()
 	local footerSpace = if footerHeight > 0 then footerHeight + 6 else 0
@@ -198,22 +201,22 @@ function layoutPanel()
 	panel.Size = UDim2.fromOffset(math.min(860, space.X - 12), math.min(if narrow then 700 else 580, space.Y - 12))
 	if narrow then
 		-- Phone: list on top, then preview, then the details
-		listFrame.Position = UDim2.fromOffset(0, HEADER)
+		listFrame.Position = UDim2.fromOffset(0, header)
 		listFrame.Size = UDim2.new(1, 0, 0.22, 0)
-		previewHolder.Position = UDim2.new(0, 0, 0.22, HEADER + 6)
+		previewHolder.Position = UDim2.new(0, 0, 0.22, header + 6)
 		previewHolder.Size = UDim2.new(1, 0, 0.3, -6)
-		detail.Position = UDim2.new(0, 0, 0.52, HEADER + 6)
-		detail.Size = UDim2.new(1, 0, 0.48, -HEADER - 6 - footerSpace)
+		detail.Position = UDim2.new(0, 0, 0.52, header + 6)
+		detail.Size = UDim2.new(1, 0, 0.48, -header - 6 - footerSpace)
 		footer.AnchorPoint = Vector2.new(0, 1)
 		footer.Position = UDim2.fromScale(0, 1)
 		footer.Size = UDim2.new(1, 0, 0, footerHeight)
 	else
-		listFrame.Position = UDim2.fromOffset(0, HEADER)
-		listFrame.Size = UDim2.new(0.38, -6, 1, -HEADER)
-		previewHolder.Position = UDim2.new(0.38, 6, 0, HEADER)
-		previewHolder.Size = UDim2.new(0.62, -6, 0.42, 0)
-		detail.Position = UDim2.new(0.38, 6, 0.42, HEADER + 6)
-		detail.Size = UDim2.new(0.62, -6, 0.58, -HEADER - 6 - footerSpace)
+		listFrame.Position = UDim2.fromOffset(0, header)
+		listFrame.Size = UDim2.new(0.38, -6, 1, -header)
+		previewHolder.Position = UDim2.new(0.38, 6, 0, header)
+		previewHolder.Size = UDim2.new(0.62, -6, 0.5, 0)
+		detail.Position = UDim2.new(0.38, 6, 0.5, header + 6)
+		detail.Size = UDim2.new(0.62, -6, 0.5, -header - 6 - footerSpace)
 		footer.Position = UDim2.fromScale(1, 1)
 		footer.AnchorPoint = Vector2.new(1, 1)
 		footer.Size = UDim2.new(0.62, -6, 0, footerHeight)
@@ -574,6 +577,24 @@ local function listed(v: any): boolean
 	return true
 end
 
+-- Is there anything here to buy (a vehicle or a package that costs money and isn't owned)? Tabs only show if so.
+local function hasPurchasable(): boolean
+	if not data then
+		return true
+	end
+	for _, v in data.vehicles do
+		if not v.owned and v.price > 0 then
+			return true
+		end
+		for _, p in v.packages do
+			if not p.owned and p.price > 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function checkbox(parent: Instance, text: string, value: boolean, callback: (boolean) -> ())
 	local b = UI.button(parent, "", function()
 		callback(not value)
@@ -629,17 +650,46 @@ local function renderDetails(v: any)
 	state.RichText = true
 	state.Text = if v.owned then (if v.price > 0 then "You own this." else "Free to use.") else `Price <font color="{GOLD}">{UI.money(v.price)}</font>`
 
-	UI.label(detail, if v.lightbar then "Livery" else "Package", 15, UI.TEXT)
+	local liveryHeading = UI.label(detail, if v.lightbar then "Livery" else "Package", 15, UI.TEXT)
+	liveryHeading.Font = Enum.Font.GothamBold
+	-- One wrapped row of chips (name, plus the price when it costs something), the picked one lit
 	local picked: any = nil
-	for _, p in v.packages do
-		if p.id == draft.package then
+	local chipsRow = Instance.new("Frame")
+	chipsRow.LayoutOrder = liveryHeading.LayoutOrder -- created after the heading, so it sits right under it
+	chipsRow.Size = UDim2.new(1, 0, 0, 0)
+	chipsRow.AutomaticSize = Enum.AutomaticSize.Y
+	chipsRow.BackgroundTransparency = 1
+	chipsRow.Parent = detail
+	local chipsLayout = Instance.new("UIListLayout")
+	chipsLayout.FillDirection = Enum.FillDirection.Horizontal
+	chipsLayout.Wraps = true
+	chipsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	chipsLayout.Padding = UDim.new(0, 6)
+	chipsLayout.Parent = chipsRow
+	for i, p in v.packages do
+		local isPicked = p.id == draft.package
+		if isPicked then
 			picked = p
 		end
-		local cost = if p.price <= 0 then "Free" elseif p.owned then "Owned" else UI.money(p.price)
-		UI.button(detail, `{p.name}  ·  {cost}`, function()
+		local chipButton = Instance.new("TextButton")
+		chipButton.LayoutOrder = i
+		chipButton.AutomaticSize = Enum.AutomaticSize.X
+		chipButton.Size = UDim2.fromOffset(0, if UI.isCompact() then UI.TOUCH_MIN else 34)
+		chipButton.BackgroundColor3 = if isPicked then UI.EDGE else UI.QUIET
+		chipButton.Text = if p.price <= 0 or p.owned then p.name else `{p.name}  ·  {UI.money(p.price)}`
+		chipButton.TextColor3 = UI.TEXT
+		chipButton.Font = if isPicked then UI.FONT_BOLD else UI.FONT
+		chipButton.TextSize = UI.SIZE.body
+		chipButton.Parent = chipsRow
+		UI.corner(chipButton, UI.RADIUS.pill)
+		local chipPad = Instance.new("UIPadding")
+		chipPad.PaddingLeft = UDim.new(0, 14)
+		chipPad.PaddingRight = UDim.new(0, 14)
+		chipPad.Parent = chipButton
+		chipButton.Activated:Connect(function()
 			draft.package = p.id
 			render()
-		end, if p.id == draft.package then UI.ACCENT else UI.DARK)
+		end)
 	end
 	if picked then
 		UI.label(detail, picked.blurb, 13)
@@ -723,6 +773,18 @@ function render()
 	end
 	title.Text = if data.usesDesk then "Fleet Vehicles" else "Vehicle Dealer"
 	cashLabel.Text = UI.money(data.cash)
+	-- Tabs only when there is something to buy; otherwise it is one list of the cars you can take out
+	local showTabs = hasPurchasable()
+	if not showTabs and tab ~= "Spawn" then
+		tab = "Spawn"
+	end
+	tabRow.Visible = showTabs
+	cashLabel.Visible = showTabs
+	local wantedHeader = if showTabs then HEADER_TABS else HEADER_PLAIN
+	if header ~= wantedHeader then
+		header = wantedHeader
+		layoutPanel()
+	end
 	for _, name in TABS do
 		tabButtons[name].BackgroundColor3 = if name == tab then UI.ACCENT else UI.DARK
 	end
@@ -743,8 +805,10 @@ function render()
 		end, if v.id == selectedId then UI.ACCENT else UI.DARK)
 		button.RichText = true
 		button.TextXAlignment = Enum.TextXAlignment.Left
+		button.Size = UDim2.new(1, 0, 0, if UI.isCompact() then 56 else 52)
 		local color = if v.owned then "#78dc82" else GOLD
-		button.Text = `  {v.name}   <font color="{color}">{stateText(v)}</font>`
+		local role = if typeof(v.role) == "string" then v.role else ""
+		button.Text = `  <b>{v.name}</b>   <font color="{color}">{stateText(v)}</font>\n  <font size="13" color="#96a2b6">{role}</font>`
 	end
 	if not found then
 		selectedId = if first then first.id else nil

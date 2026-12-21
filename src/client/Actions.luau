@@ -21,6 +21,9 @@ export type Action = {
 	-- release instead of `run` on tap, so touch players get the same hold. `run` stays the tap/Menu fallback.
 	holdBegin: (() -> ())?,
 	holdEnd: (() -> ())?,
+	-- Added 2026-12-21 (visual pass v2), optional: a name from Icons ("mic", "cam", "lights", ...) drawn on the HUD row.
+	-- Without it the HUD shows a letter tile. Nothing else reads it.
+	icon: string?,
 }
 
 local SECTION_ORDER = { role = 1, you = 2, help = 3 }

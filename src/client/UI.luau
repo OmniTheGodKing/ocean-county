@@ -28,18 +28,31 @@ UI.QUIET = Color3.fromRGB(34, 44, 62)
 UI.QUIET_ON = Color3.fromRGB(58, 76, 104)
 UI.ACCENT_QUIET = UI.EDGE
 
+-- HUD glass (visual pass v2): HUD containers are translucent dark with a hairline, never solid slabs. Vital readouts
+-- use UI.TEXT, secondary text UI.MUTED, a lit control uses UI.EDGE. UI.LIVE is the "on / go" green (always paired
+-- with text or a shape), UI.AMBER the warning tone.
+UI.GLASS = Color3.fromRGB(10, 15, 24)
+UI.GLASS_T = 0.3 -- BackgroundTransparency for glass
+UI.HAIR = Color3.fromRGB(255, 255, 255) -- hairline stroke color; UI.HAIR_T is its transparency
+UI.HAIR_T = 0.88
+UI.LIVE = Color3.fromRGB(70, 214, 120)
+UI.AMBER = Color3.fromRGB(240, 168, 52)
+
 -- Type sizes, spacing, corners, motion
-UI.SIZE = { caption = 12, body = 14, action = 16, title = 20, speed = 28 }
+-- The one HUD type scale: title 20, body 14 (also the floor on phones), caption 12 (desktop only, see UI.caption()),
+-- numeric 28 for the big speed. action 16 is for buttons.
+UI.SIZE = { caption = 12, body = 14, action = 16, title = 20, numeric = 28, speed = 40 }
 UI.SPACE = { xs = 4, sm = 8, md = 12, lg = 16 }
-UI.RADIUS = { control = 6, panel = 10 }
+UI.RADIUS = { control = 6, panel = 10, pill = 100 }
 UI.FADE = 0.12
 UI.FONT = Enum.Font.GothamMedium -- the face the game already renders
 UI.FONT_BOLD = Enum.Font.GothamBold
 UI.TOUCH_MIN = 44 -- smallest tap target
 
 -- Sizes the HUD layout is built around
-UI.MAP_DESKTOP = 168
-UI.MAP_PHONE = 96
+UI.MAP_DESKTOP = 176
+UI.MAP_PHONE = 92
+UI.STRIP_HEIGHT = 34 -- the slim status strip under the map
 
 local order = 0
 local function nextOrder(): number
@@ -228,10 +241,38 @@ function UI.mapSize(): number
 	return if compact then UI.MAP_PHONE else UI.MAP_DESKTOP
 end
 
+-- 12 on desktop, 14 in a phone-sized window (nothing smaller than 14 there)
+function UI.caption(): number
+	return if compact then UI.SIZE.body else UI.SIZE.caption
+end
+
+-- The bottom-left (phone: top-left) cluster: round map, then the strip under it. Width and height in pixels.
+function UI.clusterSize(): Vector2
+	local map = UI.mapSize()
+	return Vector2.new(map + (if compact then 44 else 40), map + 6 + UI.STRIP_HEIGHT)
+end
+
 function UI.corner(parent: Instance, radius: number?)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius or 8)
 	c.Parent = parent
+end
+
+-- Translucent dark container with a hairline: the HUD surface. Returns the stroke so callers can light it
+-- (UI.EDGE) for an active state.
+function UI.glass(item: GuiObject, radius: number?, transparency: number?): UIStroke
+	item.BackgroundColor3 = UI.GLASS
+	item.BackgroundTransparency = transparency or UI.GLASS_T
+	item.BorderSizePixel = 0
+	UI.corner(item, radius or UI.RADIUS.control)
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Hairline"
+	stroke.Color = UI.HAIR
+	stroke.Transparency = UI.HAIR_T
+	stroke.Thickness = 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = item
+	return stroke
 end
 
 -- A ScreenGui in PlayerGui. It sits inside the safe area (notches, the Roblox top bar) via CoreUISafeInsets.
@@ -547,19 +588,24 @@ end
 -- HUD slots --------------------------------------------------------------------------------
 -- Corner widgets (the menu chip, the context stack, the driving dash, ammo / radar / taser, the radio feed, the
 -- objective card and toasts) live in slots instead of at hand-picked coordinates. A slot is a Frame with its own
--- list layout and the rail stacks slots, so nothing placed in one can overlap another. Parent your element to
--- UI.slot("tool") and set its Size; position and anchor are ignored. Empty or hidden slots take no room.
+-- list layout, so nothing placed in one can overlap another. Parent your element to UI.slot("tool") and set its
+-- Size; position and anchor are ignored. Empty or hidden slots take no room.
 --
---   desktop, right rail (bottom up): menu, dash, tool, context     phone, right edge above jump: tool, context
---   "menu": phone top right        "dash": phone bottom center, between thumbstick and jump
---   "radio": left, above the map (phone: under it)      "top": objective card and toasts (phone: beside the plate)
+--   desktop: bottom left "cluster" (map + strip, fixed size, HUD and Minimap fill it), "radio" above it;
+--            bottom right rail, bottom up: menu, dash, tool; "context" bottom center-right; "top" top center.
+--   phone:   top left cluster, "radio" under it; right edge above jump: context, tool; menu top right;
+--            driving: "strip" (emergency icons) and "drive" (touch buttons) as 2 x 2 blocks down the right edge from the
+--            menu, the "dash" gauge left of them, and the rail moves left of the gauge. Center third stays clear.
+--   "chips": vertical badge column (mic, REC, wanted) the HUD places on the map's ring.
 
 local PHONE_JUMP_RESERVE = 172 -- bottom right px kept clear for the jump button
-local PHONE_LEFT_COLUMN = 232
+local PHONE_GRID = 104 -- a 2 x 2 block of 44 px touch buttons plus its gap (kept short so it ends above the jump button)
+local PHONE_GAUGE = 116
 
 local slotGui: ScreenGui? = nil
 local rail: Frame? = nil
 local slots: { [string]: Frame } = {}
+local driveLayout = { driving = false, emergency = false }
 
 local function makeSlotFrame(name: string): Frame
 	local f = Instance.new("Frame")
@@ -583,29 +629,46 @@ local function layoutSlots()
 	end
 	local view = viewportSize()
 	local top, radio, dash, menu = slots.top, slots.radio, slots.dash, slots.menu
-	local mapPx = UI.mapSize()
+	local context, cluster, strip, drive = slots.context, slots.cluster, slots.strip, slots.drive
+	local clusterBox = UI.clusterSize()
+	local cw, ch = clusterBox.X, clusterBox.Y
+	cluster.AutomaticSize = Enum.AutomaticSize.None
+	cluster.Size = UDim2.fromOffset(cw, ch)
 	if compact then
+		cluster.AnchorPoint = Vector2.zero
+		cluster.Position = UDim2.fromOffset(8, 8)
+		local columns = PHONE_GRID + (if driveLayout.emergency then PHONE_GRID else 0)
+		local gaugeRight = 8 + columns + 4
+		local railShift = if driveLayout.driving then gaugeRight + PHONE_GAUGE + 8 else 8
 		r.AnchorPoint = Vector2.new(1, 1)
-		r.Position = UDim2.new(1, -8, 1, -PHONE_JUMP_RESERVE)
+		r.Position = UDim2.new(1, -railShift, 1, -PHONE_JUMP_RESERVE)
+		context.Parent = r
+		context.Position = UDim2.new()
+		context.AnchorPoint = Vector2.zero
 		menu.Parent = g
 		menu.AnchorPoint = Vector2.new(1, 0)
 		menu.Position = UDim2.new(1, -8, 0, 8)
 		menu.AutomaticSize = Enum.AutomaticSize.XY
+		strip.AnchorPoint = Vector2.new(1, 0)
+		strip.Position = UDim2.new(1, -8, 0, 64)
+		drive.AnchorPoint = Vector2.new(1, 0)
+		drive.Position = UDim2.new(1, -(8 + (if driveLayout.emergency then PHONE_GRID else 0)), 0, 64)
 		dash.Parent = g
-		local dashWidth = math.clamp(view.X - 2 * 190, 240, 360) -- 7 buttons fit one row at 360
-		dash.AnchorPoint = Vector2.new(0.5, 1)
-		dash.Position = UDim2.new(0.5, 0, 1, -8)
-		dash.Size = UDim2.fromOffset(dashWidth, 0)
-		dash.AutomaticSize = Enum.AutomaticSize.Y
-		radio.AnchorPoint = Vector2.new(0, 0)
-		radio.Position = UDim2.fromOffset(8, 8 + mapPx + 8)
-		radio.Size = UDim2.fromOffset(PHONE_LEFT_COLUMN, 0)
+		dash.AnchorPoint = Vector2.new(1, 1)
+		dash.Position = UDim2.new(1, -gaugeRight, 1, -PHONE_JUMP_RESERVE)
+		dash.Size = UDim2.new()
+		dash.AutomaticSize = Enum.AutomaticSize.XY
+		radio.AnchorPoint = Vector2.zero
+		radio.Position = UDim2.fromOffset(8, 8 + ch + 8)
+		radio.Size = UDim2.fromOffset(cw + 80, 0)
 		radio.AutomaticSize = Enum.AutomaticSize.Y
-		top.AnchorPoint = Vector2.new(0, 0)
-		top.Position = UDim2.fromOffset(8 + PHONE_LEFT_COLUMN + 8, 64)
-		top.Size = UDim2.fromOffset(math.max(view.X - (8 + PHONE_LEFT_COLUMN + 8) - 64, 180), 0)
+		top.AnchorPoint = Vector2.zero
+		top.Position = UDim2.fromOffset(8 + cw + 8, 8)
+		top.Size = UDim2.fromOffset(math.max(view.X - (8 + cw + 8) - 64, 180), 0)
 		top.AutomaticSize = Enum.AutomaticSize.Y
 	else
+		cluster.AnchorPoint = Vector2.new(0, 1)
+		cluster.Position = UDim2.new(0, 16, 1, -16)
 		r.AnchorPoint = Vector2.new(1, 1)
 		r.Position = UDim2.new(1, -16, 1, -16)
 		menu.Parent = r
@@ -616,8 +679,11 @@ local function layoutSlots()
 		dash.Position = UDim2.new()
 		dash.Size = UDim2.new()
 		dash.AutomaticSize = Enum.AutomaticSize.XY
+		context.Parent = g
+		context.AnchorPoint = Vector2.new(0, 1)
+		context.Position = UDim2.new(0.5, 104, 1, -20)
 		radio.AnchorPoint = Vector2.new(0, 1)
-		radio.Position = UDim2.new(0, 16, 1, -(16 + mapPx + 8))
+		radio.Position = UDim2.new(0, 16, 1, -(16 + ch + 8))
 		radio.Size = UDim2.fromOffset(300, 0)
 		radio.AutomaticSize = Enum.AutomaticSize.Y
 		top.AnchorPoint = Vector2.new(0.5, 0)
@@ -625,8 +691,9 @@ local function layoutSlots()
 		top.Size = UDim2.fromOffset(math.min(440, view.X - 24), 0)
 		top.AutomaticSize = Enum.AutomaticSize.Y
 	end
+	(context:FindFirstChildOfClass("UIListLayout") :: UIListLayout).HorizontalAlignment = if compact then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
 	-- Order inside the rail, top to bottom (so the menu chip is the bottom one on desktop)
-	slots.context.LayoutOrder = 1
+	context.LayoutOrder = 1
 	slots.tool.LayoutOrder = 2
 	dash.LayoutOrder = 3
 	menu.LayoutOrder = 4
@@ -651,16 +718,27 @@ local function ensureSlots()
 	railLayout.Padding = UDim.new(0, 8)
 	railLayout.Parent = r
 	rail = r
-	for _, name in { "context", "tool", "dash", "menu", "radio", "top", "chips" } do
+	for _, name in { "context", "tool", "dash", "menu", "radio", "top", "chips", "cluster", "strip", "drive" } do
 		local f = makeSlotFrame(name)
 		slots[name] = f
+		local listLayout = f:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 		if name == "chips" then
-			-- Small chips in the status plate (REC, mic). The HUD parents this into the plate.
-			local chipLayout = f:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-			chipLayout.FillDirection = Enum.FillDirection.Horizontal
-			chipLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-			chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-			chipLayout.Padding = UDim.new(0, 6)
+			-- Badges on the map ring (mic, REC, wanted). The HUD parents this into the cluster and places it.
+			listLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+			listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+			listLayout.Padding = UDim.new(0, 4)
+		elseif name == "cluster" then
+			listLayout:Destroy() -- its children place themselves
+			f.Parent = g
+		elseif name == "strip" or name == "drive" then
+			listLayout.FillDirection = Enum.FillDirection.Horizontal
+			listLayout.Wraps = true
+			listLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+			listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+			listLayout.Padding = UDim.new(0, 4)
+			f.AutomaticSize = Enum.AutomaticSize.Y
+			f.Size = UDim2.fromOffset(PHONE_GRID - 8, 0) -- two 44 px buttons per row
+			f.Parent = g
 		else
 			f.Parent = if name == "radio" or name == "top" then g else r
 		end
@@ -671,17 +749,30 @@ local function ensureSlots()
 		layout.HorizontalAlignment = if name == "top" then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
 		layout.VerticalAlignment = if name == "top" then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
 	end
+	local contextLayout = slots.context:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	contextLayout.Padding = UDim.new(0, 4)
 	layoutSlots()
 	UI.onCompactChanged(layoutSlots)
 	UI.onViewportChanged(layoutSlots)
 end
 
--- "context", "tool", "dash", "menu", "radio", "top" or "chips"
+-- "context", "tool", "dash", "menu", "radio", "top", "chips", "cluster", "strip" or "drive"
 function UI.slot(name: string): Frame
 	ensureSlots()
 	local f = slots[name]
 	assert(f, `UI.slot: no slot called {name}`)
 	return f
+end
+
+-- The dash tells the layout when you are driving and whether the car has the emergency strip (phone columns)
+function UI.setDriveLayout(driving: boolean, emergency: boolean)
+	if driveLayout.driving == driving and driveLayout.emergency == emergency then
+		return
+	end
+	driveLayout.driving = driving
+	driveLayout.emergency = emergency
+	ensureSlots()
+	layoutSlots()
 end
 
 return UI

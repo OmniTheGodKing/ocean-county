@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
+local VehicleAhead = require(script.Parent:WaitForChild("VehicleAhead"))
 
 local trafficStop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TrafficStop") :: RemoteEvent
 
@@ -105,7 +106,7 @@ local function inPatrolCar(): boolean
 	return model ~= nil
 end
 
--- Always usable by key (K). Menu row for police; on the HUD while you drive a patrol car.
+-- Always usable by key (K). Menu row for police; on the HUD only while a car is ahead of your patrol car.
 Actions.register({
 	id = "traffic_stop",
 	label = "Stop",
@@ -117,7 +118,8 @@ Actions.register({
 		return isLaw() and player.Character ~= nil
 	end,
 	context = function()
-		return if isLaw() and inPatrolCar() then 32 else nil
+		-- Only when a car is ahead of yours (cone check, 4 Hz); the K key and the Menu row always work
+		return if isLaw() and inPatrolCar() and VehicleAhead.check() then 32 else nil
 	end,
 })
 

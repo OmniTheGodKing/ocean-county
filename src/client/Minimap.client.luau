@@ -1,12 +1,20 @@
 --!strict
--- Round minimap, bottom left. North is up. Roblox can't clip turned frames to a circle, so the circle is done with math:
--- each frame, the streets and buildings near you are trimmed to the edge before they're placed. Frames are made once and reused.
+-- The rounded-square minimap at the top of the HUD cluster (docs/UI_SPEC.md "Visual pass v2", point 2).
 --
--- Shows: you (arrow), the call you're attached to (marker, clamped to the edge when it is off the map circle), and
--- your own agency's units (positions come from MDTQuery "units": rounded unless the unit is on a call).
--- Never shows suspects: nothing here is told about anyone but responders and your own call.
+-- The map is a ViewportFrame, built ONCE: the river, every street at its real width (MapData.streets) and every building
+-- footprint tinted by kind (MapData.buildings) are flat anchored Parts in a Model inside it. A camera far above looks
+-- straight down with a narrow field of view (everything is flat, so it reads as orthographic). Each frame we only move that
+-- camera: north is up on foot, and while driving the camera turns so your heading is up. A ViewportFrame clips to its own
+-- rectangle, so nothing can spill (the earlier canvas of rotated Frames could).
+--
+-- Over the viewport, in a clipped overlay, are plain 2D (never rotated) objects placed by projecting world points with the
+-- same math the camera uses: street name labels (a pool of 5 handed to the nearest roads 4 times a second), place icons
+-- (police, fire, jobs, plus the hospital and dealer when the world has them), your agency's unit dots (MDTQuery "units",
+-- rounded unless the unit is on a call), you (arrow), and one waypoint pin that clamps to the edge with an arrow when it is
+-- off the map. Never shows suspects: nothing here is told about anyone but responders and your own call.
 -- Only on the downtown map (MapData doesn't describe the old one).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,7 +22,9 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapConfig = require(Shared:WaitForChild("MapConfig"))
 local MapData = require(Shared:WaitForChild("MapData"))
+local Places = require(Shared:WaitForChild("Places"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
+local Objective = require(script.Parent:WaitForChild("Objective"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
 if MapConfig.ACTIVE ~= "downtown" then
@@ -22,182 +32,380 @@ if MapConfig.ACTIVE ~= "downtown" then
 end
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local dispatchUpdate = remotes:WaitForChild("DispatchUpdate") :: RemoteEvent
 local mdtQuery = remotes:WaitForChild("MDTQuery") :: RemoteFunction
 
 local player = Players.LocalPlayer
 
-local VIEW_RADIUS = 260 -- studs from the center to the edge of the circle
+local VIEW_FOOT = 420 -- studs from the center to the edge of the map, walking
+local VIEW_DRIVE = 330 -- and driving (the map also turns)
 local UNIT_POLL = 3 -- seconds between unit lists
+local LABEL_POOL = 5
+local LABEL_EVERY = 260 -- studs between street label spots
+local EDGE_PIN = 12 -- how far inside the edge the off-map pin sits
+local FOV = 30 -- the top-down camera's field of view
+local REF_Y = 7 -- the road layer: the plane the overlay math is exact for
 
 local bounds = MapData.bounds
-local gui = UI.screen("Minimap", 8)
-gui.IgnoreGuiInset = false
+local worldW = bounds.maxX - bounds.minX
 
-local ground = Color3.fromRGB(70, 96, 58)
-local ROAD = Color3.fromRGB(96, 100, 108)
-local WATER = Color3.fromRGB(52, 96, 150)
-local BUILDING = Color3.fromRGB(150, 140, 126)
+local GROUND = Color3.fromRGB(24, 33, 41)
+local WATER = Color3.fromRGB(34, 74, 116)
+local ROAD_BY_WIDTH = { Color3.fromRGB(78, 88, 106), Color3.fromRGB(96, 107, 128), Color3.fromRGB(116, 127, 148) } -- 32, 44, 60 and up
+local KIND_COLOR: { [string]: Color3 } = {
+	law = Color3.fromRGB(52, 98, 150),
+	svc = Color3.fromRGB(62, 70, 84),
+	shop = Color3.fromRGB(122, 104, 80),
+	gov = Color3.fromRGB(106, 96, 136),
+	home = Color3.fromRGB(116, 92, 88),
+	park = Color3.fromRGB(38, 82, 56),
+}
+local PAVED = Color3.fromRGB(52, 60, 72)
 
-local clip = Instance.new("Frame")
-clip.Name = "Minimap"
-clip.AnchorPoint = Vector2.new(0, 1)
-clip.BackgroundColor3 = ground
-clip.BorderSizePixel = 0
-clip.Parent = gui
-local circle = Instance.new("UICorner")
-circle.CornerRadius = UDim.new(0.5, 0)
-circle.Parent = clip
-local ring = Instance.new("UIStroke")
-ring.Color = UI.TEXT
-ring.Transparency = 0.4
-ring.Thickness = 2
-ring.Parent = clip
+-- Frames ---------------------------------------------------------------------------------------
 
-local size = 160 -- pixels across, set by layout()
-local scale = size / 2 / VIEW_RADIUS -- pixels per stud
+local cluster = UI.slot("cluster")
 
-local function frame(parent: Instance, color: Color3, order: number): Frame
-	local f = Instance.new("Frame")
-	f.BackgroundColor3 = color
-	f.BorderSizePixel = 0
-	f.ZIndex = order
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Parent = parent
-	return f
+local viewport = Instance.new("ViewportFrame")
+viewport.Name = "Minimap"
+viewport.BackgroundColor3 = GROUND
+viewport.BorderSizePixel = 0
+viewport.Ambient = Color3.new(1, 1, 1) -- flat colors: no shading
+viewport.LightColor = Color3.new(0, 0, 0)
+viewport.Parent = cluster
+local corners = Instance.new("UICorner")
+corners.CornerRadius = UDim.new(0, 10)
+corners.Parent = viewport
+
+local camera = Instance.new("Camera")
+camera.FieldOfView = FOV
+camera.Parent = viewport
+viewport.CurrentCamera = camera
+
+local world = Instance.new("Model")
+world.Name = "MapWorld"
+world.Parent = viewport
+
+-- 2D things over the map. Nothing in here is rotated except the small You arrow and the edge pin, and the overlay
+-- clips to its rectangle.
+local overlay = Instance.new("Frame")
+overlay.Name = "MapOverlay"
+overlay.BackgroundTransparency = 1
+overlay.ClipsDescendants = true
+overlay.ZIndex = 3
+overlay.Parent = cluster
+
+-- The thin border, on top
+local border = Instance.new("Frame")
+border.Name = "Ring"
+border.BackgroundTransparency = 1
+border.ZIndex = 4
+border.Parent = cluster
+local borderCorners = Instance.new("UICorner")
+borderCorners.CornerRadius = UDim.new(0, 10)
+borderCorners.Parent = border
+local borderStroke = Instance.new("UIStroke")
+borderStroke.Color = Color3.fromRGB(168, 186, 214)
+borderStroke.Transparency = 0.45
+borderStroke.Thickness = 2
+borderStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+borderStroke.Parent = border
+
+local mapSize = 160 -- pixels across, set by layout()
+local viewRadius = VIEW_FOOT
+local scale = 0.2 -- pixels per stud
+
+-- Static map: flat Parts in layers, each 1 stud thick and 3 apart so nothing z-fights from far above ----
+
+local function flat(color: Color3, top: number, size: Vector3, position: Vector3, lookAt: Vector3?, cylinder: boolean?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = color
+	local at = Vector3.new(position.X, top - 0.5, position.Z)
+	if cylinder then
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(1, size.Z, size.Z)
+		p.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
+	else
+		p.Size = size
+		p.CFrame = if lookAt then CFrame.lookAt(at, Vector3.new(lookAt.X, at.Y, lookAt.Z)) else CFrame.new(at)
+	end
+	p.Parent = world
+	return p
 end
 
--- Streets, buildings and the river in world studs, each with the one frame that draws it
-type Street = { ax: number, az: number, dx: number, dz: number, length: number, w: number, frame: Frame }
-type Block = { x0: number, x1: number, z0: number, z1: number, frame: Frame }
-local streets: { Street } = {}
-local blocks: { Block } = {}
+local function roadColor(width: number): Color3
+	return if width >= 56 then ROAD_BY_WIDTH[3] elseif width >= 40 then ROAD_BY_WIDTH[2] else ROAD_BY_WIDTH[1]
+end
 
-local function addBlock(x0: number, x1: number, z0: number, z1: number, color: Color3, order: number)
-	table.insert(blocks, { x0 = x0, x1 = x1, z0 = z0, z1 = z1, frame = frame(clip, color, order) })
+local LAYER_WATER, LAYER_LAND, LAYER_ROAD, LAYER_BUILDING = 1, 4, REF_Y, 10
+
+-- River, parks and lots under the roads; buildings on top
+flat(WATER, LAYER_WATER, Vector3.new(worldW, 1, MapData.river.z1 - MapData.river.z0), Vector3.new((bounds.minX + bounds.maxX) / 2, 0, (MapData.river.z0 + MapData.river.z1) / 2))
+for _, b in MapData.buildings do
+	if b.floors == 0 then
+		flat(if b.kind == "park" then KIND_COLOR.park else PAVED, LAYER_LAND, Vector3.new(b.w, 1, b.d), Vector3.new(b.x, 0, b.z))
+	end
 end
--- The river in thin strips, so its ends follow the circle
-for z = MapData.river.z0, MapData.river.z1 - 1, 12 do
-	addBlock(bounds.minX, bounds.maxX, z, math.min(z + 12, MapData.river.z1), WATER, 1)
-end
+
+-- Label spots along each street
+type Spot = { x: number, z: number }
+type StreetSpots = { name: string, spots: { Spot } }
+local streetSpots: { StreetSpots } = {}
+
 for _, street in MapData.streets do
+	local color = roadColor(street.w)
 	local pts = street.pts
+	local spots: { Spot } = {}
+	local carried = LABEL_EVERY / 2
 	for i = 1, #pts / 2 - 1 do
 		local ax, az, bx, bz = pts[i * 2 - 1], pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2]
 		local length = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
 		if length > 0.1 then
-			local f = frame(clip, ROAD, 2)
-			f.Rotation = math.deg(math.atan2(bz - az, bx - ax))
-			table.insert(streets, { ax = ax, az = az, dx = (bx - ax) / length, dz = (bz - az) / length, length = length, w = street.w, frame = f })
+			local mid = Vector3.new((ax + bx) / 2, 0, (az + bz) / 2)
+			flat(color, LAYER_ROAD, Vector3.new(street.w, 1, length), mid, Vector3.new(bx, 0, bz))
+			-- A round cap at each joint so bends and ends are smooth
+			flat(color, LAYER_ROAD, Vector3.new(1, 1, street.w), Vector3.new(ax, 0, az), nil, true)
+			local at = carried
+			while at < length do
+				local k = at / length
+				table.insert(spots, { x = ax + (bx - ax) * k, z = az + (bz - az) * k })
+				at += LABEL_EVERY
+			end
+			carried = at - length
 		end
 	end
+	flat(color, LAYER_ROAD, Vector3.new(1, 1, street.w), Vector3.new(pts[#pts - 1], 0, pts[#pts]), nil, true)
+	table.insert(streetSpots, { name = street.name, spots = spots })
 end
+
 for _, b in MapData.buildings do
 	if b.floors > 0 then
-		addBlock(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2, BUILDING, 3)
+		flat(KIND_COLOR[b.kind] or KIND_COLOR.svc, LAYER_BUILDING, Vector3.new(b.w - 4, 1, b.d - 4), Vector3.new(b.x, 0, b.z))
 	end
 end
 
--- Places everything for a player at px, pz
-local function drawMap(px: number, pz: number)
-	local half = size / 2
-	for _, s in streets do
-		-- Along the street: how far its closest point to you is, and how much of it is inside the circle there
-		local along = (px - s.ax) * s.dx + (pz - s.az) * s.dz
-		local off = math.abs((px - s.ax) * -s.dz + (pz - s.az) * s.dx) + s.w / 2
-		local reach = VIEW_RADIUS * VIEW_RADIUS - off * off
-		local from, to = 0, 0
-		if reach > 0 then
-			local r = math.sqrt(reach)
-			from, to = math.max(0, along - r), math.min(s.length, along + r)
-		end
-		local f = s.frame
-		f.Visible = to > from
-		if to > from then
-			local mid = (from + to) / 2
-			f.Position = UDim2.fromOffset(half + (s.ax + s.dx * mid - px) * scale, half + (s.az + s.dz * mid - pz) * scale)
-			f.Size = UDim2.fromOffset((to - from) * scale + 1, math.max(s.w * scale, 2))
-		end
+-- Place icons (a lit disc with a glyph). Hospital and dealer are looked up in the world (they are not in MapData).
+type Poi = { frame: Frame, x: number, z: number }
+local pois: { Poi } = {}
+local poiNames: { [string]: boolean } = {}
+local poiPx = 24
+
+local function addPoi(name: string, glyph: string, color: Color3, x: number, z: number)
+	if poiNames[name] then
+		return
 	end
-	for _, b in blocks do
-		local x0, x1, z0, z1 = b.x0 - px, b.x1 - px, b.z0 - pz, b.z1 - pz
-		-- Trim each way to the circle's width at the block's far edge (or near edge, when that would hide all of it)
-		local farZ = math.min(math.max(math.abs(z0), math.abs(z1)), VIEW_RADIUS * 0.98)
-		local wide = math.sqrt(VIEW_RADIUS * VIEW_RADIUS - farZ * farZ)
-		x0, x1 = math.max(x0, -wide), math.min(x1, wide)
-		z0, z1 = math.max(z0, -farZ), math.min(z1, farZ)
-		local f = b.frame
-		f.Visible = x1 > x0 and z1 > z0
-		if f.Visible then
-			f.Position = UDim2.fromOffset(half + (x0 + x1) / 2 * scale, half + (z0 + z1) / 2 * scale)
-			f.Size = UDim2.fromOffset((x1 - x0) * scale, (z1 - z0) * scale)
+	poiNames[name] = true
+	local disc = Instance.new("Frame")
+	disc.Name = `Poi_{name}`
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Size = UDim2.fromOffset(poiPx, poiPx)
+	disc.BackgroundColor3 = Color3.fromRGB(230, 236, 246)
+	disc.BorderSizePixel = 0
+	disc.ZIndex = 8
+	disc.Visible = false
+	disc.Parent = overlay
+	UI.corner(disc, 100)
+	local inner = Instance.new("TextLabel")
+	inner.Name = "Glyph"
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.fromScale(0.8, 0.8)
+	inner.BackgroundColor3 = color
+	inner.BorderSizePixel = 0
+	inner.Text = glyph
+	inner.TextColor3 = Color3.fromRGB(255, 255, 255)
+	inner.Font = UI.FONT_BOLD
+	inner.TextSize = UI.SIZE.body
+	inner.ZIndex = 9
+	inner.Parent = disc
+	UI.corner(inner, 100)
+	table.insert(pois, { frame = disc, x = x, z = z })
+end
+
+for _, b in MapData.buildings do
+	if b.kind == "law" or string.find(b.name, "Job Center", 1, true) then
+		local glyph, color = "P", Color3.fromRGB(46, 110, 190)
+		if string.find(b.name, "Fire", 1, true) then
+			glyph, color = "F", Color3.fromRGB(200, 120, 30)
+		elseif string.find(b.name, "Job Center", 1, true) then
+			glyph, color = "J", Color3.fromRGB(110, 120, 140)
 		end
+		addPoi(b.name, glyph, color, b.x, b.z)
 	end
 end
 
--- Markers (children of the clip, positioned each frame relative to the center)
-local selfArrow = Instance.new("TextLabel")
-selfArrow.Name = "You"
-selfArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-selfArrow.Position = UDim2.fromScale(0.5, 0.5)
-selfArrow.Size = UDim2.fromOffset(20, 20)
-selfArrow.BackgroundTransparency = 1
-selfArrow.Text = "▲"
-selfArrow.TextColor3 = Color3.fromRGB(255, 255, 255)
-selfArrow.TextStrokeTransparency = 0.2
-selfArrow.TextSize = 18
-selfArrow.Font = Enum.Font.GothamBold
-selfArrow.ZIndex = 20
-selfArrow.Parent = clip
+local function locate(name: string): Vector3?
+	local ok, found = pcall(function()
+		return workspace:FindFirstChild(name, true)
+	end)
+	if ok and found then
+		if found:IsA("Model") then
+			return found:GetPivot().Position
+		elseif found:IsA("BasePart") then
+			return found.Position
+		end
+	end
+	return nil
+end
 
-local callMarker = Instance.new("TextLabel")
-callMarker.Name = "Call"
-callMarker.AnchorPoint = Vector2.new(0.5, 0.5)
-callMarker.Size = UDim2.fromOffset(18, 18)
-callMarker.BackgroundColor3 = UI.BAD
-callMarker.Text = "!"
-callMarker.TextColor3 = UI.TEXT
-callMarker.Font = Enum.Font.GothamBold
-callMarker.TextSize = 14
-callMarker.ZIndex = 15
-callMarker.Visible = false
-callMarker.Parent = clip
-UI.corner(callMarker, 9)
+-- The hospital and the dealer live in the built world, not in MapData: look for them a few times after joining
+task.spawn(function()
+	for _, delaySeconds in { 2, 6, 15, 40 } do
+		task.wait(delaySeconds)
+		if not poiNames.Hospital then
+			local at = locate("Ocean County Medical Center")
+			if not at then
+				for _, tagged in CollectionService:GetTagged("Hospital") do
+					if tagged:IsA("BasePart") then
+						at = tagged.Position
+						break
+					end
+				end
+			end
+			if at then
+				addPoi("Hospital", "+", Color3.fromRGB(34, 140, 90), at.X, at.Z)
+			end
+		end
+		if not poiNames.Dealer then
+			local at = locate("Greenville Motors")
+			if at then
+				addPoi("Dealer", "V", Color3.fromRGB(176, 142, 70), at.X, at.Z)
+			end
+		end
+		if poiNames.Hospital and poiNames.Dealer then
+			break
+		end
+	end
+end)
 
+-- Street labels: a small pool, handed to the nearest roads 4 times a second, then placed every frame. Level text
+-- (not turned along the road), so it can never leave the clipped overlay turned.
+local labelPool: { TextLabel } = {}
+local labelSpot: { Spot? } = {}
+for i = 1, LABEL_POOL do
+	local l = Instance.new("TextLabel")
+	l.Name = `StreetLabel{i}`
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Size = UDim2.fromOffset(130, 16)
+	l.BackgroundTransparency = 1
+	l.Text = ""
+	l.TextColor3 = Color3.fromRGB(236, 240, 248)
+	l.TextTransparency = 0.1
+	l.TextStrokeColor3 = Color3.fromRGB(12, 18, 26)
+	l.TextStrokeTransparency = 0.3
+	l.Font = UI.FONT_BOLD
+	l.TextSize = 12
+	l.ZIndex = 7
+	l.Visible = false
+	l.Parent = overlay
+	labelPool[i] = l
+end
+
+-- Unit dots (your agency)
 local dotPool: { Frame } = {}
+local dotWorld: { Vector2 } = {}
 local function dot(i: number): Frame
 	local existing: Frame? = dotPool[i]
 	if existing then
 		return existing
 	end
-	local d = frame(clip, UI.ACCENT, 10)
-	d.Size = UDim2.fromOffset(8, 8)
-	UI.corner(d, 4)
+	local d = Instance.new("Frame")
+	d.Name = "Unit"
+	d.AnchorPoint = Vector2.new(0.5, 0.5)
+	d.BackgroundColor3 = Color3.fromRGB(96, 178, 240)
+	d.BorderSizePixel = 0
+	d.ZIndex = 6
+	d.Size = UDim2.fromOffset(10, 10)
+	d.Visible = false
+	d.Parent = overlay
+	UI.corner(d, 100)
 	dotPool[i] = d
 	return d
 end
 
--- State from the server
-local callPosition: Vector3? = nil
-local unitList: { { position: Vector3?, agency: string, userId: number } } = {}
+-- You, and the waypoint pin -----------------------------------------------------------------------------------
 
-dispatchUpdate.OnClientEvent:Connect(function(list: unknown)
-	callPosition = nil
-	if typeof(list) ~= "table" then
-		return
-	end
-	for _, c in list :: { any } do
-		if typeof(c) == "table" and c.attached == true and typeof(c.position) == "Vector3" then
-			callPosition = c.position
-		end
-	end
-end)
+local selfArrow = Instance.new("TextLabel")
+selfArrow.Name = "You"
+selfArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+selfArrow.Position = UDim2.fromScale(0.5, 0.5)
+selfArrow.Size = UDim2.fromOffset(22, 22)
+selfArrow.BackgroundTransparency = 1
+selfArrow.Text = "▲"
+selfArrow.TextColor3 = Color3.fromRGB(255, 255, 255)
+selfArrow.TextStrokeColor3 = UI.EDGE
+selfArrow.TextStrokeTransparency = 0
+selfArrow.TextSize = 20
+selfArrow.Font = Enum.Font.GothamBold
+selfArrow.ZIndex = 20
+selfArrow.Parent = overlay
+
+local pin = Instance.new("TextLabel")
+pin.Name = "Waypoint"
+pin.AnchorPoint = Vector2.new(0.5, 0.5)
+pin.Size = UDim2.fromOffset(22, 22)
+pin.BackgroundColor3 = UI.SAND
+pin.Text = "!"
+pin.TextColor3 = UI.DARK
+pin.Font = UI.FONT_BOLD
+pin.TextSize = 16
+pin.ZIndex = 15
+pin.Visible = false
+pin.Parent = overlay
+UI.corner(pin, 100)
+local pinStroke = Instance.new("UIStroke")
+pinStroke.Color = Color3.fromRGB(255, 255, 255)
+pinStroke.Thickness = 1.5
+pinStroke.Parent = pin
+
+-- Current street, a small pill on the map's bottom edge
+local streetPill = Instance.new("TextLabel")
+streetPill.Name = "StreetName"
+streetPill.AnchorPoint = Vector2.new(0.5, 0.5)
+streetPill.Size = UDim2.fromOffset(120, 20)
+streetPill.AutomaticSize = Enum.AutomaticSize.X
+streetPill.Text = ""
+streetPill.TextColor3 = UI.TEXT
+streetPill.Font = UI.FONT_BOLD
+streetPill.TextSize = UI.SIZE.body
+streetPill.TextTruncate = Enum.TextTruncate.AtEnd
+streetPill.ZIndex = 12
+streetPill.Parent = cluster
+UI.glass(streetPill, 100, 0.12)
+local pillPad = Instance.new("UIPadding")
+pillPad.PaddingLeft = UDim.new(0, 10)
+pillPad.PaddingRight = UDim.new(0, 10)
+pillPad.Parent = streetPill
+local pillLimit = Instance.new("UISizeConstraint")
+pillLimit.Parent = streetPill
+
+-- State from the server ---------------------------------------------------------------------------------
+
+local unitList: { { position: Vector3?, agency: string, userId: number } } = {}
 
 local function myAgency(): string?
 	local team = player.Team
 	local id = team and team:GetAttribute("TeamId")
 	local config = if typeof(id) == "string" then TeamConfig.byId[id] else nil
 	return if config and id ~= "Civilian" then config.shortName else nil
+end
+
+local function collectUnits()
+	table.clear(dotWorld)
+	local agency = myAgency()
+	if agency then
+		for _, u in unitList do
+			if u.userId ~= player.UserId and u.agency == agency and u.position then
+				table.insert(dotWorld, Vector2.new(u.position.X, u.position.Z))
+				dot(#dotWorld)
+			end
+		end
+	end
 end
 
 task.spawn(function()
@@ -214,75 +422,238 @@ task.spawn(function()
 		else
 			unitList = {}
 		end
+		collectUnits()
 		task.wait(UNIT_POLL)
 	end
 end)
 
--- Layout: bottom left with the status plate to its right. On phones it is smaller and sits top left, clear of the
--- thumbstick (the plate sits beside it; see HUD.client).
+-- Layout ---------------------------------------------------------------------------------------------------
+
 local function layout()
 	local compact = UI.isCompact()
-	local newSize = UI.mapSize()
-	clip.Size = UDim2.fromOffset(newSize, newSize)
-	clip.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 1)
-	clip.Position = if compact then UDim2.fromOffset(8, 8) else UDim2.new(0, 16, 1, -16)
-	size = newSize
-	scale = size / 2 / VIEW_RADIUS
+	mapSize = UI.mapSize()
+	local square = UDim2.fromOffset(mapSize, mapSize)
+	viewport.Size = square
+	viewport.Position = UDim2.fromOffset(0, 0)
+	overlay.Size = square
+	overlay.Position = UDim2.fromOffset(0, 0)
+	border.Size = square
+	border.Position = UDim2.fromOffset(0, 0)
+	streetPill.Position = UDim2.fromOffset(mapSize / 2, mapSize - 2)
+	streetPill.Size = UDim2.fromOffset(0, if compact then 22 else 20)
+	streetPill.TextSize = UI.SIZE.body
+	pillLimit.MaxSize = Vector2.new(mapSize + (if compact then 90 else 40), math.huge)
+	local arrowPx = if compact then 18 else 22
+	selfArrow.Size = UDim2.fromOffset(arrowPx, arrowPx)
+	selfArrow.TextSize = arrowPx - 2
+	pin.Size = UDim2.fromOffset(arrowPx, arrowPx)
+	poiPx = if compact then 26 else 24
+	for _, poi in pois do
+		poi.frame.Size = UDim2.fromOffset(poiPx, poiPx)
+	end
+	for _, l in labelPool do
+		l.TextSize = UI.caption()
+		l.Visible = l.Visible and not compact
+	end
 end
 UI.onCompactChanged(layout)
 layout()
 
-local EDGE = 10
-local drawnAt = Vector3.new(1e6, 0, 0)
-local drawnSize = 0
+-- Street labels and the street name, 4 times a second ---------------------------------------------------------------
 
-RunService.RenderStepped:Connect(function()
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		clip.Visible = false
+local lastLabelPos = Vector3.new(1e6, 0, 0)
+
+local function assignLabels(pos: Vector3)
+	if UI.isCompact() then
+		for i, l in labelPool do
+			l.Visible = false
+			labelSpot[i] = nil
+		end
 		return
 	end
-	clip.Visible = true
-	local pos = root.Position
-	local half = size / 2
-	if (pos - drawnAt).Magnitude > 0.5 or drawnSize ~= size then
-		drawnAt, drawnSize = pos, size
-		drawMap(pos.X, pos.Z)
-	end
-	local look = root.CFrame.LookVector
-	selfArrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
-
-	local target = callPosition
-	if target then
-		local dx, dz = (target.X - pos.X) * scale, (target.Z - pos.Z) * scale
-		local mag = math.sqrt(dx * dx + dz * dz)
-		local limit = half - EDGE
-		if mag > limit then
-			dx, dz = dx / mag * limit, dz / mag * limit
+	local reach = viewRadius * 0.85
+	local picks: { { name: string, spot: Spot, d: number } } = {}
+	for _, street in streetSpots do
+		local best: Spot? = nil
+		local bestD = reach * reach
+		for _, spot in street.spots do
+			local d = (spot.x - pos.X) ^ 2 + (spot.z - pos.Z) ^ 2
+			if d < bestD then
+				best, bestD = spot, d
+			end
 		end
-		callMarker.Position = UDim2.fromOffset(half + dx, half + dz)
-		callMarker.Visible = true
-	else
-		callMarker.Visible = false
+		if best then
+			table.insert(picks, { name = street.name, spot = best, d = bestD })
+		end
 	end
+	table.sort(picks, function(a, b)
+		return a.d < b.d
+	end)
+	for i, l in labelPool do
+		local pick = picks[i]
+		if pick then
+			l.Text = pick.name
+			labelSpot[i] = pick.spot
+		else
+			labelSpot[i] = nil
+			l.Visible = false
+		end
+	end
+end
 
-	local used = 0
-	local agency = myAgency()
-	if agency then
-		for _, u in unitList do
-			if u.userId ~= player.UserId and u.agency == agency and u.position then
-				local dx, dz = (u.position.X - pos.X) * scale, (u.position.Z - pos.Z) * scale
-				if dx * dx + dz * dz < (half - 4) ^ 2 then
-					used += 1
-					local d = dot(used)
-					d.Position = UDim2.fromOffset(half + dx, half + dz)
-					d.Visible = true
+local lastStreetPos = Vector3.new(1e6, 0, 0)
+task.spawn(function()
+	while true do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local pos = root.Position
+			if (pos - lastLabelPos).Magnitude > 8 then
+				lastLabelPos = pos
+				assignLabels(pos)
+			end
+			if (pos - lastStreetPos).Magnitude > 4 then
+				lastStreetPos = pos
+				local ok, name = pcall(Places.streetLabel, pos)
+				local text = if ok and typeof(name) == "string" then name else ""
+				if streetPill.Text ~= text then
+					streetPill.Text = text
 				end
 			end
 		end
+		task.wait(0.25)
 	end
-	for i = used + 1, #dotPool do
-		dotPool[i].Visible = false
+end)
+
+-- Every frame: move the camera and place the 2D things --------------------------------------------------------------
+
+local shownRotation = 0 -- map turn, degrees clockwise (0 on foot, minus your heading while driving)
+
+local function isDriving(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	return seat ~= nil and seat:IsA("VehicleSeat")
+end
+
+local function waypoint(): Vector3?
+	local call = Objective.getCall()
+	if call then
+		return call.position
+	end
+	local target = player:GetAttribute("JobTarget")
+	return if typeof(target) == "Vector3" then target else nil
+end
+
+local lastPos = Vector3.new(1e6, 0, 0)
+local lastRotation = math.huge
+local lastRadius = -1
+
+RunService.RenderStepped:Connect(function(dt: number)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		viewport.Visible = false
+		overlay.Visible = false
+		border.Visible = false
+		streetPill.Visible = false
+		return
+	end
+	viewport.Visible = true
+	overlay.Visible = true
+	border.Visible = true
+	streetPill.Visible = streetPill.Text ~= ""
+	local pos = root.Position
+	local look = root.CFrame.LookVector
+	local heading = math.deg(math.atan2(look.X, -look.Z)) -- 0 north, clockwise
+	local driving = isDriving()
+
+	-- Zoom out a little when driving's view differs
+	local targetRadius = if driving then VIEW_DRIVE else VIEW_FOOT
+	if viewRadius ~= targetRadius then
+		viewRadius += (targetRadius - viewRadius) * math.min(1, dt * 6)
+		if math.abs(viewRadius - targetRadius) < 0.5 then
+			viewRadius = targetRadius
+		end
+	end
+	scale = (mapSize / 2) / viewRadius
+
+	-- Turn: heading up while driving, north up on foot (eased so switching doesn't snap)
+	local targetRotation = if driving then -heading else 0
+	local delta = (targetRotation - shownRotation + 180) % 360 - 180
+	if math.abs(delta) > 0.05 then
+		shownRotation += delta * math.min(1, dt * 8)
+	end
+
+	-- The camera: straight down, high enough that the road plane's half-width is viewRadius
+	if (pos - lastPos).Magnitude > 0.1 or math.abs(shownRotation - lastRotation) > 0.05 or viewRadius ~= lastRadius then
+		lastPos, lastRotation, lastRadius = pos, shownRotation, viewRadius
+		local height = REF_Y + viewRadius / math.tan(math.rad(FOV / 2))
+		local a = math.rad(shownRotation)
+		local up = Vector3.new(-math.sin(a), 0, -math.cos(a)) -- the world direction that points up the screen
+		camera.CFrame = CFrame.lookAt(Vector3.new(pos.X, height, pos.Z), Vector3.new(pos.X, REF_Y, pos.Z), up)
+	end
+	selfArrow.Rotation = heading + shownRotation
+
+	-- Project world points the way the camera sees them: offset from you, turned, scaled, from the map's center
+	local half = mapSize / 2
+	local a = math.rad(shownRotation)
+	local ca, sa = math.cos(a), math.sin(a)
+	local function project(wx: number, wz: number): (number, number)
+		local dx, dz = (wx - pos.X) * scale, (wz - pos.Z) * scale
+		return half + dx * ca - dz * sa, half + dx * sa + dz * ca
+	end
+
+	for _, poi in pois do
+		local x, y = project(poi.x, poi.z)
+		local margin = poiPx / 2
+		local inside = x > margin and x < mapSize - margin and y > margin and y < mapSize - margin
+		poi.frame.Visible = inside
+		if inside then
+			poi.frame.Position = UDim2.fromOffset(x, y)
+		end
+	end
+	for i, l in labelPool do
+		local spot = labelSpot[i]
+		if spot and not UI.isCompact() then
+			local x, y = project(spot.x, spot.z)
+			local inside = x > 45 and x < mapSize - 45 and y > 12 and y < mapSize - 12
+			l.Visible = inside
+			if inside then
+				l.Position = UDim2.fromOffset(x, y)
+			end
+		end
+	end
+	for i, d in dotPool do
+		local w = dotWorld[i]
+		if w then
+			local x, y = project(w.X, w.Y)
+			local inside = x > 5 and x < mapSize - 5 and y > 5 and y < mapSize - 5
+			d.Visible = inside
+			if inside then
+				d.Position = UDim2.fromOffset(x, y)
+			end
+		else
+			d.Visible = false
+		end
+	end
+
+	-- The waypoint pin, clamped to the edge with an arrow when it is off the map
+	local target = waypoint()
+	if target then
+		local sx, sy = project(target.X, target.Z)
+		sx, sy = sx - half, sy - half
+		local mag = math.max(math.abs(sx), math.abs(sy)) -- square map: clamp to the edge of the square
+		local limit = half - EDGE_PIN
+		if mag > limit then
+			pin.Text = "▲"
+			pin.Rotation = math.deg(math.atan2(sx, -sy))
+			sx, sy = sx / mag * limit, sy / mag * limit
+		else
+			pin.Text = "!"
+			pin.Rotation = 0
+		end
+		pin.Position = UDim2.fromOffset(half + sx, half + sy)
+		pin.Visible = true
+	else
+		pin.Visible = false
 	end
 end)

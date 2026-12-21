@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local TeamConfig = require(ReplicatedStorage.Shared.TeamConfig)
 local Actions = require(script.Parent:WaitForChild("Actions"))
 local UI = require(script.Parent:WaitForChild("UI"))
+local VehicleAhead = require(script.Parent:WaitForChild("VehicleAhead"))
 
 local vehicleTag = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("VehicleTag") :: RemoteEvent
 local tagUpdate = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TagUpdate") :: RemoteEvent
@@ -47,7 +48,7 @@ local function tryTag()
 	end
 end
 
--- Always usable by key (Y). Menu row for police; on the HUD while you drive a patrol car. Nothing here says
+-- Always usable by key (Y). Menu row for police; on the HUD only while a car is ahead of your patrol car. Nothing here says
 -- whether anyone is wanted: the server decides what a tag does.
 Actions.register({
 	id = "tag",
@@ -60,7 +61,8 @@ Actions.register({
 		return isLaw() and player.Character ~= nil
 	end,
 	context = function()
-		return if isLaw() and inPatrolCar() then 30 else nil
+		-- Only when a car is ahead of yours (cone check, 4 Hz); the Y key and the Menu row always work
+		return if isLaw() and inPatrolCar() and VehicleAhead.check() then 30 else nil
 	end,
 })
 

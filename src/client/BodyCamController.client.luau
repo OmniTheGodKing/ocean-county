@@ -1,6 +1,6 @@
 --!strict
 -- Body camera (blueprint 10.9). Display only: the server owns the Player attribute BodyCam.
--- Eligible players (law, OCFD, OCEMS) get a "Cam" row in the Menu (U). While your cam is on, the HUD's status plate
+-- Eligible players (law, OCFD, OCEMS) get a "Cam" row in the Menu (U). While your cam is on, the HUD's REC badge on the map ring
 -- shows a REC chip; other players with a cam on get a small red dot over their head within 60 studs.
 -- No video is recorded anywhere.
 

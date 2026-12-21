@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Radio = require(Shared:WaitForChild("Radio"))
 local TeamConfig = require(Shared:WaitForChild("TeamConfig"))
 local Actions = require(script.Parent:WaitForChild("Actions"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
 local UI = require(script.Parent:WaitForChild("UI"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
@@ -97,7 +98,7 @@ local function channelLabel(): string
 	return if c then c.name else "No Channel"
 end
 
--- Mic chip and feed (left, above the map; see layoutStack) ---
+-- Radio feed (left, above the map; see layoutStack) and the mic badge ---
 
 local stack = Instance.new("Frame")
 stack.Name = "MicStack"
@@ -119,11 +120,9 @@ feed.Name = "Feed"
 feed.LayoutOrder = 1
 feed.Size = UDim2.new(1, 0, 0, 0)
 feed.AutomaticSize = Enum.AutomaticSize.Y
-feed.BackgroundColor3 = UI.DARK
-feed.BackgroundTransparency = 0.25
 feed.Visible = false
 feed.Parent = stack
-UI.corner(feed)
+UI.glass(feed, UI.RADIUS.control, 0.3)
 local feedPad = Instance.new("UIPadding")
 feedPad.PaddingTop = UDim.new(0, 5)
 feedPad.PaddingBottom = UDim.new(0, 5)
@@ -134,41 +133,52 @@ local feedLayout = Instance.new("UIListLayout")
 feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
 feedLayout.Parent = feed
 
+-- The mic is a small badge on the map ring (HUD "chips" slot): a mic icon, slashed when it's off, and the channel
+-- beside it on desktop. On a phone it is a 44 px icon button.
 local chip = Instance.new("TextButton")
 chip.Name = "MicChip"
-chip.LayoutOrder = 2
-chip.Size = UDim2.fromOffset(190, 30)
-chip.BackgroundColor3 = UI.DARK
-chip.BackgroundTransparency = 0.15
-chip.TextColor3 = UI.TEXT
-chip.Font = Enum.Font.GothamBold
-chip.TextSize = 14
-chip.Text = "MIC OFF"
-chip.AutoButtonColor = true
-chip.Parent = stack
-UI.corner(chip, 8)
-local chipStroke = Instance.new("UIStroke")
-chipStroke.Thickness = 2
-chipStroke.Color = UI.MUTED
-chipStroke.Transparency = 0.4
-chipStroke.Parent = chip
+chip.LayoutOrder = 3
+chip.AutomaticSize = Enum.AutomaticSize.X
+chip.Size = UDim2.fromOffset(0, 24)
+chip.Text = ""
+chip.AutoButtonColor = false
+chip.Parent = UI.slot("chips")
+local chipStroke = UI.glass(chip, UI.RADIUS.pill, 0.1)
+local chipPad = Instance.new("UIPadding")
+chipPad.PaddingLeft = UDim.new(0, 8)
+chipPad.PaddingRight = UDim.new(0, 10)
+chipPad.Parent = chip
+local chipLayout = Instance.new("UIListLayout")
+chipLayout.FillDirection = Enum.FillDirection.Horizontal
+chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+chipLayout.Padding = UDim.new(0, 6)
+chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+chipLayout.Parent = chip
+local micIcon = Icons.make("mic", chip, 16, UI.MUTED)
+micIcon.holder.LayoutOrder = 1
+local chipLabel = Instance.new("TextLabel")
+chipLabel.LayoutOrder = 2
+chipLabel.AutomaticSize = Enum.AutomaticSize.X
+chipLabel.Size = UDim2.fromOffset(0, 20)
+chipLabel.BackgroundTransparency = 1
+chipLabel.Text = "MIC OFF"
+chipLabel.TextColor3 = UI.TEXT
+chipLabel.Font = UI.FONT_BOLD
+chipLabel.TextSize = UI.SIZE.body
+chipLabel.Parent = chip
 
--- The feed sits in the HUD's "radio" slot (left, above the map). On a phone the mic chip moves into the status
--- plate beside the map as a 44px chip; on desktop it stays under the feed.
+-- The feed sits in the HUD's "radio" slot (left, above the map; phone: under it). The mic badge stays on the ring.
 local function layoutStack()
-	if UI.isCompact() then
-		stack.Parent = nil
-		chip.Parent = UI.slot("chips")
-		chip.Size = UDim2.fromOffset(0, UI.TOUCH_MIN)
-		chip.AutomaticSize = Enum.AutomaticSize.X
-		feed.Parent = UI.slot("radio")
-	else
-		chip.AutomaticSize = Enum.AutomaticSize.None
-		chip.Size = UDim2.fromOffset(190, 30)
-		chip.Parent = stack
-		feed.Parent = stack
-		stack.Parent = UI.slot("radio")
-	end
+	local compact = UI.isCompact()
+	chip.AutomaticSize = if compact then Enum.AutomaticSize.None else Enum.AutomaticSize.X
+	chip.Size = if compact then UDim2.fromOffset(UI.TOUCH_MIN, UI.TOUCH_MIN) else UDim2.fromOffset(0, 24)
+	chipLabel.Visible = not compact
+	micIcon.holder.Size = if compact then UDim2.fromOffset(24, 24) else UDim2.fromOffset(16, 16)
+	chipLayout.HorizontalAlignment = if compact then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+	chipPad.PaddingLeft = UDim.new(0, if compact then 0 else 8)
+	chipPad.PaddingRight = UDim.new(0, if compact then 0 else 10)
+	feed.Parent = stack
+	stack.Parent = UI.slot("radio")
 end
 layoutStack()
 UI.onCompactChanged(layoutStack)
@@ -381,11 +391,12 @@ local function draw()
 	-- Chip
 	stack.Visible = state.radio and player.Character ~= nil
 	chip.Visible = stack.Visible
+	local micLive = state.mic and state.channel ~= nil
 	local chipText: string
 	local chipColor = UI.MUTED
-	if state.mic and state.channel then
+	if micLive then
 		chipText = if state.voice then `RADIO: {channelLabel()}` else `TEXT ONLY: {channelLabel()}`
-		chipColor = if state.voice then UI.GOOD else UI.MUTED
+		chipColor = if state.voice then UI.LIVE else UI.MUTED
 	elseif state.locked then
 		chipText = "MIC OFF (locked)"
 	elseif state.voice then
@@ -393,12 +404,12 @@ local function draw()
 	else
 		chipText = "MIC OFF (text only)"
 	end
-	if UI.isCompact() then
-		chipText = if state.mic and state.channel then "MIC ON" else "MIC OFF"
-	end
-	chip.Text = chipText
+	chipLabel.Text = chipText
+	chipLabel.TextColor3 = if micLive and state.voice then UI.LIVE else UI.TEXT
 	chipStroke.Color = chipColor
-	chip.TextColor3 = if state.mic and state.channel and state.voice then UI.GOOD else UI.TEXT
+	chipStroke.Transparency = if micLive and state.voice then 0.1 else UI.HAIR_T
+	micIcon.setColor(chipColor)
+	micIcon.setSlash(not micLive)
 
 	-- Tabs
 	for cid, b in tabButtons do
