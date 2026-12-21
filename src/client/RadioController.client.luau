@@ -663,6 +663,7 @@ Actions.register({
 })
 Actions.register({
 	id = "mic",
+	icon = "mic",
 	label = function()
 		return if state.mic then "Mic: on" else "Mic: off"
 	end,

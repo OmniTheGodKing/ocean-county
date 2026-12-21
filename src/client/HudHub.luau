@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs"))
 local Actions = require(script.Parent:WaitForChild("Actions"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
 local OnboardingState = require(script.Parent:WaitForChild("OnboardingState"))
 local PrivateState = require(script.Parent:WaitForChild("PrivateState"))
 local UI = require(script.Parent:WaitForChild("UI"))
@@ -101,7 +102,7 @@ function HudHub.new(parent: Instance): { panel: Frame, refresh: () -> (), toggle
 		b.BackgroundColor3 = if action.danger then UI.BAD elseif data.active then UI.QUIET_ON else UI.QUIET
 		b.AutoButtonColor = not blocked
 		b.RichText = true
-		b.Font = UI.FONT
+		b.Font = UI.FONT_BOLD
 		b.TextSize = UI.SIZE.action
 		b.TextColor3 = if blocked then UI.MUTED else UI.TEXT
 		b.TextXAlignment = Enum.TextXAlignment.Left
@@ -114,14 +115,22 @@ function HudHub.new(parent: Instance): { panel: Frame, refresh: () -> (), toggle
 		b.Parent = section
 		UI.corner(b, UI.RADIUS.control)
 		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 12)
+		pad.PaddingLeft = UDim.new(0, if action.icon then 44 else 14)
 		pad.PaddingRight = UDim.new(0, 64)
 		pad.Parent = b
-		if data.active then
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = UI.EDGE
-			stroke.Thickness = 2
-			stroke.Parent = b
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = if data.active then UI.EDGE else UI.HAIR
+		stroke.Transparency = if data.active then 0 else 0.86
+		stroke.Thickness = if data.active then 2 else 1
+		stroke.Parent = b
+		if action.icon then
+			local made = Icons.make(action.icon, b, 20, if blocked then UI.MUTED else UI.TEXT)
+			made.holder.AnchorPoint = Vector2.new(0, 0.5)
+			made.holder.Position = UDim2.new(0, 14, 0.5, 0)
+			if action.icon == "mic" then
+				made.setSlash(not data.active)
+			end
 		end
 		if action.key then
 			local chip = UI.keyChip(b, action.key)

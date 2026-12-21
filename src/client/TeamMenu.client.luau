@@ -46,7 +46,7 @@ panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.BackgroundColor3 = UI.PANEL
 panel.Parent = backdrop
-UI.corner(panel, 12)
+UI.skinPanel(panel)
 local padding = Instance.new("UIPadding")
 for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 	(padding :: any)[side] = UDim.new(0, 16)

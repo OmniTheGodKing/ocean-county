@@ -94,7 +94,7 @@ menu.BackgroundColor3 = PANEL
 menu.Visible = false
 menu.Parent = gui
 UI.registerPanel(menu)
-corner(menu, 12)
+UI.skinPanel(menu)
 
 local menuPad = Instance.new("UIPadding")
 menuPad.PaddingTop = UDim.new(0, 16)

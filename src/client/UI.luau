@@ -14,8 +14,8 @@ local UI = {}
 -- sand accent for money and objectives, red only for danger, wanted and Panic. The older names stay and point at
 -- the new palette, so panels nobody has touched yet follow along.
 UI.DARK = Color3.fromRGB(14, 19, 28) -- deepest surface
-UI.PANEL = Color3.fromRGB(24, 32, 46) -- panels and cards
-UI.NEUTRAL = Color3.fromRGB(42, 54, 74) -- raised controls
+UI.PANEL = Color3.fromRGB(19, 27, 40) -- panels and cards
+UI.NEUTRAL = Color3.fromRGB(38, 50, 70) -- raised controls
 UI.TEXT = Color3.fromRGB(234, 238, 245)
 UI.MUTED = Color3.fromRGB(150, 162, 182)
 UI.EDGE = Color3.fromRGB(0, 98, 155) -- county blue, the thin line on the active thing
@@ -258,6 +258,28 @@ function UI.corner(parent: Instance, radius: number?)
 	c.Parent = parent
 end
 
+-- The look of a big centered panel (menu, MDT, store, locker, team picker, dealer): deep surface, 10 px corners, hairline.
+-- Hand-built panels call this instead of picking their own corner and color.
+function UI.skinPanel(frame: GuiObject, radius: number?): UIStroke
+	frame.BackgroundColor3 = UI.PANEL
+	frame.BackgroundTransparency = 0.03
+	frame.BorderSizePixel = 0
+	local existing = frame:FindFirstChildOfClass("UICorner")
+	if existing then
+		existing.CornerRadius = UDim.new(0, radius or UI.RADIUS.panel)
+	else
+		UI.corner(frame, radius or UI.RADIUS.panel)
+	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Hairline"
+	stroke.Color = UI.HAIR
+	stroke.Transparency = 0.8
+	stroke.Thickness = 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
+	return stroke
+end
+
 -- Translucent dark container with a hairline: the HUD surface. Returns the stroke so callers can light it
 -- (UI.EDGE) for an active state.
 function UI.glass(item: GuiObject, radius: number?, transparency: number?): UIStroke
@@ -415,10 +437,11 @@ function UI.panel(parent: Instance, title: string, width: number?, opts: PanelOp
 	frame.Parent = parent
 	UI.corner(frame, UI.RADIUS.panel)
 	local edge = Instance.new("UIStroke")
-	edge.Color = UI.EDGE
+	edge.Color = UI.HAIR
 	edge.Thickness = 1
-	edge.Transparency = 0.35
+	edge.Transparency = 0.8
 	edge.Parent = frame
+	frame.BackgroundTransparency = 0.03
 
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -442,9 +465,9 @@ function UI.panel(parent: Instance, title: string, width: number?, opts: PanelOp
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, 0, 0, 0)
 	close.Size = UDim2.fromOffset(UI.TOUCH_MIN, 40)
-	close.BackgroundColor3 = UI.DARK
+	close.BackgroundColor3 = UI.QUIET
 	close.Text = "X"
-	close.TextColor3 = UI.MUTED
+	close.TextColor3 = UI.TEXT
 	close.Font = UI.FONT_BOLD
 	close.TextSize = UI.SIZE.body
 	close.Parent = frame
@@ -550,11 +573,16 @@ function UI.button(parent: Instance, text: string, callback: () -> (), color: Co
 	b.BackgroundColor3 = if color == UI.PANEL then UI.NEUTRAL else color or UI.DARK
 	b.Text = text
 	b.TextColor3 = UI.TEXT
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = 15
+	b.Font = UI.FONT_BOLD
+	b.TextSize = UI.SIZE.action
 	b.TextWrapped = true
 	b.Parent = parent
 	UI.corner(b, UI.RADIUS.control)
+	local edge = Instance.new("UIStroke")
+	edge.Color = UI.HAIR
+	edge.Transparency = 0.85
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	b.Activated:Connect(callback)
 	return b
 end
@@ -568,11 +596,16 @@ function UI.textbox(parent: Instance, placeholder: string): TextBox
 	box.PlaceholderColor3 = UI.MUTED
 	box.Text = ""
 	box.TextColor3 = UI.TEXT
-	box.Font = Enum.Font.Gotham
-	box.TextSize = 15
+	box.Font = UI.FONT
+	box.TextSize = UI.SIZE.action
 	box.ClearTextOnFocus = false
 	box.Parent = parent
 	UI.corner(box, UI.RADIUS.control)
+	local edge = Instance.new("UIStroke")
+	edge.Color = UI.HAIR
+	edge.Transparency = 0.82
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = box
 	return box
 end
 
@@ -656,8 +689,8 @@ local function layoutSlots()
 		dash.Parent = g
 		dash.AnchorPoint = Vector2.new(1, 1)
 		dash.Position = UDim2.new(1, -gaugeRight, 1, -PHONE_JUMP_RESERVE)
-		dash.Size = UDim2.new()
-		dash.AutomaticSize = Enum.AutomaticSize.XY
+		dash.AutomaticSize = Enum.AutomaticSize.None
+		dash.Size = UDim2.fromOffset(PHONE_GAUGE + 24, 210) -- fixed box, bottom right of the gauge area, bottom aligned
 		radio.AnchorPoint = Vector2.zero
 		radio.Position = UDim2.fromOffset(8, 8 + ch + 8)
 		radio.Size = UDim2.fromOffset(cw + 80, 0)
@@ -704,6 +737,7 @@ local function ensureSlots()
 		return
 	end
 	local g = UI.screen("HUDSlots", 6)
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a child always draws above its parent (Instance.new defaults to Global)
 	slotGui = g
 	local r = Instance.new("Frame")
 	r.Name = "Rail"

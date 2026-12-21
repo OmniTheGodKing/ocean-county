@@ -39,6 +39,7 @@ end
 
 Actions.register({
 	id = "bodycam",
+	icon = "cam",
 	label = "Body cam",
 	key = "U",
 	section = "role",

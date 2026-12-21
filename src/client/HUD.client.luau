@@ -26,6 +26,7 @@ local openMenu = remotes:WaitForChild("OpenMenu") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local gui = UI.screen("HUD", 5)
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local MAX_CONTEXT = 3
 

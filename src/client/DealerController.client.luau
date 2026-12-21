@@ -57,7 +57,7 @@ panel.Active = true
 panel.Visible = false
 panel.Parent = gui
 UI.registerPanel(panel)
-UI.corner(panel, 12)
+UI.skinPanel(panel)
 local pad = Instance.new("UIPadding")
 for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 	(pad :: any)[side] = UDim.new(0, 12)

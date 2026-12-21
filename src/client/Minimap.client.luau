@@ -442,7 +442,7 @@ local function layout()
 	streetPill.Position = UDim2.fromOffset(mapSize / 2, mapSize - 2)
 	streetPill.Size = UDim2.fromOffset(0, if compact then 22 else 20)
 	streetPill.TextSize = UI.SIZE.body
-	pillLimit.MaxSize = Vector2.new(mapSize + (if compact then 90 else 40), math.huge)
+	pillLimit.MaxSize = Vector2.new(mapSize + (if compact then 140 else 100), math.huge)
 	local arrowPx = if compact then 18 else 22
 	selfArrow.Size = UDim2.fromOffset(arrowPx, arrowPx)
 	selfArrow.TextSize = arrowPx - 2
@@ -513,8 +513,11 @@ task.spawn(function()
 			end
 			if (pos - lastStreetPos).Magnitude > 4 then
 				lastStreetPos = pos
-				local ok, name = pcall(Places.streetLabel, pos)
-				local text = if ok and typeof(name) == "string" then name else ""
+				local ok, described = pcall(Places.describe, pos)
+				local text = ""
+				if ok then
+					text = described.street or described.district -- the nearest street only, no cross street
+				end
 				if streetPill.Text ~= text then
 					streetPill.Text = text
 				end
@@ -611,15 +614,29 @@ RunService.RenderStepped:Connect(function(dt: number)
 			poi.frame.Position = UDim2.fromOffset(x, y)
 		end
 	end
+	-- Labels in priority order (index 1 is the street you are on); one that would overlap a placed one is skipped
+	local placed: { { x: number, y: number, w: number } } = {}
 	for i, l in labelPool do
 		local spot = labelSpot[i]
 		if spot and not UI.isCompact() then
 			local x, y = project(spot.x, spot.z)
-			local inside = x > 45 and x < mapSize - 45 and y > 12 and y < mapSize - 12
+			local w = math.max(l.TextBounds.X, #l.Text * 7) + 6
+			local inside = x > w / 2 + 2 and x < mapSize - w / 2 - 2 and y > 10 and y < mapSize - 10
+			if inside then
+				for _, other in placed do
+					if math.abs(other.x - x) < (other.w + w) / 2 and math.abs(other.y - y) < 14 then
+						inside = false
+						break
+					end
+				end
+			end
 			l.Visible = inside
 			if inside then
 				l.Position = UDim2.fromOffset(x, y)
+				table.insert(placed, { x = x, y = y, w = w })
 			end
+		else
+			l.Visible = false
 		end
 	end
 	for i, d in dotPool do
