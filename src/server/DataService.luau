@@ -12,6 +12,7 @@ local HttpService = game:GetService("HttpService")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local CustodyState = require(script.Parent.CustodyState)
+local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Registration = require(ReplicatedStorage.Shared.Registration)
@@ -53,6 +54,10 @@ export type VehicleRecord = {
 	-- Impound lot before spawning it. towedTo = "repair": left at Greenville Auto Repair, respawned there for free.
 	impounded: boolean?,
 	towedTo: string?,
+	-- v16: the car's condition, 0-100 each. Saved when the car despawns (and every so often while it's out), so
+	-- rejoining isn't a free refuel and repair. nil on a record that predates v16; read through VehicleService (defaults 100).
+	fuel: number?,
+	health: number?,
 }
 -- v11: an inbox message (MailService). from = sender label, read = opened in the phone.
 export type Mail = { id: string, t: number, from: string, subject: string, body: string, read: boolean }
@@ -104,7 +109,7 @@ export type Profile = {
 	radioVoice: boolean, -- the VC Radio switch: false = radio is text only
 }
 
-local SCHEMA_VERSION = 15
+local SCHEMA_VERSION = 16
 
 local DataService = {}
 
@@ -247,6 +252,19 @@ local function migrate(data: any)
 	-- v12 -> v13: arrestCredits, new field only. Starts at 0: old bookings had no repeat limit.
 	-- v13 -> v14: gear, outfits, outfit, packages, vehicleSetup. New fields only.
 	-- v14 -> v15: radioVoice, new field only.
+	-- v15 -> v16: fuel and health on every vehicle record. Existing records start full (100); nothing else is touched.
+	if from < 16 and typeof(data.vehicleRecords) == "table" then
+		for _, record in data.vehicleRecords do
+			if typeof(record) == "table" then
+				if typeof(record.fuel) ~= "number" then
+					record.fuel = 100
+				end
+				if typeof(record.health) ~= "number" then
+					record.health = 100
+				end
+			end
+		end
+	end
 	if from < SCHEMA_VERSION then
 		data.version = SCHEMA_VERSION
 	end
@@ -522,6 +540,8 @@ function DataService.ensureRecord(player: Player, vehicleType: string): VehicleR
 		unpaidCamera = 0,
 		citations = {},
 		impounded = false,
+		fuel = 100,
+		health = 100,
 	}
 	profile.vehicleRecords[id] = record
 	recordsChanged(player)
@@ -672,9 +692,16 @@ function DataService.start()
 	local lastPos: { [Player]: Vector3 } = {}
 	local lastMoved: { [Player]: number } = {}
 	local lastPing: { [Player]: number } = {}
+	local lastAction: { [Player]: number } = {} -- a duty action the server itself saw (noteDutyAction)
 	local dutySeconds: { [Player]: number } = {}
 	local idleNotified: { [Player]: boolean } = {}
 	local sinceSample = 0
+
+	-- Services call this when they validate a real duty action (a cuff, a stop, a treatment...) for a player.
+	-- Server-side only; never wired to a remote.
+	function DataService.noteDutyAction(player: Player)
+		lastAction[player] = os.clock()
+	end
 
 	local dutyPing = ReplicatedStorage.Remotes.DutyPing :: RemoteEvent
 	dutyPing.OnServerEvent:Connect(function(player: Player)
@@ -687,11 +714,23 @@ function DataService.start()
 		lastPos[player] = nil
 		lastMoved[player] = nil
 		lastPing[player] = nil
+		lastAction[player] = nil
 		dutySeconds[player] = nil
 		idleNotified[player] = nil
 	end)
 
-	local function isActive(player: Player, window: number): boolean
+	-- Civilians: moved, or a client input heartbeat (DutyPing) inside the window. Emergency teams: the heartbeat alone
+	-- is a client claim and doesn't count (an exploit can fire it forever); they need something the server saw:
+	-- movement (which includes driving), being assigned to an incident (keeps a stationary scene or post paying),
+	-- or a server-seen duty action (DataService.noteDutyAction). Pay amounts and rates are unchanged.
+	local function isActive(player: Player, window: number, emergency: boolean): boolean
+		if emergency then
+			if IncidentService.assignedTo(player) ~= nil then
+				return true
+			end
+			local last = math.max(lastMoved[player] or 0, lastAction[player] or 0)
+			return os.clock() - last <= window
+		end
 		local last = math.max(lastMoved[player] or 0, lastPing[player] or 0)
 		return os.clock() - last <= window
 	end
@@ -722,7 +761,7 @@ function DataService.start()
 					continue -- not on duty (or jailed): no time, and idle state is left alone
 				end
 				local window = if id == "Civilian" then Economy.ACTIVE_WINDOW else Economy.DUTY_ACTIVE_WINDOW
-				if isActive(player, window) then
+				if isActive(player, window, id ~= "Civilian") then
 					idleNotified[player] = nil
 					local total = (dutySeconds[player] or 0) + TICK
 					if total >= Economy.PAYCHECK_INTERVAL then

@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local Fire = require(ReplicatedStorage.Shared.Fire)
+local Roles = require(ReplicatedStorage.Shared.Roles)
 local IncidentService = require(script.Parent.IncidentService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local MedicalService = require(script.Parent.MedicalService)
@@ -22,11 +23,21 @@ local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local BURN_OUT = 600 -- a fire nobody finishes burns out (call cancelled)
 local RESCUE_GRACE = 45 -- seconds to still pull the victim out after the last flame is out
+local FIRE_REST = 90 -- the director waits this long after a fire ENDS before the next generated one (a long fire never leads straight into another)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local FireService = {}
 local fireActive = false -- one generated fire at a time
+local lastFireEnd = -math.huge -- os.clock() when the last fire ended
+-- The running fire, so a composite scene can close it early (FireService.closeFire)
+local runningFire: { incidentId: number?, finish: ("out" | "burned") -> () }? = nil
+
+export type StartOpts = {
+	sceneId: string?, -- composite scene the fire belongs to (CollisionService)
+	generatorId: string?, -- incident generator id (default fire_random)
+	offset: Vector3?, -- shift the fire's centre from the spot, so it doesn't sit on top of the scene's wreck
+}
 
 
 -- Server-side check: is an OCFD engine close enough to this position?
@@ -65,7 +76,7 @@ local function buildBurntCar(folder: Folder, center: Vector3)
 	end
 end
 
-function FireService.startFire(spot: BasePart?, categoryId: string?): number?
+function FireService.startFire(spot: BasePart?, categoryId: string?, opts: StartOpts?): number?
 	if fireActive then
 		return nil
 	end
@@ -86,7 +97,8 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 	local cat: Fire.Category = category or Fire.roll()
 	fireActive = true
 
-	local center = origin.Position
+	local startOpts: StartOpts = opts or {}
+	local center = origin.Position + (startOpts.offset or Vector3.zero)
 	local groundY = center.Y - 0.5
 	local folder = Instance.new("Folder")
 	folder.Name = "ActiveFire"
@@ -184,6 +196,8 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 		end
 		ended = true
 		fireActive = false
+		lastFireEnd = os.clock()
+		runningFire = nil
 		local victimLost = victim ~= nil and not rescued
 		folder:Destroy() -- flames, car prop and the victim all live in here
 		victim = nil
@@ -278,7 +292,21 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 					IncidentService.assign(player, incidentId)
 					IncidentService.setStatus(player, "onscene")
 				end
-				notify:FireClient(player, "Victim is out. Finish the fire.", 4)
+				-- Hand the rescued victim to EMS: a medical case opens where they were carried (their own scene, so a
+				-- call that is already open elsewhere doesn't swallow it). With nobody on EMS duty the victim just
+				-- stays out of the flames and leaves with the fire, as before.
+				local handedToEms = false
+				if incidentId and #Roles.onDuty("ems") > 0 then
+					local medicalId = MedicalService.spawnAt(Vector3.new(target.X, center.Y, target.Z), `Medical: {cat.name} fire rescue, smoke inhalation`, {
+						generatorId = "fire_rescue",
+						sceneId = `fire-{incidentId}`,
+					})
+					if medicalId then
+						handedToEms = true
+						model:Destroy() -- the medical case has its own patient now
+					end
+				end
+				notify:FireClient(player, if handedToEms then "Victim is out and EMS has been called. Finish the fire." else "Victim is out. Finish the fire.", 4)
 				if alive <= 0 then
 					finish("out")
 				end
@@ -301,9 +329,11 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 		text = `Fire: {cat.name} near {nearText}`,
 		position = center,
 		source = "environment",
-		generatorId = "fire_random",
+		generatorId = startOpts.generatorId or "fire_random",
 		origin = "automated",
+		sceneId = startOpts.sceneId,
 	}).id
+	runningFire = { incidentId = incidentId, finish = finish }
 
 	-- Spreading: a flame appears near an existing one if the crew isn't on it
 	if cat.spread then
@@ -334,6 +364,16 @@ function FireService.startFire(spot: BasePart?, categoryId: string?): number?
 	return incidentId
 end
 
+-- Ends the running fire early if it is this incident (a collision scene closing). Resolves it cancelled.
+function FireService.closeFire(incidentId: number): boolean
+	local running = runningFire
+	if running and running.incidentId == incidentId then
+		running.finish("burned")
+		return true
+	end
+	return false
+end
+
 function FireService.start()
 	EventDirector.register({
 		id = "fire_random",
@@ -343,7 +383,7 @@ function FireService.start()
 		perDutyPlayer = 1,
 		idleBeforeSpawn = 0,
 		canSpawn = function()
-			return not fireActive
+			return not fireActive and os.clock() - lastFireEnd >= FIRE_REST
 		end,
 		spawn = function()
 			return FireService.startFire(nil, nil)

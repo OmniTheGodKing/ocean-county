@@ -30,8 +30,8 @@ local list: { Job } = {
 	{ id = "Mechanic", slots = 5, name = "Mechanic", kind = "mechanic", pay = Economy.MECHANIC_TYPICAL_PAY, description = "Take repair orders at Greenville Auto Repair: diagnose, then repair. Customers pay on completion." },
 	{ id = "PublicWorks", slots = 6, name = "Public Works", kind = "publicworks", pay = Economy.PUBLICWORKS_TYPICAL_PAY, description = "County roads and power: restore outages, clear debris, plow snow, fix potholes and streetlights. Spawn the Plow Truck at the Public Works depot." },
 	{ id = "Construction", slots = 8, name = "Construction Worker", kind = "spot", pay = Economy.TASK_PAY.Construction, hold = 8, description = "Work the construction site downtown." },
-	{ id = "Farmer", slots = 8, name = "Farmer", kind = "spot", pay = Economy.TASK_PAY.Farmer, hold = 7, description = "Harvest crops in Hardenville." },
-	{ id = "Logger", slots = 8, name = "Logger", kind = "spot", pay = Economy.TASK_PAY.Logger, hold = 8, description = "Cut timber in Millbrook." },
+	{ id = "Farmer", slots = 8, name = "Farmer", kind = "spot", pay = Economy.TASK_PAY.Farmer, hold = 7, description = "Harvest crops at the farm plots." },
+	{ id = "Logger", slots = 8, name = "Logger", kind = "spot", pay = Economy.TASK_PAY.Logger, hold = 8, description = "Cut timber at the logging site." },
 }
 
 local byId: { [string]: Job } = {}

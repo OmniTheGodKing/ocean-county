@@ -199,3 +199,40 @@ Setup: Studio, downtown map, Game Settings > Security > Enable Studio Access to 
 19. **Role change mid-job.** Hook a tow, switch to GPD: truck gone, call reopened. Load a patient, switch to Civilian: case cancelled "Ambulance lost". Trucker with a marker, switch to OCFD and back: marker gone, new job needed.
 20. **Persistence.** With API access on: note cash, buy a car, get towed to repair, get jailed (`:jail Player1 120`), leave and play again. Expect same cash, car owned, `towedTo` respawn at the bay, jail time restored. Also crash the car to 40% and rejoin: it comes back at 100% (A6 bug until fixed).
 21. **Exploit spot checks.** Route teleport (A3) and DutyPing (B1) need an exploit client: not verifiable in normal Studio play; verify by code review after the fix.
+
+## Pass A/B results (backend, 2026-12-21)
+
+Static only: `bash scripts/check.sh` passes (rojo ok, selene ok, luau-lsp no new issues). Nothing below has been run in Studio yet. No money value, penalty, arrest bonus, jail time, robbery number, jurisdiction or SBI rule was changed. Schema is now v16. Studio setup and chat-command rules are in section 7. All commands below take your own name where a name is shown, e.g. `:want Player1 2`.
+
+### B7 new admin commands (Studio only, refused on live servers even for admins)
+`:towcall` (generated wreck tow call), `:customer` (NPC mechanic order), `:policecall` (routine police call), `:pwtask` (routine pothole/streetlight task), `:want name [1-4]`, `:crash [health]` (sets your own spawned personal car's Health, default 40), `:fuel [amount]` (your car's Fuel, default 10). Existing `:fire`, `:medical`, `:collision`, `:outage`, `:debris`, `:snow` cover the rest, so no `:firecall` was added. Files: `server/AdminService.luau`, plus tiny exports `MechanicService.spawnCustomer` and `RoadService.spawnRoutine`. Verify: run each as the matching job, expect a toast and a call on the board (C). On a published server these answer "That test command only works in Studio."
+
+### Pass A
+| # | Result | Files | Verify in Studio |
+| --- | --- | --- | --- |
+| A1 | done | `JobService` | Jobs > Stocker: a marker (JobTarget) appears on the nearest spot. Do one task: marker jumps to the next spot that is off cooldown. Walk away, wait 5 s: marker updates. Repeat for Construction, Farmer, Logger. Whether the client draws the marker for spot jobs is the UI agent's side: check `player:GetAttribute("JobTarget")` if no marker shows. |
+| A2 | done | `shared/Jobs.luau`, `JobService` | Farmer and Logger descriptions no longer name Hardenville or Millbrook. Take Trucker: notice says "Spawn the Forge Workline", Tow says "Granite Rollback". |
+| A3 | done | `JobService` | Needs an exploit client to hit it. Minimum leg time = (leg studs minus 22) / (vehicle MaxSpeed x 1.5). Too fast: no pay, "That stop didn't count", logged to the ModerationService interaction log, then the route moves on. No punishment. Normal driving still pays: do 3 Trucker stops, expect pay each. |
+| A4 | done | `JobService` | Bus stops sort by an optional `Order` attribute, then X, then Z (no Order attributes exist on the map yet, so it is west to east). First stop is the nearest stop you are not standing at; the next target is never within 40 studs of where you are. Take Bus, ride two laps, write down the order: it must repeat. |
+| A5 | done | `TowService` | Hook a wreck, Jobs > Quit. Within 1 s: "You're no longer a tow operator", target returns to where it was, call reopens on the board. Same with a team switch to GPD. |
+| A6 | done | `DataService` (v16), `VehicleService` | `:crash 40` then `:fuel 20` in your Sedan, leave and rejoin, spawn the Sedan: Health 40 and Fuel 20 (before this it was 100/100). Existing saves migrate to 100/100. Also try spawning at the repair bay and with the mechanic repair (health returns to 100). |
+| A7 | done | `FireService` | Join OCFD with a second account on OCEMS (or `:team Player2 OCEMS` on a second client). `:fire structure` until a victim appears, rescue with E. Expect a medical call at the victim ("fire rescue, smoke inhalation") even if another medical call is open. No EMS on duty: victim behaves as before. |
+| A8 | done | `MedicalService` | `:medical` then `:collision` with EMS on duty: collision still gets its patient. Up to 3 open cases: one standalone plus one per scene. |
+| A9 | done | `DispatchService`, `TowService` | `publicworks` is no longer a Request Units service ("That service can't be requested from here"; the UI button should be removed by the UI agent). `tow` request works for law only: attach to a call, request units tow; it opens an impound contract only for a nearby vehicle with grounds (suspended registration, abandoned 300 s, health 0), otherwise "No vehicle at the scene has grounds". Try `:camfine Player1 50` x5 to suspend your car, then request tow from an attached call near it. |
+| A10 | done | `IncidentService` | Take any call, switch team or quit/change job: unit status goes back to available and you vanish from the call's units. |
+
+### Pass B
+| # | Result | Files | Verify in Studio |
+| --- | --- | --- | --- |
+| B1 | done | `DataService` | Emergency teams: a DutyPing no longer counts as active. Active = moved (driving included), assigned to an incident, or a server-seen action (`DataService.noteDutyAction`, API added but only incident assignment is wired; services can call it for other legit stationary posts). Civilians unchanged. Verify: GPD, stand still 11 minutes with no incident: "You're idle". Then attach to a call and stand still: pay keeps ticking. Parked-in-a-car with no call also pauses (flag if the lead wants desk or station posts to count). |
+| B2 | done | `TowService` | Generated abandoned-car tow with the owner online and the free Sedan: delivery completes and impounds, no pay, driver toast "No fee: the owner is online and this is a free starter car", logged with the owner. Bought cars still pay. Needs 2 players (owner online). Wrecks and officer/request tows are untouched. |
+| B3 | partly | `FireService`, `CollisionService` | Done: collisions get a vehicle fire beside the wreck 60% of the time when OCFD is on duty (`:collision` always, no AI fallback for it), and the generator waits `FIRE_REST` = 90 s after a fire ENDS before the next one. Not done as written: the cooldown is NOT counted only from the end of the last fire. That would lengthen the wait between fires (480 s plus fire time) and make the thin solo OCFD loop worse. Decision for the lead if the literal reading is wanted. Verify: OCFD on duty, `:collision` shows a fire call plus police, EMS, tow parts. |
+| B4 | skipped | - | Per instructions. |
+| B5 | done | `VehicleService` | Public Works, take the Plow Truck at the depot, Jobs > Quit: the truck despawns. |
+| B6 | done | `MedicalService` | `:medical` several times: patients appear at police call and fire spots first, never on DropPoints/BusStops while those exist. |
+
+### Risks for QA
+- Duty-pay change (B1) is the biggest behavior change: any emergency player sitting parked without a call now stops earning. By design, but watch for complaints.
+- A6 persists fuel/health: a car saved at Fuel 0 or Health 0 comes back that way (needs a pump, recovery, tow to repair, or a mechanic). A broke player with an empty Sedan can still afford the $50 fuel from the starting cash and $40 civilian pay, but test it.
+- A10 listens to every Team and Job attribute change; check a civilian taking a job right after a team change does not drop a call they should keep.
+- B3 fire in collision scenes uses `startFire` with an offset 18 studs from the PoliceCallSpot: check it does not land inside a building or on the scene marker.

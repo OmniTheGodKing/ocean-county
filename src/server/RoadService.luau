@@ -665,6 +665,11 @@ end
 
 -- Public --------------------------------------------------------------------
 
+-- Opens one routine Public Works task (pothole or streetlight) now, ignoring the director cooldown (admin test command)
+function RoadService.spawnRoutine(): number?
+	return spawnRoutine()
+end
+
 function RoadService.weatherWorkOpen(): number
 	return countState("closed", "debris", "snow")
 end

@@ -36,13 +36,18 @@ local SHAPES = VehiclePackages.SHAPES
 
 local VehicleService = {}
 
+-- Saved fuel / health are 0-100. Anything else (nil, NaN, a hand-edited save) reads as a full tank / fresh car.
+local function clampCondition(value: number?): number
+	if typeof(value) ~= "number" or value ~= value then
+		return 100
+	end
+	return math.clamp(value, 0, 100)
+end
+
 local BODY_GROUP = "VehicleBody"
 local WHEEL_GROUP = "VehicleWheel"
 
 local owned: { [Player]: Model } = {}
--- Fuel and health survive despawn / respawn for the rest of the session, so spawning a fresh
--- car isn't a free repair or refill. Not saved to the profile (resets when the player leaves).
-local condition: { [Player]: { [string]: { fuel: number, health: number } } } = {}
 local usedPlates: { [string]: boolean } = {}
 -- Registered owner of each spawned vehicle. Server-only on purpose: instance attributes (and model
 -- names) replicate to every client, which would let an exploiter map plates to owners without the MDT.
@@ -634,19 +639,25 @@ local function hookSeats(model: Model)
 	end
 end
 
+-- Writes a spawned personal car's Fuel and Health onto its saved record (no-op for job and agency vehicles,
+-- which have no record). Called when it despawns and every few seconds while it is out.
+local function saveCondition(player: Player, model: Model)
+	local recordId = recordIds[model]
+	local profile = DataService.get(player)
+	local record = if recordId and profile then profile.vehicleRecords[recordId] else nil
+	local fuel, health = model:GetAttribute("Fuel"), model:GetAttribute("Health")
+	if record and typeof(fuel) == "number" and typeof(health) == "number" then
+		record.fuel = clampCondition(fuel)
+		record.health = clampCondition(health)
+	end
+end
+
 local function despawn(player: Player)
 	local model = owned[player]
 	if model then
 		owned[player] = nil
-		local fuel, health, id = model:GetAttribute("Fuel"), model:GetAttribute("Health"), model:GetAttribute("VehicleId")
-		if typeof(fuel) == "number" and typeof(health) == "number" and typeof(id) == "string" then
-			local mine = condition[player]
-			if not mine then
-				mine = {}
-				condition[player] = mine
-			end
-			mine[id] = { fuel = fuel, health = health }
-		end
+		-- Fuel and health live on the vehicle's saved record, so despawning (or leaving) is not a free refuel and repair
+		saveCondition(player, model)
 		local plate = model:GetAttribute("Plate")
 		if typeof(plate) == "string" then
 			usedPlates[plate] = nil
@@ -912,10 +923,10 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 	model.Parent = workspace
 	hookSeats(model)
 	owned[player] = model
-	local saved = condition[player] and condition[player][config.id]
-	if saved and model:GetAttribute("Fuel") ~= nil then
-		model:SetAttribute("Fuel", saved.fuel)
-		model:SetAttribute("Health", saved.health)
+	if record and model:GetAttribute("Fuel") ~= nil then
+		-- Back from the saved record (clamped; a record from before v16 reads as full)
+		model:SetAttribute("Fuel", clampCondition(record.fuel))
+		model:SetAttribute("Health", clampCondition(record.health))
 	end
 	applyMods(player, model)
 	if fromDesk then
@@ -1285,24 +1296,18 @@ end
 
 -- Health a despawned car had (towed in, parked away). nil if this session never recorded one.
 function VehicleService.savedHealth(player: Player, vehicleId: string): number?
-	local saved = condition[player] and condition[player][vehicleId]
-	return if saved then saved.health else nil
+	local record = DataService.recordForType(player, vehicleId)
+	return if record then clampCondition(record.health) else nil
 end
 
 -- Repairs a despawned car (MechanicService, towed-in orders). It spawns with this health next time.
 function VehicleService.setSavedHealth(player: Player, vehicleId: string, health: number)
-	local mine = condition[player]
-	if not mine then
-		mine = {}
-		condition[player] = mine
-	end
-	local saved = mine[vehicleId]
-	if saved then
-		saved.health = health
-	else
-		mine[vehicleId] = { fuel = 100, health = health }
+	local record = DataService.recordForType(player, vehicleId)
+	if record then
+		record.health = clampCondition(health)
 	end
 end
+
 
 -- Registered owner of a spawned vehicle (nil if unknown or they've left)
 function VehicleService.ownerOf(model: Model): Player?
@@ -1416,14 +1421,33 @@ function VehicleService.start()
 		end)
 	end
 
+	-- Keep the saved record close to the live car, so a crash or a server that dies mid-session loses little
+	task.spawn(function()
+		while true do
+			task.wait(20)
+			for player, model in owned do
+				if model.Parent then
+					saveCondition(player, model)
+				end
+			end
+		end
+	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		despawn(player)
-		condition[player] = nil
 		hornLastStart[player] = nil
 	end)
 	local function onPlayerAdded(player: Player)
 		player:GetPropertyChangedSignal("Team"):Connect(function()
 			despawn(player)
+		end)
+		-- A job-locked vehicle (the Plow Truck) goes away when you quit or change that job
+		player:GetAttributeChangedSignal("Job"):Connect(function()
+			local model = owned[player]
+			local config = if model then Vehicles.byId[tostring(model:GetAttribute("VehicleId"))] else nil
+			if config and config.job and player:GetAttribute("Job") ~= config.job then
+				despawn(player)
+			end
 		end)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

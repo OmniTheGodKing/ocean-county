@@ -25,6 +25,7 @@ local INTERVAL = 300 -- seconds between generated calls (event director cooldown
 local UNATTENDED_LIMIT = 480 -- patient leaves (call cancelled) if nobody treats them
 local LOAD_RANGE = 30 * Vehicles.SCALE -- ambulance middle must be this close to load (the ambulance is bigger)
 local HANDOFF_RANGE = 40
+local MAX_CASES = 3 -- open at once: one generated call plus one per scene (collision, fire), never more than this
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
@@ -37,6 +38,7 @@ type Case = {
 	ambulance: Model?, -- set once loaded
 	medics: { [Player]: boolean },
 	created: number,
+	sceneId: string?, -- the composite scene this patient belongs to (nil = a standalone generated call)
 }
 
 local CONDITIONS = {
@@ -50,17 +52,44 @@ local CONDITIONS = {
 	"Broken arm",
 }
 
-local active: Case? = nil
+-- Open cases. A standalone generated call and each scene's patient can be open together, so a call that is
+-- already open (or sitting unattended) never starves a collision or a fire rescue of its patient.
+local cases: { Case } = {}
 
+local function isOpen(case: Case): boolean
+	return table.find(cases, case) ~= nil
+end
+
+local function standaloneOpen(): boolean
+	for _, case in cases do
+		if case.sceneId == nil then
+			return true
+		end
+	end
+	return false
+end
+
+local function sceneOpen(sceneId: string): boolean
+	for _, case in cases do
+		if case.sceneId == sceneId then
+			return true
+		end
+	end
+	return false
+end
 
 local isMedic = Util.isMedic
 
+-- Patients appear at MedicalSpot parts. Until the map has them, they use the police call and fire spots (open
+-- ground away from job stops) before falling back to freight drop points and bus stops, which they would block.
 local function spawnSpots(): { BasePart }
-	for _, tagName in { "MedicalSpot", "DropPoint", "BusStop", "FireSpot" } do
+	for _, tagNames in { { "MedicalSpot" }, { "PoliceCallSpot", "FireSpot" }, { "DropPoint" }, { "BusStop" } } do
 		local found = {}
-		for _, item in CollectionService:GetTagged(tagName) do
-			if item:IsA("BasePart") and item:IsDescendantOf(workspace) then
-				table.insert(found, item)
+		for _, tagName in tagNames do
+			for _, item in CollectionService:GetTagged(tagName) do
+				if item:IsA("BasePart") and item:IsDescendantOf(workspace) then
+					table.insert(found, item)
+				end
 			end
 		end
 		if #found > 0 then
@@ -128,10 +157,11 @@ local function payMedics(case: Case, label: string)
 end
 
 local function finish(case: Case, resolution: string, cancelled: boolean)
-	if active ~= case then
+	local index = table.find(cases, case)
+	if not index then
 		return
 	end
-	active = nil
+	table.remove(cases, index)
 	if case.model then
 		case.model:Destroy()
 	end
@@ -155,7 +185,7 @@ local function addPrompt(case: Case, root: BasePart, actionText: string, hold: n
 	prompt:SetAttribute("MedicOnly", true)
 	prompt.Parent = root
 	prompt.Triggered:Connect(function(player)
-		if active ~= case then
+		if not isOpen(case) then
 			return
 		end
 		if not isMedic(player) then
@@ -211,13 +241,17 @@ export type SpawnOpts = {
 	lifetime: number?,
 }
 
--- Opens an NPC patient call at an exact position (used by composite scenes). Nil if a case is
--- already open or the patient model can't be built.
+-- Opens an NPC patient call at an exact position (used by composite scenes). Nil if this scene (or, with no
+-- sceneId, a standalone call) already has a case open, the case cap is reached, or the patient can't be built.
 function MedicalService.spawnAt(position: Vector3, text: string?, opts: SpawnOpts?): number?
-	if active then
+	local options: SpawnOpts = opts or {}
+	if #cases >= MAX_CASES then
 		return nil
 	end
-	local options: SpawnOpts = opts or {}
+	local alreadyOpen = if options.sceneId then sceneOpen(options.sceneId) else standaloneOpen()
+	if alreadyOpen then
+		return nil
+	end
 	local condition = CONDITIONS[math.random(1, #CONDITIONS)]
 	local model = makePatient(position)
 	local root = rootOf(model)
@@ -247,8 +281,9 @@ function MedicalService.spawnAt(position: Vector3, text: string?, opts: SpawnOpt
 		stage = "waiting",
 		medics = {},
 		created = os.clock(),
+		sceneId = options.sceneId,
 	}
-	active = case
+	table.insert(cases, case)
 
 	addPrompt(case, root, "Assess", 2, function(medic)
 		case.stage = "assessed"
@@ -271,7 +306,7 @@ function MedicalService.spawnAt(position: Vector3, text: string?, opts: SpawnOpt
 end
 
 function MedicalService.spawnCall(): number?
-	if active then
+	if standaloneOpen() then
 		return nil
 	end
 	local spots = spawnSpots()
@@ -285,10 +320,11 @@ end
 
 -- Closes the open case if it is this incident (props removed, incident resolved or cancelled)
 function MedicalService.closeCase(incidentId: number, resolution: string, cancelled: boolean): boolean
-	local case = active
-	if case and case.incidentId == incidentId then
-		finish(case, resolution, cancelled)
-		return true
+	for _, case in cases do
+		if case.incidentId == incidentId then
+			finish(case, resolution, cancelled)
+			return true
+		end
 	end
 	return false
 end
@@ -302,7 +338,7 @@ function MedicalService.start()
 		perDutyPlayer = 1,
 		idleBeforeSpawn = 0,
 		canSpawn = function()
-			return active == nil
+			return not standaloneOpen() and #cases < MAX_CASES
 		end,
 		spawn = MedicalService.spawnCall,
 	})
@@ -311,28 +347,26 @@ function MedicalService.start()
 	task.spawn(function()
 		while true do
 			task.wait(2)
-			local case = active
-			if not case then
-				continue
-			end
-			local incident = IncidentService.get(case.incidentId)
-			if not incident or incident.status == "resolved" or incident.status == "cancelled" then
-				finish(case, "Call closed", true)
-				continue
-			end
-			if case.stage == "waiting" and os.clock() - case.created > UNATTENDED_LIMIT then
-				finish(case, "Patient left before EMS arrived", true)
-			elseif case.stage == "transport" then
-				local ambulance = case.ambulance
-				local primary = ambulance and ambulance.PrimaryPart
-				if not ambulance or not ambulance.Parent or not primary then
-					finish(case, "Ambulance lost", true)
+			for _, case in table.clone(cases) do
+				local incident = IncidentService.get(case.incidentId)
+				if not incident or incident.status == "resolved" or incident.status == "cancelled" then
+					finish(case, "Call closed", true)
 					continue
 				end
-				for _, zone in hospitalZones() do
-					if (zone.Position - primary.Position).Magnitude <= HANDOFF_RANGE then
-						finish(case, "Patient handed off at the hospital", false)
-						break
+				if case.stage == "waiting" and os.clock() - case.created > UNATTENDED_LIMIT then
+					finish(case, "Patient left before EMS arrived", true)
+				elseif case.stage == "transport" then
+					local ambulance = case.ambulance
+					local primary = ambulance and ambulance.PrimaryPart
+					if not ambulance or not ambulance.Parent or not primary then
+						finish(case, "Ambulance lost", true)
+						continue
+					end
+					for _, zone in hospitalZones() do
+						if (zone.Position - primary.Position).Magnitude <= HANDOFF_RANGE then
+							finish(case, "Patient handed off at the hospital", false)
+							break
+						end
 					end
 				end
 			end

@@ -8,11 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CustodyState = require(script.Parent.CustodyState)
 local DataService = require(script.Parent.DataService)
 local HoldCheck = require(script.Parent.HoldCheck)
+local ModerationService = require(script.Parent.ModerationService)
 local RateLimit = require(script.Parent.RateLimit)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local JobList = require(ReplicatedStorage.Shared.JobList)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local remotes = ReplicatedStorage.Remotes
 local jobAction = remotes.JobAction :: RemoteEvent
@@ -26,8 +28,20 @@ local routeTarget: { [Player]: BasePart } = {}
 local routeIndex: { [Player]: number } = {}
 local routeFrom: { [Player]: Vector3 } = {} -- where the current leg started (previous stop, or where the job was taken)
 local routeDwell: { [Player]: number } = {} -- seconds stopped inside the current stop
+local routeLegAt: { [Player]: number } = {} -- os.clock() when the current leg started (anti-teleport minimum time)
+
+-- A leg can't be driven faster than the vehicle's top speed. The margin is generous (physics overshoot,
+-- downhill, rubber banding) so an honest driver never trips it; only a teleporting client does.
+local ROUTE_SPEED_MARGIN = 1.5
+-- Bus stops closer than this to where you are (or just were) don't count as the next stop
+local BUS_SKIP_RADIUS = 40
 
 local teamIdOf = Util.teamIdOf
+
+local function vehicleNameOf(vehicleId: string?): string
+	local config = if vehicleId then Vehicles.byId[vehicleId] else nil
+	return if config then config.name else (vehicleId or "vehicle")
+end
 
 local function jobOf(player: Player): Jobs.Job?
 	local id = player:GetAttribute("Job")
@@ -41,8 +55,24 @@ local function stopsFor(job: Jobs.Job): { BasePart }
 			table.insert(found, stop)
 		end
 	end
-	-- Stable order so bus routes go the same way every lap
+	-- Stable order so bus routes go the same way every lap: an optional numeric Order attribute on the stop
+	-- first, then position (west to east, then north to south). Every stop is named the same on the map, so
+	-- the name can't be the sort key.
+	local function orderOf(stop: BasePart): number
+		local order = stop:GetAttribute("Order")
+		return if typeof(order) == "number" then order else math.huge
+	end
 	table.sort(found, function(a, b)
+		local oa, ob = orderOf(a), orderOf(b)
+		if oa ~= ob then
+			return oa < ob
+		end
+		if a.Position.X ~= b.Position.X then
+			return a.Position.X < b.Position.X
+		end
+		if a.Position.Z ~= b.Position.Z then
+			return a.Position.Z < b.Position.Z
+		end
 		return a:GetFullName() < b:GetFullName()
 	end)
 	return found
@@ -56,7 +86,30 @@ local function nextStop(player: Player, job: Jobs.Job)
 	end
 	local stop: BasePart
 	if job.id == "Bus" then
-		local i = ((routeIndex[player] or 0) % #stops) + 1
+		local from = routeFrom[player]
+		local i: number
+		if routeIndex[player] == nil and from then
+			-- First stop of the route: the nearest one that isn't the stop you're standing at
+			i = 1
+			local best = math.huge
+			for index, candidate in stops do
+				local d = (candidate.Position - from).Magnitude
+				if d > BUS_SKIP_RADIUS and d < best then
+					best = d
+					i = index
+				end
+			end
+		else
+			i = ((routeIndex[player] or 0) % #stops) + 1
+		end
+		-- Never hand out the stop you're already at (a one-stop map just keeps its only stop)
+		for _ = 1, #stops - 1 do
+			if from and (stops[i].Position - from).Magnitude <= BUS_SKIP_RADIUS then
+				i = (i % #stops) + 1
+			else
+				break
+			end
+		end
 		routeIndex[player] = i
 		stop = stops[i]
 	else
@@ -72,7 +125,7 @@ local function nextStop(player: Player, job: Jobs.Job)
 		if #candidates == 0 then
 			-- Nothing far enough (tiny map): take any stop that isn't the last one
 			for _, candidate in stops do
-				if candidate ~= routeTarget[player] then
+				if candidate ~= routeTarget[player] and (not from or (candidate.Position - from).Magnitude > Jobs.STOP_RADIUS) then
 					table.insert(candidates, candidate)
 				end
 			end
@@ -81,6 +134,7 @@ local function nextStop(player: Player, job: Jobs.Job)
 	end
 	routeTarget[player] = stop
 	routeDwell[player] = nil
+	routeLegAt[player] = os.clock()
 	player:SetAttribute("JobTarget", stop.Position)
 	player:SetAttribute("JobTargetName", (stop:GetAttribute("DisplayName") :: string?) or stop.Name)
 end
@@ -93,6 +147,41 @@ local function clearJob(player: Player)
 	routeIndex[player] = nil
 	routeFrom[player] = nil
 	routeDwell[player] = nil
+	routeLegAt[player] = nil
+end
+
+-- Spot jobs: point the player's marker at the nearest spot of their job that is off their cooldown
+-- (if every spot is cooling down, the nearest one, so the marker never vanishes).
+local function refreshSpotTarget(player: Player)
+	local job = jobOf(player)
+	if not job or job.kind ~= "spot" then
+		return
+	end
+	local root = Util.rootOf(player)
+	local times = lastWork[player]
+	local now = os.clock()
+	local best: BasePart? = nil
+	local bestScore = math.huge
+	for _, spot in CollectionService:GetTagged("WorkSpot") do
+		if spot:IsA("BasePart") and spot:IsDescendantOf(workspace) and spot:GetAttribute("Job") == job.id then
+			local cooling = times ~= nil and (times[spot] or 0) > now - Jobs.SPOT_COOLDOWN
+			local distance = if root then (spot.Position - root.Position).Magnitude else 0
+			-- Off-cooldown spots always beat cooling ones; then nearest wins
+			local score = distance + (if cooling then 1e6 else 0)
+			if score < bestScore then
+				bestScore = score
+				best = spot
+			end
+		end
+	end
+	if best then
+		player:SetAttribute("JobTarget", best.Position)
+		local name = best:GetAttribute("DisplayName")
+		player:SetAttribute("JobTargetName", if typeof(name) == "string" then name else job.name)
+	else
+		player:SetAttribute("JobTarget", nil)
+		player:SetAttribute("JobTargetName", nil)
+	end
 end
 
 -- Takes a civilian job for someone already on the Civilian team. Returns false and why if they can't.
@@ -118,15 +207,16 @@ function JobService.take(player: Player, jobId: string): (boolean, string?)
 			routeFrom[player] = root.Position
 		end
 		nextStop(player, job)
-		notify:FireClient(player, `You're a {job.name}. Spawn the {job.vehicle} at a civilian vehicle pad (V), follow the marker and stop at each stop for a few seconds.`, 7)
+		notify:FireClient(player, `You're a {job.name}. Spawn the {vehicleNameOf(job.vehicle)} at a civilian vehicle pad (V), follow the marker and stop at each stop for a few seconds.`, 7)
 	elseif job.kind == "publicworks" then
 		notify:FireClient(player, `You're {job.name}. Work shows on the calls board (C): power faults, road debris, snow and upkeep. The Plow Truck is at the Public Works depot (V).`, 7)
 	elseif job.kind == "mechanic" then
 		notify:FireClient(player, `You're a {job.name}. Repair orders show on the calls board (C). Work them at Greenville Auto Repair.`, 6)
 	elseif job.kind == "tow" then
-		notify:FireClient(player, `You're a {job.name}. Spawn the Tow Truck (V). Tow calls show on the calls board (C).`, 6)
+		notify:FireClient(player, `You're a {job.name}. Spawn the {vehicleNameOf(job.vehicle)} (V). Tow calls show on the calls board (C).`, 6)
 	else
-		notify:FireClient(player, `You're a {job.name}. Find the work spots and hold F.`, 5)
+		refreshSpotTarget(player)
+		notify:FireClient(player, `You're a {job.name}. Follow the marker to the nearest work spot and hold F.`, 5)
 	end
 	return true, nil
 end
@@ -175,6 +265,7 @@ local function setupSpot(spot: BasePart)
 		times[spot] = t
 		DataService.addCash(player, job.pay, "job")
 		notify:FireClient(player, `+${job.pay}`)
+		refreshSpotTarget(player)
 	end)
 end
 
@@ -255,12 +346,23 @@ function JobService.start()
 		routeIndex[player] = nil
 		routeFrom[player] = nil
 		routeDwell[player] = nil
+		routeLegAt[player] = nil
 	end)
 
 	-- Check route arrivals
 	task.spawn(function()
+		local ticks = 0
 		while true do
 			task.wait(1)
+			ticks += 1
+			if ticks % 5 == 0 then
+				-- Spot jobs: keep the marker on the nearest open spot (cooldowns end, players walk, respawn)
+				for _, p in Players:GetPlayers() do
+					if p:GetAttribute("Job") ~= nil then
+						refreshSpotTarget(p)
+					end
+				end
+			end
 			for player, stop in routeTarget do
 				local job = jobOf(player)
 				if not job or job.kind ~= "route" then
@@ -279,10 +381,22 @@ function JobService.start()
 						if held >= (job.dwell or 0) then
 							local rates = Economy.ROUTE_PAY[job.id]
 							local from = routeFrom[player]
-							local leg = if from then math.min((stop.Position - from).Magnitude, Economy.ROUTE_MAX_LEG) else 600
-							local pay = if rates then math.floor(rates.base + rates.perStud * leg + 0.5) else job.pay
-							DataService.addCash(player, pay, "job")
-							notify:FireClient(player, `Stop done: +${pay}`)
+							local legDistance = if from then (stop.Position - from).Magnitude else 0
+							local leg = if from then math.min(legDistance, Economy.ROUTE_MAX_LEG) else 600
+							-- No leg can be driven faster than the vehicle's top speed (with margin). A client moving its own
+							-- truck between stops fails this: no pay for the stop, logged, nothing else happens to them.
+							local config = Vehicles.byId[job.vehicle or ""]
+							local legStart = routeLegAt[player]
+							local elapsed = if legStart then os.clock() - legStart else math.huge
+							local minTime = if config and from then math.max(0, legDistance - Jobs.STOP_RADIUS) / (config.maxSpeed * ROUTE_SPEED_MARGIN) else 0
+							if elapsed < minTime then
+								ModerationService.logInteraction(player, `Route stop refused (too fast): {math.floor(legDistance)} studs in {math.floor(elapsed)}s, min {math.ceil(minTime)}s`, nil)
+								notify:FireClient(player, "That stop didn't count: you got there faster than the vehicle can drive.")
+							else
+								local pay = if rates then math.floor(rates.base + rates.perStud * leg + 0.5) else job.pay
+								DataService.addCash(player, pay, "job")
+								notify:FireClient(player, `Stop done: +${pay}`)
+							end
 							routeFrom[player] = stop.Position
 							nextStop(player, job)
 						end

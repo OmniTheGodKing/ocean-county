@@ -459,6 +459,11 @@ local function spawnCustomer(): number?
 	return order.incidentId
 end
 
+-- Opens one NPC customer order now, ignoring the director (admin test command)
+function MechanicService.spawnCustomer(): number?
+	return spawnCustomer()
+end
+
 -- Work -----------------------------------------------------------------------
 
 local DIAGNOSES = {

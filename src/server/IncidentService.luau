@@ -373,6 +373,23 @@ function IncidentService.onResolved(fn: (Incident) -> ())
 end
 
 function IncidentService.start()
+	-- Changing team or quitting / switching a civilian job takes you off the call you were on, so a
+	-- former medic isn't left as a ghost unit on a call they can no longer work.
+	local function watch(player: Player)
+		local function drop()
+			local incident = IncidentService.assignedTo(player)
+			if incident then
+				IncidentService.unassign(player, incident.id)
+			end
+		end
+		player:GetPropertyChangedSignal("Team"):Connect(drop)
+		player:GetAttributeChangedSignal("Job"):Connect(drop)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+
 	Players.PlayerRemoving:Connect(function(player)
 		local incident = IncidentService.assignedTo(player)
 		if incident then

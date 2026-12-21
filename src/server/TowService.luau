@@ -69,6 +69,7 @@ local RECALL_DELAY = 600 -- a vehicle whose call lapsed isn't called in again fo
 local HIDE_Y = -300 -- hooked targets wait here, anchored and out of sight
 local ASSIGN_GRACE = 360 -- an operator who accepted but hasn't hooked up by now is released
 local COUNTY_BUSY_RETRY = 30 -- County tow waits this long when someone is still in the car
+local SCENE_TOW_RANGE = 150 -- MDT tow request: only vehicles this close to the call's scene are considered
 local ORDER_RANGE = 250 -- an officer ordering an impound must be this close to the vehicle
 local ORDER_COOLDOWN = 10 -- seconds between one officer's impound orders
 local MAX_OFFICER_OPEN = 3 -- open impound contracts per officer
@@ -849,12 +850,26 @@ local function complete(call: Call, driver: Player)
 			collected = false
 		end
 	end
+	-- Abandoned-car tows ("Parking enforcement") pay nothing when the owner is online and the car is a free
+	-- starter vehicle: otherwise two accounts could farm $250 by abandoning the free Sedan. Logged for staff.
+	local noPay = false
+	if call.contract == "generated" and call.kind == "vehicle" then
+		local ownerId = call.ownerId
+		local who = if ownerId then Players:GetPlayerByUserId(ownerId) else nil
+		if who then
+			local config = Vehicles.byId[tostring(call.target:GetAttribute("VehicleId"))]
+			noPay = config ~= nil and config.price <= 0
+			ModerationService.logInteraction(driver, `Abandoned-car tow ({call.vehicleName}, owner online){if noPay then ", unpaid (free car)" else ""}`, who)
+		end
+	end
 	local paid = 0
-	if collected and IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
+	if collected and not noPay and IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
 		paid = call.price
 		local reason = if call.contract == "request" then "tow_request" elseif call.contract == "officer" then "tow_impound" else "tow_generated"
 		DataService.addCash(driver, paid, reason)
 		notify:FireClient(driver, `Delivered {call.label} to {destName(call)}: +${paid}`, 4)
+	elseif noPay then
+		notify:FireClient(driver, `Delivered {call.label}. No fee: the owner is online and this is a free starter car.`, 5)
 	elseif not collected then
 		notify:FireClient(driver, `Delivered {call.label}. The customer couldn't pay, so there was no fee.`, 5)
 	end
@@ -993,8 +1008,15 @@ local function tickCall(call: Call)
 		return
 	end
 
-	-- Keep the incident from expiring on a long tow
+	-- The operator quit the Tow job (or changed team) mid-tow: put the target back and reopen the call.
+	-- Without this the call can never complete (completion needs a Tow worker) and the target stays hidden.
 	local hooker = call.hooker
+	if hooker and (hooker.Parent ~= Players or not isTow(hooker)) then
+		release(call, "You're no longer a tow operator. The tow was dropped.")
+		return
+	end
+
+	-- Keep the incident from expiring on a long tow
 	if hooker and hooker.Parent == Players and os.clock() - call.lastTouch > 60 then
 		call.lastTouch = os.clock()
 		IncidentService.setStatus(hooker, "transporting")
@@ -1160,6 +1182,30 @@ function TowService.start()
 				release(call, "Tow dropped.")
 			end
 		end
+	end)
+
+	-- MDT "Request Units: Tow" from an attached call: opens an impound contract only for a vehicle at the scene
+	-- that has real grounds (suspended registration, abandoned or wrecked). No grounds, no contract.
+	DispatchService.setTowRequestHandler(function(officer, incident)
+		if not Util.isLaw(officer) then
+			return false, "Only law enforcement can order an impound."
+		end
+		local origin = incident.position
+		local best: Model? = nil
+		local bestDistance = SCENE_TOW_RANGE
+		for _, model in CollectionService:GetTagged("OCVehicle") do
+			if model:IsA("Model") and model.Parent and model.PrimaryPart and model:GetAttribute("Police") ~= true then
+				local d = (model.PrimaryPart.Position - origin).Magnitude
+				if d < bestDistance and (VehicleRecords.isWantedVehicle(model) or abandonedOrWrecked(model)) then
+					best = model
+					bestDistance = d
+				end
+			end
+		end
+		if not best then
+			return false, "No vehicle at the scene has grounds to impound."
+		end
+		return TowService.orderImpound(officer, best, false)
 	end)
 
 	-- Operators can't take contracts on their own car, and work one tow at a time

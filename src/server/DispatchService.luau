@@ -463,7 +463,17 @@ end
 
 -- MDTQuery -----------------------------------------------------------------------------
 
-local SERVICE_AUDIENCE: { [string]: Kind } = { police = "police", fire = "fire", medical = "medical", publicworks = "publicworks" }
+-- Public Works has no scene work to open (it only pays environment tasks), so it isn't requestable here.
+-- Tow is requested through TowService (an impound needs grounds), see setTowRequestHandler.
+local SERVICE_AUDIENCE: { [string]: Kind } = { police = "police", fire = "fire", medical = "medical" }
+
+type TowRequestHandler = (Player, IncidentService.Incident) -> (boolean, string)
+local towRequestHandler: TowRequestHandler? = nil
+
+-- TowService registers this (it requires DispatchService, so it can't be required back)
+function DispatchService.setTowRequestHandler(fn: TowRequestHandler)
+	towRequestHandler = fn
+end
 
 local function agencyLabel(player: Player): string
 	local teamId = teamIdOf(player)
@@ -592,9 +602,25 @@ end
 -- Request Units: a linked call for another service at the same scene. Attached units only, once per service per call.
 local function requestUnits(player: Player, id: unknown, service: unknown): { [string]: any }
 	local incident = attachedIncident(player, id)
+	if service == "tow" and incident then
+		-- A tow contract only opens when the vehicle at the scene has impound grounds (TowService checks)
+		local handler = towRequestHandler
+		if not handler then
+			return { ok = false, text = "Tow isn't available." }
+		end
+		if incident.requested.tow then
+			return { ok = false, text = "Already requested." }
+		end
+		local ok, text = handler(player, incident)
+		if ok then
+			incident.requested.tow = true
+			ModerationService.logInteraction(player, `MDT request units (tow) for {incident.ref}`, nil)
+		end
+		return { ok = ok, text = text, requested = table.clone(incident.requested) }
+	end
 	local audience = if typeof(service) == "string" then SERVICE_AUDIENCE[service] else nil
 	if not incident or not audience then
-		return { ok = false, text = "Attach to the call first." }
+		return { ok = false, text = if incident then "That service can't be requested from here." else "Attach to the call first." }
 	end
 	if incident.requested[audience] then
 		return { ok = false, text = "Already requested." }

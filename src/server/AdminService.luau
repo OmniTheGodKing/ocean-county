@@ -26,6 +26,11 @@
 --   :speed                    (toggle a readout of your own car's speed vs the limit, a toast every 2s)
 --   :signals                  (each traffic signal intersection's current state; flashing red during an outage)
 --   :evidence [name]          (spawn test evidence at your position for a fake incident; the named player is the culprit, default you)
+--   Studio-only solo test helpers (refused on live servers even for admins):
+--   :towcall                  (open a generated wreck tow call)     :customer (open an NPC mechanic customer order)
+--   :policecall               (open a routine police call)          :pwtask   (open a routine Public Works task)
+--   :want name [level 1-4]    (make them wanted)                    :crash [health] (set your own car's Health, default 40)
+--   :fuel [amount]            (set your own car's Fuel, default 10)  (:fire, :medical, :collision, :outage, :debris, :snow already exist)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -41,14 +46,17 @@ local EvidenceService = require(script.Parent.EvidenceService)
 local FireService = require(script.Parent.FireService)
 local CrimeService = require(script.Parent.CrimeService)
 local JailService = require(script.Parent.JailService)
+local MechanicService = require(script.Parent.MechanicService)
 local MedicalService = require(script.Parent.MedicalService)
 local ModerationService = require(script.Parent.ModerationService)
+local PoliceCallService = require(script.Parent.PoliceCallService)
 local PowerService = require(script.Parent.PowerService)
 local RoadService = require(script.Parent.RoadService)
 local Districts = require(game:GetService("ReplicatedStorage").Shared.Districts)
 local ProgressionService = require(script.Parent.ProgressionService)
 local SignalService = require(script.Parent.SignalService)
 local TeamService = require(script.Parent.TeamService)
+local TowService = require(script.Parent.TowService)
 local TrafficService = require(script.Parent.TrafficService)
 local VehicleRecords = require(script.Parent.VehicleRecords)
 local VehicleService = require(script.Parent.VehicleService)
@@ -177,6 +185,15 @@ local function run(admin: Player, message: string)
 	local command = string.lower(string.sub(table.remove(args, 1) or "", 2))
 	local target = find(args[1])
 	local rest = table.concat(args, " ", 2)
+
+	-- Solo-test helpers only run in Studio, never on a live server
+	local function studioOnly(): boolean
+		if not RunService:IsStudio() then
+			notify:FireClient(admin, "That test command only works in Studio.")
+			return false
+		end
+		return true
+	end
 
 	local function need(): Player?
 		if not target then
@@ -378,6 +395,34 @@ local function run(admin: Player, message: string)
 	elseif command == "evidence" then
 		local ref = EvidenceService.spawnTest(admin, target or admin)
 		notify:FireClient(admin, if ref then `Test evidence spawned for {ref}.` else "Couldn't spawn evidence (no character).")
+	elseif command == "towcall" and studioOnly() then
+		local id = TowService.spawnWreck()
+		notify:FireClient(admin, if id then "Tow call created (wreck)." else "A wreck call is already open (or no spots).")
+	elseif command == "customer" and studioOnly() then
+		local id = MechanicService.spawnCustomer()
+		notify:FireClient(admin, if id then "Mechanic customer order created." else "No free repair slot.")
+	elseif command == "policecall" and studioOnly() then
+		local id = PoliceCallService.spawnCall()
+		notify:FireClient(admin, if id then "Police call created." else "Police call cap reached (or no spots).")
+	elseif command == "pwtask" and studioOnly() then
+		local id = RoadService.spawnRoutine()
+		notify:FireClient(admin, if id then "Public Works task created." else "Public Works task cap reached (or no spot).")
+	elseif command == "want" and studioOnly() and need() then
+		local t = target :: Player
+		local level = math.clamp(math.floor(tonumber(args[2]) or 1), 1, 4)
+		CrimeService.makeWanted(t, "Admin test", level)
+		notify:FireClient(admin, `{t.DisplayName} is wanted, level {level}.`)
+	elseif (command == "crash" or command == "fuel") and studioOnly() then
+		local model = VehicleService.ownedBy(admin)
+		local attribute = if command == "crash" then "Health" else "Fuel"
+		if not model or model:GetAttribute(attribute) == nil then
+			notify:FireClient(admin, "Spawn a personal car first (Sedan or a bought car).")
+		else
+			-- :crash and :fuel take the number as their first argument (args[1] is not a player name here)
+			local value = math.clamp(tonumber(args[1]) or (if command == "crash" then 40 else 10), 0, 100)
+			model:SetAttribute(attribute, value)
+			notify:FireClient(admin, `{attribute} set to {value}.`)
+		end
 	elseif command == "announce" then
 		local text = table.concat(args, " ")
 		for _, p in Players:GetPlayers() do

@@ -8,6 +8,7 @@
 --   police  "Collision: <place>", secure the scene (on scene ON_SCENE_TIME seconds, like routine calls)
 --   ems     NPC patient via MedicalService.spawnAt (assess, treat, release or transport)
 --   tow     the wreck as a normal tow job via TowService.wreckAt (civilian job pay, handled there)
+--   fire    sometimes a vehicle fire beside the wreck, only when OCFD is on duty (no AI fallback: no firefighters, no fire)
 --
 -- Fallbacks (seconds after spawn):
 --   AI parts (nobody on duty for that role): props are removed at max(AI_DELAY, time every player
@@ -23,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
+local FireService = require(script.Parent.FireService)
 local IncidentService = require(script.Parent.IncidentService)
 local MedicalService = require(script.Parent.MedicalService)
 local PoliceCallService = require(script.Parent.PoliceCallService)
@@ -42,12 +44,13 @@ local INCIDENT_LIFETIME = 600
 local ON_SCENE_RANGE = 25
 local ON_SCENE_TIME = 20
 local TICK = 2
+local FIRE_CHANCE = 0.6 -- share of generated collisions that also burn (when OCFD is on duty)
 
 local notify = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local now = Util.now
 
-type PartRole = "police" | "ems" | "tow"
+type PartRole = "police" | "ems" | "tow" | "fire"
 
 type Part = {
 	role: PartRole,
@@ -127,6 +130,8 @@ local function cancelIncidentPart(part: Part, note: string)
 			MedicalService.closeCase(id, note, true)
 		elseif part.role == "tow" then
 			TowService.cancelCall(id, note)
+		elseif part.role == "fire" then
+			FireService.closeFire(id)
 		end
 		IncidentService.resolve(id, note, true) -- police, or anything the service no longer held
 	end
@@ -261,6 +266,19 @@ function CollisionService.spawnScene(force: boolean?): number?
 		towPart.prop = TowService.buildWreckAt(position, yaw)
 	end
 	table.insert(s.parts, towPart)
+
+	-- Fire: a vehicle fire beside the wreck, for OCFD (combined call). Not every collision burns; the admin command always does.
+	if #Roles.onDuty("fire") > 0 and (force or math.random() < FIRE_CHANCE) then
+		local fireId = FireService.startFire(spot, "vehicle", {
+			sceneId = sceneId,
+			generatorId = GENERATOR_ID,
+			offset = Vector3.new(0, 0, -18),
+		})
+		if fireId then
+			table.insert(s.parts, { role = "fire", incidentId = fireId, done = false, prop = nil } :: Part)
+			remember(fireId)
+		end
+	end
 
 	if not firstId and not force then
 		destroyScene(s) -- nothing for a player to do, so nothing spawned
