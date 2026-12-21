@@ -1,9 +1,34 @@
 # Project status
 
-Updated: 2026-12-20
+Updated: 2026-12-21
 
-## Checkpoint: base game push (read this first)
-Follow the BASE GAME PLAN at the top of `TASKS.md`. Wave 1 is built and committed (8e4b88b server, afe81ea HUD). Next: HUD layout fixes, QA review of the HUD, Kendrick's look at `docs/previews/ui/after_*.jpg`, then wave 3 role walkthroughs (tow, mechanic, trucker, Public Works, stocker, police stop and arrest). Vehicle and uniform work below is deferred by the base game directive. Open decisions (money split, penalties, robbery numbers, arrest bonus) are parked: Kendrick said they are not important right now, which is not a yes to any of the suggested values.
+## Checkpoint: alpha milestone (read this first)
+Goal: every playable team's loop works well enough for a closed alpha. Follow the BASE GAME PLAN at the top of `TASKS.md`.
+
+**Commits**
+- d0fef13 HUD v2: square minimap via ViewportFrame, dial dashboard, icon controls, context-only Tag and Stop.
+- f4c6939 HUD rough spots, shared panel style, loop audit (`docs/LOOP_AUDIT.md`).
+- 336df5a Loop fixes pass A/B: spot job markers, tow quit release, saved fuel and health (schema v16), fire victims to EMS, request units, duty activity, Studio test commands.
+- 324e303 Fix round C: route teleport sampler, wrecked-car health floors, MDT tow limits and Tow button, duty activity corroboration, scene fire timer, abandoned-tow cap (1 per owner per hour), job vehicle condition, admin fixes.
+
+**Studio-verified, solo (2026-12-21):** stocker, construction, farmer, logger, taxi and bus markers. Trucker pay and teleport refusal ($0 when teleported, +$107 on a normal stop). Tow wreck to impound +$250. Mechanic NPC +$195. Public Works pothole +$95. GPD routine call clears after respond plus 20 s on scene. Civilian duty pay +$40. Fire structure rescue on E. Team change mid-job clears the job and truck. Phone driving HUD. Server start clean.
+
+**Studio-verified, solo (2026-12-20):** clean server start, GPD join, fleet officer, emergency lights, EMS to hospital, dumpster fire, store robbery sets wanted, wanted blocks going on duty.
+
+**Not verified yet:**
+- Anything that needs two players: arrest, jail, cuffed disconnect, fire victim to EMS hand-off, player tow to mechanic, tow cap, downed and revive.
+- Persistence across rejoin (needs Studio API access on a published place).
+- A6 save of fuel and health.
+
+**Parked owner decisions (not to be built until Kendrick says so):** cash and bank split, evasion penalties, bank robbery numbers, arrest bonus, jurisdiction, SBI gate, live map choice. Kendrick said not now, which is not a yes to any suggested values.
+
+**Next, in order:**
+1. UI polish: phone label truncation, bus stop label.
+2. Two-player test session (cuff, escort, arrest, jail, fire to EMS hand-off, tow to mechanic, downed and revive).
+3. Persistence test on a published place (cash, car, jail time, fuel and health).
+4. Closed alpha checklist.
+
+Vehicle and uniform work below is deferred by the base game directive. Vehicle catalog and cosmetic work stay frozen until the loops pass.
 
 ## Deferred: vehicle and uniform order from 2026-12-20, 6:35 AM
 1. **GPD holster.** Rebuild it as a Safariland style duty holster (6360 type: hood, thumb release, molded shell, belt drop) with a Glock 17 shape pistol. Right side of the belt, grip back. Compare the mag and cuff holders with Zero9 ("09") and Rhino holsters. Look at real photos first: image search in the browser pane works, wait longer than 6 seconds for the pictures to load. Reference photos stay out of the repo, no brand names on the model. Code: `build_holster`, `gun_shape`, `shell_shape` and `build_belt` in `tools/blender/uniforms/gear_parts.py`. Rules: `docs/UNIFORMS.md`. Send Kendrick pictures.

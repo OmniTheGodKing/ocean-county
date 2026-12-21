@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-21 (alpha milestone: loops)
+- HUD v2: square minimap with streets, dial dashboard, icon controls, Tag and Stop only show when they apply. Rough spots fixed, shared panel style added.
+- Loop audit written (`docs/LOOP_AUDIT.md`). Fix passes A, B and C done (336df5a, 324e303).
+- Spot jobs (stocker, construction, farmer, logger) show a marker on the nearest open spot. Route jobs refuse teleported legs. Bus stops go in a repeatable order.
+- Personal car fuel and health are saved (schema v16). Wrecked cars come back drivable from impound.
+- Tow: MDT requests only take wrecks or suspended cars, Tow button added, one paid abandoned-car tow per owner per hour, quitting the job releases the hook.
+- Fire: rescued victims go to EMS as a medical case. Vehicle fires can start at collisions. Fire crews are counted as on duty when they fight a fire.
+- Duty pay: emergency staff only paid when moving, on a call, acting or at a desk or car. Standing still in the open counts as idle.
+- Public Works: Plow Truck despawns when the job is quit. Request Units no longer lists Public Works.
+- Studio-only admin commands for solo tests (`:towcall`, `:customer`, `:policecall`, `:pwtask`, `:want`, `:crash`, `:fuel`, `:fire structure victim`).
+- Solo Studio checks passed for the job loops, tow, mechanic, Public Works, GPD routine calls, civilian duty pay, fire rescue and team change. Two-player checks still open.
+
 ## 2026-12-20 (base game push)
 - Server: grounds for pursuit tags and tickets, wanted can't go on duty, cuffs survive death, stranded cuffs release, DeathService respawn path, bleed-out tokens, server-checked robbery and job holds, no criminal rep, leave hooks once, AFK duty pay closed, rescue on E, 911 hint text.
 - HUD: Menu on M, context actions, driving panel with light/siren buttons, no bottom strip, one panel at a time, toast queue, phone layout, reset blocked while cuffed or wanted, radio panel on \.

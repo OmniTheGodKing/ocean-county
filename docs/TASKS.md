@@ -9,12 +9,19 @@ Goal: one playable loop per role, proven in Studio, on the downtown map. No new 
 
 | Wave | Work | Owner | Status | Passes when |
 | --- | --- | --- | --- | --- |
-| 1a | New HUD, menu, driving controls, phone layout (`UI_SPEC.md`) | UI/UX | built, solo Studio checked 2026-12-20 (afe81ea); 3 layout fixes in progress; waiting on Kendrick's review | Studio shots at desktop and phone sizes, every old button reachable |
+| 1a | New HUD, menu, driving controls, phone layout (`UI_SPEC.md`) | UI/UX | done: HUD v2 (d0fef13), rough spots and shared panel style (f4c6939), solo Studio checked | Studio shots at desktop and phone sizes, every old button reachable |
 | 1b | Custody, grounds, robbery checks, respawn, shutdown fixes (12 items from the 2026-12-20 audit) | Backend | done (8e4b88b), QA reviewed and fixed; solo checked: robbery pays, wanted can't go on duty, wanted reset respawn | QA review, then solo Studio checks |
 | 1c | Vault notes: blueprint, alignment matrix, roadmap, decisions, backlog | Docs | done, in the vault | Lead review |
-| 2 | Independent review of 1a and 1b, try to break them | QA | backend done; HUD review still owed | Findings fixed |
-| 3 | Role walkthroughs in Studio, start to finish: GPD patrol and call, fire, EMS patient to hospital, tow, mechanic, trucker, Public Works, stocker | Lead, World for map faults | todo | Each loop finishes without admin commands |
-| 4 | Panels onto the new UI pattern: jobs, MDT, phone, store, locker, dealer | UI/UX | after the HUD prototype is reviewed | Same checks as 1a |
+| 2 | Independent review of 1a and 1b, try to break them | QA | done for passes A, B and C (`docs/LOOP_AUDIT.md`), fixes applied | Findings fixed |
+| 3 | Role walkthroughs in Studio, start to finish: GPD patrol and call, fire, EMS patient to hospital, tow, mechanic, trucker, Public Works, stocker | Lead, World for map faults | solo parts done (2026-12-21); two-player parts open | Each loop finishes without admin commands |
+| 4 | Panels onto the new UI pattern: jobs, MDT, phone, store, locker, dealer | UI/UX | shared panel style done (f4c6939); per-panel layout pass open | Same checks as 1a |
+
+## Alpha milestone (2026-12-21)
+Goal: every playable team's loop working for a closed alpha. Mirrors the Next list in `PROJECT_STATUS.md`.
+- [ ] UI polish: phone label truncation, bus stop label
+- [ ] Two-player test session (cuff, escort, arrest, jail, fire to EMS hand-off, tow to mechanic, downed and revive)
+- [ ] Persistence test on a published place (cash, car, jail time, fuel and health)
+- [ ] Closed alpha checklist
 | 5 | Live map choice: move published servers from the placeholder to downtown | World, Kendrick's OK | todo | Loops pass, frame rate and memory measured |
 | 6 | Two-account test: cuff, escort, seat, arrest, jail, stops, ID, tickets, shared calls, voice | Kendrick plus a second account | todo | Steps in the vault testing checklist |
 | 7 | Cash and bank split, then losing what you carry on death, evasion penalties, bank robbery losses, jurisdiction | Backend | parked: values not decided, Kendrick said not now (2026-12-20) | |
