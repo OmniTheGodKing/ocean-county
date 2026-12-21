@@ -3,6 +3,8 @@
 Every vehicle is an original low-poly model built by code in Blender, then imported into Studio once. Real police and civilian vehicles are the reference for size and silhouette only. No real brand names, badges, logos or signature grille shapes.
 
 ## Status (2026-12-13)
+**2026-12-21 upload:** Forge Regent (70630401264477), Danton Mesa (81284935937212), and new versions of Danton Striker (136666872549855) and Forge Medix (72046687358968) are uploaded and load in play. Seen in Studio play: GPD Regent, OCSO Striker, CSHP Mesa (driven to 71 mph), OCEMS Medix. Pictures in `docs/previews/vehicles_live/`. Live servers get them once the place is published. Old ids are kept under `replaced` in `assets/vehicles/uploaded.json`.
+
 Kendrick rejected the look of the first 21 models. They're still in `assets/vehicles` but treat them as placeholders, don't import them. Vehicles now get redone one at a time, matched to real photos, and each one needs Kendrick's OK before the next starts.
 
 **Danton Striker Pursuit is done and in the game (2026-12-14)**, modeled from `refs/charger` photos. New part names: `LampGlass` and `BarGlass` (clear covers over the lamps), `Fixed_<Name>` (a color from `fixed` in `STYLES`). Uploaded models load through `src/server/VehicleAssets.luau`, no Studio import needed.

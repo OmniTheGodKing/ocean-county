@@ -10,9 +10,11 @@ local VehicleAssets = {}
 
 -- model id = uploaded Roblox model. Uploads are permanent: ids also live in assets/vehicles/uploaded.json
 local ASSETS: { [string]: number } = {
-	danton_striker = 124691886667035,
+	danton_striker = 136666872549855,
 	keystone_guardian = 82564576375231,
-	forge_medix = 111602825867933,
+	forge_medix = 72046687358968,
+	forge_regent = 70630401264477,
+	danton_mesa = 81284935937212,
 }
 
 local NEEDED = { "MarkFront", "MarkRear", "Paint", "Wheel" }

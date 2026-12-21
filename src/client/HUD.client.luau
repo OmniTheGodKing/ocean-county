@@ -139,8 +139,9 @@ local function layoutCluster()
 	local map = UI.mapSize()
 	local box = UI.clusterSize()
 	strip.Position = UDim2.fromOffset(0, map + 6)
-	strip.Size = UDim2.fromOffset(box.X, UI.STRIP_HEIGHT)
-	roleLabel.Size = UDim2.fromOffset(box.X - 28 - (if compact then 70 else 84), UI.STRIP_HEIGHT)
+	local stripWidth = if compact then box.X + 56 else box.X -- phones: room for a job name plus cash
+	strip.Size = UDim2.fromOffset(stripWidth, UI.STRIP_HEIGHT)
+	roleLabel.Size = UDim2.fromOffset(stripWidth - 28 - (if compact then 74 else 84), UI.STRIP_HEIGHT)
 	cashLabel.Size = UDim2.fromOffset(if compact then 62 else 76, UI.STRIP_HEIGHT)
 	local h = if compact then 26 else 24
 	wantedBadge.Size = UDim2.fromOffset(0, h)
@@ -404,6 +405,24 @@ cardPad.Parent = card
 local cardLimit = Instance.new("UISizeConstraint")
 cardLimit.Parent = card
 
+-- Internal stop names from the server, shown as readable text ("BusStop" -> "Bus stop")
+local STOP_NAMES: { [string]: string } = { DropPoint = "Drop-off", BusStop = "Bus stop" }
+local function prettyStop(name: string): string
+	local known = STOP_NAMES[name]
+	if known then
+		return known
+	end
+	if string.find(name, "%s") then
+		return name
+	end
+	local spaced = string.gsub(name, "(%l)(%u)", "%1 %2")
+	local words = string.split(spaced, " ")
+	for i = 2, #words do
+		words[i] = string.lower(words[i])
+	end
+	return table.concat(words, " ")
+end
+
 local function myRoot(): BasePart?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
@@ -420,7 +439,7 @@ local function objectiveText(): string?
 	if typeof(target) == "Vector3" then
 		local name = player:GetAttribute("JobTargetName")
 		local far = if root then ` <font color="#96a2b6">· {math.floor((target - root.Position).Magnitude)} studs</font>` else ""
-		return `{if typeof(name) == "string" then name else "Next stop"}{far}`
+		return `{if typeof(name) == "string" then prettyStop(name) else "Next stop"}{far}`
 	end
 	local step = OnboardingState.nextLine()
 	return if step then `Next: {step}` else nil
@@ -455,7 +474,8 @@ local function updateStrip()
 	local dot = UI.MUTED
 	if typeof(unit) == "string" then
 		local word = UNIT_STATUS_TEXT[unit] or unit
-		text = `{name}  <font size="{UI.caption()}" color="#c8d2e2">{word}</font>`
+		-- Phones show the dot and the name only; the word is in the Menu
+		text = if UI.isCompact() then name else `{name}  <font size="{UI.caption()}" color="#c8d2e2">{word}</font>`
 		dot = UNIT_STATUS_COLOR[unit] or UI.MUTED
 	end
 	if roleLabel.Text ~= text then
@@ -593,7 +613,8 @@ local function updateWaypoint()
 	if typeof(target) == "Vector3" and root then
 		marker.Position = target + Vector3.new(0, 30, 0)
 		markerGui.StudsOffsetWorldSpace = Vector3.new(0, -24, 0)
-		local name = player:GetAttribute("JobTargetName") or "Stop"
+		local rawName = player:GetAttribute("JobTargetName")
+		local name = if typeof(rawName) == "string" then prettyStop(rawName) else "Stop"
 		markerText.Text = `{name}  ·  {math.floor((target - root.Position).Magnitude)} studs`
 		marker.Parent = workspace
 	else

@@ -18,6 +18,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapConfig = require(Shared:WaitForChild("MapConfig"))
@@ -517,9 +518,19 @@ task.spawn(function()
 				local text = ""
 				if ok then
 					text = described.street or described.district -- the nearest street only, no cross street
+					local abbreviations: { { string } } =
+						{ { "Street", "St" }, { "Avenue", "Ave" }, { "Road", "Rd" }, { "Drive", "Dr" }, { "Boulevard", "Blvd" } }
+					for _, pair in abbreviations do
+						local replaced = string.gsub(text, pair[1] .. "$", pair[2])
+						text = replaced
+					end
 				end
 				if streetPill.Text ~= text then
 					streetPill.Text = text
+					-- Size to the text (capped), instead of relying on automatic sizing
+					local wide = TextService:GetTextSize(text, UI.SIZE.body, UI.FONT_BOLD, Vector2.new(600, 40)).X + 22
+					streetPill.AutomaticSize = Enum.AutomaticSize.None
+					streetPill.Size = UDim2.fromOffset(math.min(wide, mapSize + (if UI.isCompact() then 140 else 100)), if UI.isCompact() then 22 else 20)
 				end
 			end
 		end
