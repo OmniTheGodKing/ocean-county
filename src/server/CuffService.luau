@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local CustodyState = require(script.Parent.CustodyState)
+local DataService = require(script.Parent.DataService)
 local DeathService = require(script.Parent.DeathService)
 local Grounds = require(script.Parent.Grounds)
 local ModerationService = require(script.Parent.ModerationService)
@@ -497,6 +498,7 @@ local function cuff(officer: Player, target: Player): string?
 	if grounded then
 		Authorization.grant(officer, target, "identity", "cuff", nil) -- until uncuffed, then +5 min (clearState)
 	end
+	DataService.noteDutyAction(officer)
 	local label = if grounded then "grounded" else "UNGROUNDED"
 	ModerationService.logInteraction(officer, `Cuffed ({label}: {groundsReason or "none"})`, target)
 

@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local IncidentService = require(script.Parent.IncidentService)
@@ -194,6 +195,7 @@ local function addPrompt(case: Case, root: BasePart, actionText: string, hold: n
 		end
 		case.medics[player] = true
 		prompt:Destroy()
+		DataService.noteDutyAction(player) -- assess, treat, load: a validated duty action
 		-- Working the patient puts you on the call (and keeps it from expiring)
 		if IncidentService.assignedTo(player) ~= IncidentService.get(case.incidentId) then
 			IncidentService.assign(player, case.incidentId)

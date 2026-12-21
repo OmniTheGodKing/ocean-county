@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -16,6 +17,7 @@ local IncidentService = require(script.Parent.IncidentService)
 local RateLimit = require(script.Parent.RateLimit)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Registration = require(ReplicatedStorage.Shared.Registration)
+local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 
 local STORE_NAME = "PlayerData_v1"
 local MAX_HISTORY = 10
@@ -112,6 +114,15 @@ export type Profile = {
 local SCHEMA_VERSION = 16
 
 local DataService = {}
+
+-- A duty action the server itself saw (cuff, stop, treatment...), per player. See DataService.noteDutyAction.
+local lastAction: { [Player]: number } = {}
+
+-- Services call this when they validate a real duty action for a player (a cuff, a stop, a treatment, a rescue).
+-- Server-side only; never wired to a remote. It keeps emergency duty pay running and corroborates a DutyPing.
+function DataService.noteDutyAction(player: Player)
+	lastAction[player] = os.clock()
+end
 
 local TEMPLATE: Profile = {
 	version = SCHEMA_VERSION,
@@ -692,16 +703,9 @@ function DataService.start()
 	local lastPos: { [Player]: Vector3 } = {}
 	local lastMoved: { [Player]: number } = {}
 	local lastPing: { [Player]: number } = {}
-	local lastAction: { [Player]: number } = {} -- a duty action the server itself saw (noteDutyAction)
 	local dutySeconds: { [Player]: number } = {}
 	local idleNotified: { [Player]: boolean } = {}
 	local sinceSample = 0
-
-	-- Services call this when they validate a real duty action (a cuff, a stop, a treatment...) for a player.
-	-- Server-side only; never wired to a remote.
-	function DataService.noteDutyAction(player: Player)
-		lastAction[player] = os.clock()
-	end
 
 	local dutyPing = ReplicatedStorage.Remotes.DutyPing :: RemoteEvent
 	dutyPing.OnServerEvent:Connect(function(player: Player)
@@ -722,13 +726,42 @@ function DataService.start()
 	-- Civilians: moved, or a client input heartbeat (DutyPing) inside the window. Emergency teams: the heartbeat alone
 	-- is a client claim and doesn't count (an exploit can fire it forever); they need something the server saw:
 	-- movement (which includes driving), being assigned to an incident (keeps a stationary scene or post paying),
-	-- or a server-seen duty action (DataService.noteDutyAction). Pay amounts and rates are unchanged.
-	local function isActive(player: Player, window: number, emergency: boolean): boolean
+	-- or a server-seen duty action (DataService.noteDutyAction), or a DutyPing corroborated by an agency vehicle or station. Pay amounts and rates are unchanged.
+	-- A client DutyPing alone is a claim. It counts only with something the server can see backing it up:
+	-- sitting in a vehicle that belongs to their agency, standing in their station (a FleetDesk within STATION_RANGE),
+	-- or having just done a validated duty action (lastAction, checked by the caller).
+	local STATION_RANGE = 120
+	local function pingCorroborated(player: Player, teamId: string): boolean
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = humanoid and humanoid.SeatPart
+		local car = if seat then seat.Parent else nil
+		if car and car:GetAttribute("Police") == true then
+			local config = Vehicles.byId[tostring(car:GetAttribute("VehicleId"))]
+			if config and config.teams and table.find(config.teams, teamId) then
+				return true
+			end
+		end
+		local root = Util.rootOf(player)
+		if root then
+			for _, desk in CollectionService:GetTagged("FleetDesk") do
+				if desk:IsA("BasePart") and (desk.Position - root.Position).Magnitude <= STATION_RANGE then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function isActive(player: Player, window: number, emergency: boolean, teamId: string?): boolean
 		if emergency then
 			if IncidentService.assignedTo(player) ~= nil then
 				return true
 			end
 			local last = math.max(lastMoved[player] or 0, lastAction[player] or 0)
+			if os.clock() - last > window and teamId and os.clock() - (lastPing[player] or -math.huge) <= window and pingCorroborated(player, teamId) then
+				return true
+			end
 			return os.clock() - last <= window
 		end
 		local last = math.max(lastMoved[player] or 0, lastPing[player] or 0)
@@ -761,7 +794,7 @@ function DataService.start()
 					continue -- not on duty (or jailed): no time, and idle state is left alone
 				end
 				local window = if id == "Civilian" then Economy.ACTIVE_WINDOW else Economy.DUTY_ACTIVE_WINDOW
-				if isActive(player, window, id ~= "Civilian") then
+				if isActive(player, window, id ~= "Civilian", id) then
 					idleNotified[player] = nil
 					local total = (dutySeconds[player] or 0) + TICK
 					if total >= Economy.PAYCHECK_INTERVAL then

@@ -37,6 +37,9 @@ local SHAPES = VehiclePackages.SHAPES
 local VehicleService = {}
 
 -- Saved fuel / health are 0-100. Anything else (nil, NaN, a hand-edited save) reads as a full tank / fresh car.
+local IMPOUND_MIN_HEALTH = 35 -- health floor for cars delivered to or released from the impound
+local SPAWN_MIN_HEALTH = 1 -- a saved 0 spawns Limp, not Disabled
+
 local function clampCondition(value: number?): number
 	if typeof(value) ~= "number" or value ~= value then
 		return 100
@@ -57,6 +60,9 @@ local ownerRecords: { [Model]: OwnerRecord } = InstanceMap() :: any
 -- Vehicle record id (in the owner's profile) of each spawned personal car. Server-only for the same reason.
 -- Job and agency vehicles have no record and aren't in here.
 local recordIds: { [Model]: string } = InstanceMap() :: any
+-- Session-only condition for record-less vehicles (agency and job cars): player -> vehicleId -> { fuel, health }.
+-- Restored when the same player spawns that vehicle again this session; never saved.
+local sessionCondition: { [Player]: { [string]: { fuel: number, health: number } } } = InstanceMap() :: any
 -- Set by CuffService (it requires this module, so it can't be required back): true while escorted
 VehicleService.isEscorted = nil :: ((Player) -> boolean)?
 -- Set by KeyService (it requires this module): true if the player holds keys to this spawned car
@@ -381,6 +387,7 @@ local function build(baseConfig: Vehicles.VehicleConfig, owner: Player, at: CFra
 		-- VehicleController reads Limp / Disabled to slow or stop the car.
 		model:SetAttribute("Fuel", 100)
 		model:SetAttribute("Health", 100)
+		model:SetAttribute("SpawnedAt", os.clock())
 		model:SetAttribute("Limp", false)
 		model:SetAttribute("Disabled", false)
 	end
@@ -649,6 +656,16 @@ local function saveCondition(player: Player, model: Model)
 	if record and typeof(fuel) == "number" and typeof(health) == "number" then
 		record.fuel = clampCondition(fuel)
 		record.health = clampCondition(health)
+	elseif not record and typeof(fuel) == "number" and typeof(health) == "number" then
+		local vehicleId = model:GetAttribute("VehicleId")
+		if typeof(vehicleId) == "string" then
+			local map = sessionCondition[player]
+			if not map then
+				map = {}
+				sessionCondition[player] = map
+			end
+			map[vehicleId] = { fuel = clampCondition(fuel), health = clampCondition(health) }
+		end
 	end
 end
 
@@ -926,7 +943,13 @@ local function spawnVehicle(player: Player, vehicleId: string): boolean
 	if record and model:GetAttribute("Fuel") ~= nil then
 		-- Back from the saved record (clamped; a record from before v16 reads as full)
 		model:SetAttribute("Fuel", clampCondition(record.fuel))
-		model:SetAttribute("Health", clampCondition(record.health))
+		model:SetAttribute("Health", math.max(clampCondition(record.health), SPAWN_MIN_HEALTH))
+	end
+	local remembered = if record == nil then sessionCondition[player] else nil
+	local saved = if remembered then remembered[config.id] else nil
+	if saved and model:GetAttribute("Fuel") ~= nil then
+		model:SetAttribute("Fuel", saved.fuel)
+		model:SetAttribute("Health", math.max(saved.health, SPAWN_MIN_HEALTH))
 	end
 	applyMods(player, model)
 	if fromDesk then
@@ -1301,6 +1324,12 @@ function VehicleService.savedHealth(player: Player, vehicleId: string): number?
 end
 
 -- Repairs a despawned car (MechanicService, towed-in orders). It spawns with this health next time.
+-- Impound release: the car comes back drivable (health at least 35, fuel at least 10)
+function VehicleService.applyImpoundFloor(record: DataService.VehicleRecord)
+	record.health = math.max(clampCondition(record.health), IMPOUND_MIN_HEALTH)
+	record.fuel = math.max(clampCondition(record.fuel), 10)
+end
+
 function VehicleService.setSavedHealth(player: Player, vehicleId: string, health: number)
 	local record = DataService.recordForType(player, vehicleId)
 	if record then
@@ -1339,6 +1368,11 @@ end
 function VehicleService.impound(model: Model): boolean
 	for owner, vehicle in owned do
 		if vehicle == model then
+			-- Towed in: never leave the owner a Disabled car, so the impound loop can't strand them
+			local health = model:GetAttribute("Health")
+			if typeof(health) == "number" and health < IMPOUND_MIN_HEALTH then
+				model:SetAttribute("Health", IMPOUND_MIN_HEALTH)
+			end
 			despawn(owner)
 			return true
 		end

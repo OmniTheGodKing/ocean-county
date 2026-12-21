@@ -464,7 +464,7 @@ local SERVICES = {
 	{ "police", "Law Enforcement" },
 	{ "fire", "Fire Department" },
 	{ "medical", "Medical Service" },
-	{ "publicworks", "Public Works" },
+	{ "tow", "Tow" }, -- law only; the server picks a wrecked or suspended-registration car near the call
 }
 
 local function drawDetails()
@@ -492,6 +492,9 @@ local function drawDetails()
 	reqHeader.Font = Enum.Font.GothamBold
 	local requested = d.requested :: { [string]: boolean }
 	for _, s in SERVICES do
+		if s[1] == "tow" and not isLaw() then
+			continue
+		end
 		local done = requested[s[1]] == true
 		UI.button(detailsBox, if done then `{s[2]} (requested)` else s[2], function()
 			if done then

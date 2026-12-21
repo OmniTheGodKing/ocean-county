@@ -29,6 +29,10 @@ local routeIndex: { [Player]: number } = {}
 local routeFrom: { [Player]: Vector3 } = {} -- where the current leg started (previous stop, or where the job was taken)
 local routeDwell: { [Player]: number } = {} -- seconds stopped inside the current stop
 local routeLegAt: { [Player]: number } = {} -- os.clock() when the current leg started (anti-teleport minimum time)
+local routeVoid: { [Player]: boolean } = {} -- the current leg had a position jump: its stop pays nothing
+local routeLastPos: { [Player]: Vector3 } = {} -- last 0.5 s position sample while on a route
+local SAMPLE_INTERVAL = 0.5
+local JUMP_FLOOR = 60 -- studs: never flag a jump smaller than this
 
 -- A leg can't be driven faster than the vehicle's top speed. The margin is generous (physics overshoot,
 -- downhill, rubber banding) so an honest driver never trips it; only a teleporting client does.
@@ -135,6 +139,7 @@ local function nextStop(player: Player, job: Jobs.Job)
 	routeTarget[player] = stop
 	routeDwell[player] = nil
 	routeLegAt[player] = os.clock()
+	routeVoid[player] = nil
 	player:SetAttribute("JobTarget", stop.Position)
 	player:SetAttribute("JobTargetName", (stop:GetAttribute("DisplayName") :: string?) or stop.Name)
 end
@@ -148,6 +153,13 @@ local function clearJob(player: Player)
 	routeFrom[player] = nil
 	routeDwell[player] = nil
 	routeLegAt[player] = nil
+	routeVoid[player] = nil
+	routeLastPos[player] = nil
+end
+
+-- A server-initiated move (vehicle recovery, respawn) isn't a teleport: forget the last sample so the next one starts fresh.
+function JobService.resetRouteSampler(player: Player)
+	routeLastPos[player] = nil
 end
 
 -- Spot jobs: point the player's marker at the nearest spot of their job that is off their cooldown
@@ -327,6 +339,7 @@ function JobService.start()
 			end
 		end)
 		player.CharacterAdded:Connect(function(character)
+			routeLastPos[player] = nil -- a respawn is a server move
 			-- Job picked from the menu before they had a body: the first leg starts where they spawn
 			if routeTarget[player] and not routeFrom[player] then
 				local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -347,6 +360,43 @@ function JobService.start()
 		routeFrom[player] = nil
 		routeDwell[player] = nil
 		routeLegAt[player] = nil
+		routeVoid[player] = nil
+		routeLastPos[player] = nil
+	end)
+
+	-- Position sampler: while a player has a route target, a jump bigger than the vehicle could cover in 2 sample
+	-- intervals (or JUMP_FLOOR) voids the current leg. MaxSpeed is studs/s (the client drives wheels at MaxSpeed/radius).
+	-- Server moves (recovery, flip) set GraceUntil on the vehicle, which restarts the sampler.
+	task.spawn(function()
+		while true do
+			task.wait(SAMPLE_INTERVAL)
+			for player in routeTarget do
+				local job = jobOf(player)
+				local root = Util.rootOf(player)
+				if not job or job.kind ~= "route" or not root then
+					routeLastPos[player] = nil
+					continue
+				end
+				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				local seat = humanoid and humanoid.SeatPart
+				local car = seat and seat.Parent
+				local grace = if car then car:GetAttribute("GraceUntil") else nil
+				local last = routeLastPos[player]
+				routeLastPos[player] = root.Position
+				if typeof(grace) == "number" and grace > os.clock() then
+					continue
+				end
+				if last and not routeVoid[player] then
+					local config = Vehicles.byId[job.vehicle or ""]
+					local limit = math.max((if config then config.maxSpeed else 0) * SAMPLE_INTERVAL * 2, JUMP_FLOOR)
+					local jump = (root.Position - last).Magnitude
+					if jump > limit then
+						routeVoid[player] = true
+						ModerationService.logInteraction(player, `Route leg voided (position jump): {math.floor(jump)} studs in {SAMPLE_INTERVAL}s, limit {math.floor(limit)}`, nil)
+					end
+				end
+			end
+		end
 	end)
 
 	-- Check route arrivals
@@ -389,7 +439,9 @@ function JobService.start()
 							local legStart = routeLegAt[player]
 							local elapsed = if legStart then os.clock() - legStart else math.huge
 							local minTime = if config and from then math.max(0, legDistance - Jobs.STOP_RADIUS) / (config.maxSpeed * ROUTE_SPEED_MARGIN) else 0
-							if elapsed < minTime then
+							if routeVoid[player] then
+								notify:FireClient(player, "Stop not counted.")
+							elseif elapsed < minTime then
 								ModerationService.logInteraction(player, `Route stop refused (too fast): {math.floor(legDistance)} studs in {math.floor(elapsed)}s, min {math.ceil(minTime)}s`, nil)
 								notify:FireClient(player, "That stop didn't count: you got there faster than the vehicle can drive.")
 							else

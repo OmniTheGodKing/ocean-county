@@ -56,6 +56,8 @@ local Vehicles = require(ReplicatedStorage.Shared.Vehicles)
 local InstanceMap = require(ReplicatedStorage.Shared.InstanceMap)
 
 local ABANDON_AFTER = 300 -- seconds with nobody in the vehicle
+local ABANDON_PAY_WINDOW = 3600 -- seconds: one paid abandoned-car tow per car owner per window
+local abandonedPaidAt: { [number]: number } = {}
 local ABANDON_OWNER_RANGE = 500 -- owner this far away counts as gone
 local WRECK_INTERVAL = 100 -- one wreck open at a time, so a solo operator tops out near 34 tows/h (Economy.TOW_PAY)
 local EXPIRE_AFTER = 600 -- unhooked generated calls cancel after this
@@ -738,14 +740,47 @@ local function cancelRequest(player: Player)
 	notify:FireClient(player, "Tow request cancelled.")
 end
 
+-- A wreck (Health 0) only counts after it has been out for a while and while its online owner isn't standing by it:
+-- a fresh crash the owner is dealing with isn't grounds.
+local WRECK_SPAWN_GRACE = 120
+local WRECK_OWNER_NEAR = 40
+local MDT_OWNER_NEAR = 60
+
+local function ownerWithin(model: Model, range: number): boolean
+	local owner = VehicleService.ownerOf(model)
+	local root = if owner then Util.rootOf(owner) else nil
+	local chassis = model.PrimaryPart
+	return root ~= nil and chassis ~= nil and (root.Position - chassis.Position).Magnitude <= range
+end
+
+local function isWreck(model: Model): boolean
+	local health = model:GetAttribute("Health")
+	if typeof(health) ~= "number" or health > 0 then
+		return false
+	end
+	local spawnedAt = model:GetAttribute("SpawnedAt")
+	if typeof(spawnedAt) == "number" and os.clock() - spawnedAt < WRECK_SPAWN_GRACE then
+		return false
+	end
+	return not ownerWithin(model, WRECK_OWNER_NEAR)
+end
+
 -- True if this spawned car counts as abandoned or wrecked (grounds for an officer-ordered impound)
 local function abandonedOrWrecked(model: Model): boolean
-	local health = model:GetAttribute("Health")
-	if typeof(health) == "number" and health <= 0 then
+	if isWreck(model) then
 		return true
 	end
 	local since = idleSince[model]
 	return since ~= nil and not occupied(model) and os.clock() - since >= ABANDON_AFTER
+end
+
+-- MDT "Request Units: Tow" grounds: only a wreck or a suspended registration, never "abandoned", and never a car
+-- whose online owner is standing near it.
+local function mdtGrounds(model: Model): boolean
+	if ownerWithin(model, MDT_OWNER_NEAR) then
+		return false
+	end
+	return VehicleRecords.isWantedVehicle(model) or isWreck(model)
 end
 
 -- An officer orders an impound. Server-validated: needs grounds (suspended registration, abandoned / wrecked car,
@@ -862,12 +897,26 @@ local function complete(call: Call, driver: Player)
 			ModerationService.logInteraction(driver, `Abandoned-car tow ({call.vehicleName}, owner online){if noPay then ", unpaid (free car)" else ""}`, who)
 		end
 	end
+	-- Alt farming: one paid abandoned-car tow per car owner per hour (the tow still impounds, it just pays $0)
+	local capped = false
+	if call.contract == "generated" and call.kind == "vehicle" and call.ownerId and not noPay then
+		local last = abandonedPaidAt[call.ownerId]
+		if last and os.time() - last < ABANDON_PAY_WINDOW then
+			capped = true
+			ModerationService.logInteraction(driver, `Abandoned-car tow pay capped (owner {call.ownerId} already paid this hour)`, nil)
+		end
+	end
 	local paid = 0
-	if collected and not noPay and IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
+	if collected and not noPay and not capped and IncidentService.get(call.incidentId) and IncidentService.claimReward(call.incidentId, driver) then
 		paid = call.price
 		local reason = if call.contract == "request" then "tow_request" elseif call.contract == "officer" then "tow_impound" else "tow_generated"
 		DataService.addCash(driver, paid, reason)
+		if call.contract == "generated" and call.kind == "vehicle" and call.ownerId then
+			abandonedPaidAt[call.ownerId] = os.time()
+		end
 		notify:FireClient(driver, `Delivered {call.label} to {destName(call)}: +${paid}`, 4)
+	elseif capped then
+		notify:FireClient(driver, `Delivered {call.label}. No contract pay for this car right now.`, 5)
 	elseif noPay then
 		notify:FireClient(driver, `Delivered {call.label}. No fee: the owner is online and this is a free starter car.`, 5)
 	elseif not collected then
@@ -1120,6 +1169,7 @@ local function releaseVehicle(player: Player)
 		return
 	end
 	VehicleRecords.setImpounded(player, record, false)
+	VehicleService.applyImpoundFloor(record)
 	local config = Vehicles.byId[record.type]
 	local name = if config then config.name else record.type
 	local text = `Released your {name} ({record.plate}): -${fee}. Pick it up at Greenville Motors.`
@@ -1196,7 +1246,7 @@ function TowService.start()
 		for _, model in CollectionService:GetTagged("OCVehicle") do
 			if model:IsA("Model") and model.Parent and model.PrimaryPart and model:GetAttribute("Police") ~= true then
 				local d = (model.PrimaryPart.Position - origin).Magnitude
-				if d < bestDistance and (VehicleRecords.isWantedVehicle(model) or abandonedOrWrecked(model)) then
+				if d < bestDistance and mdtGrounds(model) then
 					best = model
 					bestDistance = d
 				end
@@ -1205,6 +1255,7 @@ function TowService.start()
 		if not best then
 			return false, "No vehicle at the scene has grounds to impound."
 		end
+		ModerationService.logInteraction(officer, `MDT tow request: ${(best:GetAttribute("Plate") or "?")}`, VehicleService.ownerOf(best))
 		return TowService.orderImpound(officer, best, false)
 	end)
 

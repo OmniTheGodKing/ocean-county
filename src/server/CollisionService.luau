@@ -350,7 +350,7 @@ local function tickScene(s: Scene)
 
 		if age >= SCENE_MAX then
 			cancelIncidentPart(part, "Scene expired")
-		elseif age >= UNCLAIMED_DELAY and next(incident.units) == nil then
+		elseif age >= UNCLAIMED_DELAY and next(incident.units) == nil and not (part.role == "fire" and FireService.recentlyFought(id, 60)) then
 			cancelIncidentPart(part, "Handled by county units")
 		end
 		if part.done and part.role == "police" and s.marker then

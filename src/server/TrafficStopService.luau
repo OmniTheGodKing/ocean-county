@@ -188,6 +188,7 @@ local function onStart(officer: Player)
 		subject = driver,
 		origin = "officer",
 	})
+	DataService.noteDutyAction(officer)
 	IncidentService.assign(officer, incident.id)
 	IncidentService.setStatus(officer, "onscene")
 
@@ -340,6 +341,7 @@ function TrafficStopService.start()
 	end)
 
 	CrimeService.onCited(function(officer, target, citationId, _violation)
+		DataService.noteDutyAction(officer) -- a citation written is a validated duty action
 		local stop = stops[officer]
 		if stop and stop.driver == target then
 			table.insert(stop.citations, citationId)

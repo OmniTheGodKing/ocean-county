@@ -236,3 +236,22 @@ Static only: `bash scripts/check.sh` passes (rojo ok, selene ok, luau-lsp no new
 - A6 persists fuel/health: a car saved at Fuel 0 or Health 0 comes back that way (needs a pump, recovery, tow to repair, or a mechanic). A broke player with an empty Sedan can still afford the $50 fuel from the starting cash and $40 civilian pay, but test it.
 - A10 listens to every Team and Job attribute change; check a civilian taking a job right after a team change does not drop a call they should keep.
 - B3 fire in collision scenes uses `startFire` with an offset 18 studs from the PoliceCallSpot: check it does not land inside a building or on the scene marker.
+
+## Fix round C results (backend, 2026-12-21)
+
+Static only: `bash scripts/check.sh` passes (rojo ok, selene ok, luau-lsp no new issues). Not run in Studio. No money value, fee, penalty, jail time, arrest bonus, robbery number, jurisdiction or SBI rule changed. No schema change.
+
+| # | Result | Files | Verify in Studio |
+| --- | --- | --- | --- |
+| C1 route teleport | done | `JobService` | MaxSpeed is studs/s (the client turns wheels at MaxSpeed / wheel radius). A 0.5 s server sampler of the player's root (moves with the vehicle) voids the leg on a jump over max(maxSpeed x 0.5 x 2, 60) studs: logged, and the next stop pays nothing with "Stop not counted." Min-leg-time check stays as layer two. Vehicle Recovery and flip set `GraceUntil` on the car, which the sampler skips; respawn clears the sample. Trucker, accept a stop, then from the command bar move the Box Truck 800 studs (server-side `PivotTo`, no GraceUntil): expect no pay. Normal driving and a Recovery mid-leg still pay. `routeFrom` was not touched (recovery doesn't alter it). |
+| C2 wrecked car loop | done | `VehicleService`, `TowService` | Normal spawn floors saved Health at 1 (Limp, not Disabled). `VehicleService.impound` (impound delivery, repair-bay tows) floors Health at 35. Impound release floors record Health 35 and Fuel 10 (`applyImpoundFloor`). `abandonedOrWrecked` ignores Health 0 for 120 s after spawn (`SpawnedAt` attribute) and while the online owner is within 40 studs. Test: `:crash 0`, wait, get impounded, pay the release: car comes back drivable. |
+| C3 MDT tow | done | `TowService` | MDT request now accepts only wrecked or suspended-registration cars, never "abandoned", skips cars whose online owner is within 60 studs, and logs the plate and owner. Officer-ordered impound (non-MDT) keeps abandoned grounds. |
+| C4 duty activity | done | `DataService`, `CuffService`, `TrafficStopService`, `MedicalService`, `FireService` | `noteDutyAction` is module level. Called on cuff, stop start, citation, medical assess/treat/load, extinguish and rescue. Emergency staff are active if moved > 4 studs, assigned to an incident, a duty action within the window, or a DutyPing corroborated by sitting in an agency vehicle of their team, or a `FleetDesk` within 120 studs. Test: GPD standing at a desk 11 min: stays paid. Standing in the open: "You're idle". |
+| C5 collision fire | done | `FireService`, `CollisionService` | The first extinguished flame assigns the firefighter to the fire incident if they have none. `FireService.recentlyFought(id, 60)` stops the unclaimed cancel. Test: `:collision` with OCFD, fight the fire for 5+ min: not cancelled. |
+| C6 abandoned-tow alt farming | done | `TowService` | One paid generated abandoned-car tow per car owner id per hour, then the tow still impounds but pays $0 with "No contract pay for this car right now", logged. Needs 2 players. |
+| C7 agency/job vehicle condition | done | `VehicleService` | Session-only map (player, vehicleId) keeps Fuel/Health for record-less cars and restores on respawn this session. Test: `:fuel 20`, store the patrol car, respawn: Fuel 20. |
+| C8 Admin double message | done | `AdminService` | Studio-only commands are checked up front: live servers get one "only works in Studio" message. |
+| C9 rescue sceneId | done | `FireService` | The fire's own scene id is passed to the medical case when present. |
+| C10 `:fire structure victim` | done | `FireService`, `AdminService` | Studio only; forces a trapped victim on a structure fire. On live servers: "only works in Studio". |
+
+For QA to re-check: C2 floors apply to every `VehicleService.impound` caller (county tow, repair requests); C4 corroboration uses `Police` (lightbar) cars whose `teams` include the player's team; `FleetDesk` tags exist only if FleetService built them.

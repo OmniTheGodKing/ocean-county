@@ -30,6 +30,7 @@
 --   :towcall                  (open a generated wreck tow call)     :customer (open an NPC mechanic customer order)
 --   :policecall               (open a routine police call)          :pwtask   (open a routine Public Works task)
 --   :want name [level 1-4]    (make them wanted)                    :crash [health] (set your own car's Health, default 40)
+--   :fire structure victim    (force a trapped victim on a structure fire)
 --   :fuel [amount]            (set your own car's Fuel, default 10)  (:fire, :medical, :collision, :outage, :debris, :snow already exist)
 -- Every command is logged (AdminLog_v1 DataStore, last 200). Bans use Players:BanAsync.
 
@@ -193,6 +194,11 @@ local function run(admin: Player, message: string)
 			return false
 		end
 		return true
+	end
+
+	local STUDIO_COMMANDS = { towcall = true, customer = true, policecall = true, pwtask = true, want = true, crash = true, fuel = true }
+	if STUDIO_COMMANDS[command] and not studioOnly() then
+		return -- one message on a live server, not this plus "Unknown command"
 	end
 
 	local function need(): Player?
@@ -362,7 +368,14 @@ local function run(admin: Player, message: string)
 		notify:FireClient(admin, if ok then "Medical call created." else "A medical call is already open (or no spots).")
 	elseif command == "fire" then
 		-- :fire [brush | vehicle | structure | dumpster]  (unknown or missing = random)
-		local ok = FireService.startFire(nil, args[1])
+		local opts: FireService.StartOpts? = nil
+		if string.lower(args[2] or "") == "victim" then
+			if not studioOnly() then
+				return
+			end
+			opts = { forceVictim = true }
+		end
+		local ok = FireService.startFire(nil, args[1], opts)
 		notify:FireClient(admin, if ok then "Fire started." else "A generated fire is already active (or no fire spots).")
 	elseif command == "collision" then
 		local ok = CollisionService.spawnScene(true) ~= nil
@@ -395,24 +408,24 @@ local function run(admin: Player, message: string)
 	elseif command == "evidence" then
 		local ref = EvidenceService.spawnTest(admin, target or admin)
 		notify:FireClient(admin, if ref then `Test evidence spawned for {ref}.` else "Couldn't spawn evidence (no character).")
-	elseif command == "towcall" and studioOnly() then
+	elseif command == "towcall" then
 		local id = TowService.spawnWreck()
 		notify:FireClient(admin, if id then "Tow call created (wreck)." else "A wreck call is already open (or no spots).")
-	elseif command == "customer" and studioOnly() then
+	elseif command == "customer" then
 		local id = MechanicService.spawnCustomer()
 		notify:FireClient(admin, if id then "Mechanic customer order created." else "No free repair slot.")
-	elseif command == "policecall" and studioOnly() then
+	elseif command == "policecall" then
 		local id = PoliceCallService.spawnCall()
 		notify:FireClient(admin, if id then "Police call created." else "Police call cap reached (or no spots).")
-	elseif command == "pwtask" and studioOnly() then
+	elseif command == "pwtask" then
 		local id = RoadService.spawnRoutine()
 		notify:FireClient(admin, if id then "Public Works task created." else "Public Works task cap reached (or no spot).")
-	elseif command == "want" and studioOnly() and need() then
+	elseif command == "want" and need() then
 		local t = target :: Player
 		local level = math.clamp(math.floor(tonumber(args[2]) or 1), 1, 4)
 		CrimeService.makeWanted(t, "Admin test", level)
 		notify:FireClient(admin, `{t.DisplayName} is wanted, level {level}.`)
-	elseif (command == "crash" or command == "fuel") and studioOnly() then
+	elseif (command == "crash" or command == "fuel") then
 		local model = VehicleService.ownedBy(admin)
 		local attribute = if command == "crash" then "Health" else "Fuel"
 		if not model or model:GetAttribute(attribute) == nil then

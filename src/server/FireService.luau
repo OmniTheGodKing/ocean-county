@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DataService = require(script.Parent.DataService)
 local DispatchService = require(script.Parent.DispatchService)
 local EventDirector = require(script.Parent.EventDirector)
 local Fire = require(ReplicatedStorage.Shared.Fire)
@@ -32,11 +33,13 @@ local fireActive = false -- one generated fire at a time
 local lastFireEnd = -math.huge -- os.clock() when the last fire ended
 -- The running fire, so a composite scene can close it early (FireService.closeFire)
 local runningFire: { incidentId: number?, finish: ("out" | "burned") -> () }? = nil
+local foughtAt: { [number]: number } = {} -- incident id -> os.clock() of the last flame hit or fight (CollisionService reads this)
 
 export type StartOpts = {
 	sceneId: string?, -- composite scene the fire belongs to (CollisionService)
 	generatorId: string?, -- incident generator id (default fire_random)
 	offset: Vector3?, -- shift the fire's centre from the spot, so it doesn't sit on top of the scene's wreck
+	forceVictim: boolean?, -- Studio test aid (:fire structure victim): a trapped victim on a structure fire, whatever the roll
 }
 
 
@@ -76,6 +79,12 @@ local function buildBurntCar(folder: Folder, center: Vector3)
 	end
 end
 
+-- True if a flame of this fire incident was hit or fought within the last `seconds`
+function FireService.recentlyFought(incidentId: number, seconds: number): boolean
+	local at = foughtAt[incidentId]
+	return at ~= nil and os.clock() - at <= seconds
+end
+
 function FireService.startFire(spot: BasePart?, categoryId: string?, opts: StartOpts?): number?
 	if fireActive then
 		return nil
@@ -112,6 +121,12 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 	local ended = false
 	local lastFought = 0.0
 	local incidentId: number? = nil
+	local function markFought()
+		lastFought = os.clock()
+		if incidentId then
+			foughtAt[incidentId] = lastFought
+		end
+	end
 
 	-- Rescue state
 	local victim: Model? = nil
@@ -158,7 +173,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 		prompt.MaxActivationDistance = 14
 		prompt.Parent = flame
 		prompt.PromptButtonHoldBegan:Connect(function()
-			lastFought = os.clock()
+			markFought()
 		end)
 		prompt.Triggered:Connect(function(player)
 			if ended or not liveFlames[flame] then
@@ -168,11 +183,16 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 				notify:FireClient(player, "Call 911 (; or the phone). Leave it to the fire department.")
 				return
 			end
-			lastFought = os.clock()
+			markFought()
 			if large and not engineNear(flame.Position) then
 				notify:FireClient(player, "Bring the engine closer to knock this one down.", 4)
 				return
 			end
+			if incidentId and not IncidentService.assignedTo(player) then
+				IncidentService.assign(player, incidentId) -- first flame hit puts you on the call, so it isn't "unclaimed"
+				IncidentService.setStatus(player, "onscene")
+			end
+			DataService.noteDutyAction(player)
 			helpers[player] = true
 			liveFlames[flame] = nil
 			flame:Destroy()
@@ -197,6 +217,9 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 		ended = true
 		fireActive = false
 		lastFireEnd = os.clock()
+		if incidentId then
+			foughtAt[incidentId] = nil
+		end
 		runningFire = nil
 		local victimLost = victim ~= nil and not rescued
 		folder:Destroy() -- flames, car prop and the victim all live in here
@@ -250,7 +273,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 	end
 
 	-- Trapped victim
-	if cat.rescueChance > 0 and math.random() < cat.rescueChance then
+	if (cat.rescueChance > 0 and math.random() < cat.rescueChance) or (startOpts.forceVictim == true and cat.id == "structure") then
 		local model = MedicalService.makePatient(center)
 		local root = model and model:FindFirstChild("HumanoidRootPart")
 		if model and root and root:IsA("BasePart") then
@@ -277,6 +300,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 					return
 				end
 				rescued = true
+				DataService.noteDutyAction(player)
 				ProgressionService.recordStat(player, nil, "rescues") -- service stat only
 				helpers[player] = true
 				prompt:Destroy()
@@ -299,7 +323,7 @@ function FireService.startFire(spot: BasePart?, categoryId: string?, opts: Start
 				if incidentId and #Roles.onDuty("ems") > 0 then
 					local medicalId = MedicalService.spawnAt(Vector3.new(target.X, center.Y, target.Z), `Medical: {cat.name} fire rescue, smoke inhalation`, {
 						generatorId = "fire_rescue",
-						sceneId = `fire-{incidentId}`,
+						sceneId = startOpts.sceneId or `fire-{incidentId}`,
 					})
 					if medicalId then
 						handedToEms = true
