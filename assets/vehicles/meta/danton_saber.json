@@ -1,0 +1,25 @@
+{
+ "name": "Danton Saber Interceptor",
+ "length": 14.369,
+ "width": 6.381,
+ "height": 4.111,
+ "frontAxleZ": -4.0,
+ "rearAxleZ": 4.0,
+ "trackHalf": 2.377,
+ "wheelRadius": 1.021,
+ "wheelWidth": 0.784,
+ "frontZ": -7.102,
+ "rearZ": 7.267,
+ "seatRowsZ": [
+  1.059,
+  3.118
+ ],
+ "dualRear": false,
+ "roofY": 4.111,
+ "lightbarZ": 1.401,
+ "liveries": [
+  "slick",
+  "cshp"
+ ],
+ "tris": 36564
+}
