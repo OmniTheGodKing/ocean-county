@@ -1,5 +1,7 @@
 # Project status
 
+> Lighting pass is done and committed locally: built, one independent QA round, then fixes checked by the lead on fresh builds. No second QA round. Open items (phone test, second player, audio by ear, wet-road headlights, materials other than asphalt) are in `docs/LIGHTING_STANDARDS.md`.
+
 Updated: 2026-12-21
 
 ## Checkpoint: alpha milestone (read this first)

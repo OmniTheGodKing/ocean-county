@@ -331,10 +331,15 @@ local function run(admin: Player, message: string)
 			notify:FireClient(admin, `Gave {t.DisplayName} the {string.lower(args[2])} cert for {teamId}.`)
 		end
 	elseif command == "weather" then
-		-- :weather clear | cloudy | light_rain | heavy_rain | fog | snow
+		-- :weather clear | cloudy | light_rain | heavy_rain | fog | snow | thunderstorm (heavy rain with lightning)
 		local kind = string.lower(args[1] or "")
-		WeatherService.set(kind :: any)
-		notify:FireClient(admin, if workspace:GetAttribute("Weather") == kind then `Weather: {kind}.` else "Use clear, cloudy, light_rain, heavy_rain, fog or snow.")
+		if kind == "thunderstorm" then
+			WeatherService.set("heavy_rain", false, true)
+			notify:FireClient(admin, "Weather: thunderstorm.")
+		else
+			WeatherService.set(kind :: any, false, false)
+			notify:FireClient(admin, if workspace:GetAttribute("Weather") == kind then `Weather: {kind}.` else "Use clear, cloudy, light_rain, heavy_rain, thunderstorm, fog or snow.")
+		end
 	elseif command == "outage" then
 		-- :outage [district]  (greenville, millbrook, hardenville, pelican, sandy, dunmore)
 		local district = if args[1] and args[1] ~= "" then Districts.find(table.concat(args, " ")) else nil

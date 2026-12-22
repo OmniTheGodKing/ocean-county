@@ -18,6 +18,9 @@
 --
 -- Not a model of real electrical work: the repair is a fictional hold-to-fix.
 --
+--   Replicated for the look (lit windows, sky glow, streetlights): workspace attribute PowerOut = "id,id" of the districts
+--   that are out ("" when none) and PowerBackup = "x,z;x,z" of the backup-power anchors (set with the first outage).
+--
 --   PowerService.triggerOutage(districtId?) -> ok, message
 --   PowerService.restoreAll()                -- admin :clearweather
 --   PowerService.openCount() / isOut(districtId) / isOutAt(position)
@@ -110,6 +113,23 @@ local function hasBackup(position: Vector3): boolean
 		end
 	end
 	return false
+end
+
+-- Tell clients which districts are out and where backup power is, so lit windows and sky glow agree with the lamps
+local function publish()
+	local ids: { string } = {}
+	for id in outages do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	workspace:SetAttribute("PowerOut", table.concat(ids, ","))
+	if workspace:GetAttribute("PowerBackup") == nil then
+		local parts: { string } = {}
+		for _, anchor in essentialAnchors() do
+			table.insert(parts, `{math.floor(anchor.X)},{math.floor(anchor.Z)}`)
+		end
+		workspace:SetAttribute("PowerBackup", table.concat(parts, ";"))
+	end
 end
 
 local function lampsIn(district: Districts.District): { LightState }
@@ -245,6 +265,7 @@ local function restore(outage: Outage, resolution: string)
 		return
 	end
 	outages[outage.district.id] = nil
+	publish()
 	setLamps(outage.lamps, true)
 	for camera, previous in outage.cameras do
 		if camera.Parent then
@@ -345,6 +366,7 @@ function PowerService.triggerOutage(districtId: string?): (boolean, string)
 		end)
 	end
 	outages[d.id] = outage
+	publish()
 
 	setLamps(outage.lamps, false)
 	for _, camera in CollectionService:GetTagged("TrafficCamera") do
@@ -378,6 +400,7 @@ function PowerService.restoreAll()
 end
 
 function PowerService.start()
+	workspace:SetAttribute("PowerOut", "")
 	WeatherService.onChanged(function(kind, rolled)
 		if not rolled then
 			return

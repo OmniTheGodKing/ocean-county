@@ -212,8 +212,11 @@ local function propertyPlot(id: string, tierId: string, bx: number, bz: number, 
 	local lamp = piece("Lamp", Vector3.new(2, 0.4, 2), Vector3.new(0, floorTop + h - 0.2, -6 - d / 2), Color3.fromRGB(255, 240, 200), Enum.Material.Neon)
 	lamp.CanCollide = false
 	local glow = Instance.new("PointLight")
-	glow.Range = 40
-	glow.Brightness = 1.5
+	-- Reaches the far corner of the room and no further, and the walls block it (Shadows), so a lit house does not light the
+	-- lawn, the trim or the street around it. Only the nearest few house lights are ever inside the camera view distance.
+	glow.Range = math.sqrt((w / 2) ^ 2 + (d / 2) ^ 2 + h ^ 2) + 2
+	glow.Brightness = 1.6
+	glow.Shadows = true
 	glow.Parent = lamp
 	tag(lamp, "BuildingLight", {}) -- PowerService: off in an outage
 

@@ -12,3 +12,18 @@
 | Buildify | 1.0 (Pavel Oliva) | free download | not checked yet | only its `building` node group is used in `tools/blender/map/assemble.py` | Sample meshes not exported |
 
 Dev tools (not shipped in the game) are listed in `TOOLCHAIN.md`.
+
+## Audio (lighting pass, Roblox Creator Store, all free)
+Used by `src/client/AmbienceController.client.luau`. License: free Creator Store audio, usable in experiences under the Roblox Creator Store terms. Not uploaded or modified by us. Loaded in Studio (ready, length read), but not listened to by a person.
+
+| Asset id | Name | Creator | Use |
+| --- | --- | --- | --- |
+| 9117064941 | Neighborhood Quiet Suburbs Happy Birds 1 (SFX) | ProSoundEffects | day birds, town |
+| 9118752742 | Rural Daytime Ext Birds Tweeting Chirping 1 (SFX) | ProSoundEffects | day birds, rural |
+| 9112764040 | Crickets Canyon 1 (SFX) | ProSoundEffects | warm-month night insects (has faint distant traffic) |
+| 9126201551 | Waves Long Rolling In Constantly Heavy Surf (SFX) | ProSoundEffects | surf, coastal |
+| 9113286782 | Barstow Wind Light Blustery Low Howl 1 (SFX) | ProSoundEffects | wind |
+| 9112854469 | Rain On Water 1 (SFX) | ProSoundEffects | rain bed (water-on-water character, not ideal on pavement) |
+| 9120015808 | Thunder And Rain 1 (SFX) | ProSoundEffects | thunder (Pro Sound Effects library, free on the Creator Store through Roblox; replaces the unproven MSDLF and TwentyTwoPilots uploads) |
+
+Left empty on purpose: urban hum, industrial hum, traffic. No free clearly licensed asset was found that fit, so downtown and industrial areas are quieter than they should be.

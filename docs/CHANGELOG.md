@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-21 (lighting pass, QA round 1 fixes)
+- `default.project.json` now opens as Realistic lighting (needed `Technology = Future`). Fake sky glow cut.
+- Neutral shade, gray fog, visible rain, roads that look wet and dry back properly. No rain or snow indoors. Weather changes blend from what is on screen.
+- Light leaks closed (houses, hospital, Fire Station 1, CSHP). Every powered sign goes dark in an outage. Agency buildings have lit windows. `PlayerFill` keeps people readable at night.
+
+## 2026-12-21 (lighting pass, phase 2 and review fixes)
+- Neutral grade, pink-multiplied atmosphere (no teal), stronger sun/shade, moon and outage floor, dusk fill, lamps on earlier, lighter asphalt (`WetRoads`).
+- Windows rewritten: whole windows from baked `Shared/WindowData`, no runtime mesh reads; unpowered windows and signs go dark. New `InteriorLights` (distance limited ceiling lights). `EmergencyGlow` tidied. Thunder sound swapped to 9120015808; old private-uploader sounds removed from `DEPENDENCIES.md`.
+- Docs: phase 2 findings, measurements and deficiencies in `LIGHTING_STANDARDS.md` and `LIGHTING_RESEARCH.md`. Previews reorganized by topic.
+
+## 2026-12-21 (lighting pass, phase 1)
+- New: `LightingProfiles`, `LightState`, `GraphicsQuality`, `StreetlightController`, `WindowLights`, `WetRoads`, `EmergencyGlow`, `AmbienceController`. `WeatherController` rewritten as the only lighting writer.
+- Server: weather publishes `WeatherPrev`, `WeatherChangedAt`, `Storm`; power publishes `PowerOut`, `PowerBackup`; `:weather thunderstorm`. Weather odds and outage logic unchanged.
+- Docs: `LIGHTING_RESEARCH.md`, `LIGHTING_STANDARDS.md`, audio rows in `DEPENDENCIES.md`, previews in `docs/previews/lighting/`.
+
 ## 2026-12-21 (alpha milestone: loops)
 - HUD v2: square minimap with streets, dial dashboard, icon controls, Tag and Stop only show when they apply. Rough spots fixed, shared panel style added.
 - Loop audit written (`docs/LOOP_AUDIT.md`). Fix passes A, B and C done (336df5a, 324e303).
